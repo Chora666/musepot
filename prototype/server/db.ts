@@ -90,7 +90,7 @@ export function get<T extends TableName>(table: T, id: string): RowMap[T] | unde
   return decode(table, db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as Record<string, unknown> | undefined);
 }
 
-function checkCanvas(table: TableName, data: Record<string, unknown>, id?: string, source?: 'backup') {
+function checkCanvas(table: TableName, data: Record<string, unknown>, id?: string, source?: 'backup' | 'editing') {
   if (table !== 'canvas_nodes' && table !== 'canvas_edges') return;
   const conflict = (message: string) => Object.assign(new Error(message), { status: 409 });
   const current = id ? get(table, id) : undefined;
@@ -98,6 +98,9 @@ function checkCanvas(table: TableName, data: Record<string, unknown>, id?: strin
   const canvas = typeof canvasId === 'string' && get('canvases', canvasId);
   if (!canvas || canvas.deleted_at || (current && current.canvas_id !== canvas.id)) throw conflict('画布已不可用');
   if (table === 'canvas_nodes') {
+    const editing=current&&'data' in current&&current.data.edit;
+    if(!source&&((data.data as {edit?:unknown})?.edit!==undefined||
+        (editing&&('data' in data||'type' in data))))throw conflict('剪辑记录只读');
     const mode = (data.data as {mode?:string})?.mode;
     if (source !== 'backup' && (data.type === 'whitebox' || mode?.startsWith('whitebox')))
       throw conflict('白模已暂停');
@@ -112,7 +115,7 @@ function checkCanvas(table: TableName, data: Record<string, unknown>, id?: strin
   if (list('canvas_edges', { from_id: from.id, to_id: to.id }).some(e => e.id !== id)) throw conflict('已连接');
 }
 
-export function insert<T extends TableName>(table: T, data: Partial<RowMap[T]> & Record<string, unknown>, source?: 'backup'): RowMap[T] {
+export function insert<T extends TableName>(table: T, data: Partial<RowMap[T]> & Record<string, unknown>, source?: 'backup' | 'editing'): RowMap[T] {
   const now = Date.now();
   const id = (data.id as string) || newId();
   checkCanvas(table, data, undefined, source);
@@ -123,8 +126,8 @@ export function insert<T extends TableName>(table: T, data: Partial<RowMap[T]> &
   return get(table, id)!;
 }
 
-export function update<T extends TableName>(table: T, id: string, patch: Record<string, unknown>): RowMap[T] | undefined {
-  checkCanvas(table, patch, id);
+export function update<T extends TableName>(table: T, id: string, patch: Record<string, unknown>, source?: 'editing'): RowMap[T] | undefined {
+  checkCanvas(table, patch, id, source);
   const enc = encode(table, patch);
   if (table === 'outline_nodes') {
     const scene = get('outline_nodes', id);

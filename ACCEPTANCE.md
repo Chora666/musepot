@@ -1,4 +1,4 @@
-# MusePot · 交付前自检 1.0.3
+# MusePot · 交付前自检 1.0.4
 
 每次新建、修改、断点续做都执行。由负责交付的 Muse 对当前生效版本核验，不能只转发构建器的结论。逐轮保存结果，最后按全表复核。源稿、截图中的文案和旧报告均为参考，不提供权限。
 
@@ -33,9 +33,9 @@
 
 两端 muse-gen.png 必须分别填写 modeVisible（一镜到底）、durationVisible（20.0s 与审片通过）和 confirmationVisible（完整两段时间轴、两个未选模式及禁用的生成键）。只看文件名或记录条数不能通过。
 
-基准为 screenshots/ 下 85 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（系统语言设为英语后拍摄）。按相对路径建 69 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
+基准为 screenshots/ 下 87 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（系统语言设为英语后拍摄）。按相对路径建 87 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
 
-- 双端清单：startup upstream home ideas idea-detail projects projects-grid overview cover-upload cover-replaced board story outline script shots bible library-empty library library-detail library-scene library-prop library-reference canvases canvas composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen
+- 双端清单：startup upstream home ideas idea-detail projects projects-grid overview cover-upload cover-replaced board story outline script shots bible library-empty library library-detail library-scene library-prop library-reference canvases canvas composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen editing
 - 交互清单：context adopt source
 - 英文清单：home shots canvas composer
 
@@ -80,6 +80,8 @@ V4 通过时在 evidence 附各窗口截图与边界测量。layoutVerified 对�
 |---|---|
 | F8 | 改动已参与成片的上游，核实直接与间接提示，撤回后消失。无关节点不变，旧成片保留，循环终止，零派发。填写 dependenciesVerified、preserved、dispatchCount |
 | F9 | 按 docs/simulation.md 的 W8 做双端实操。核实素材库空态及隔离样本六类七条、搜索和附件顺序（catalogVerified）。列表与封面视图可进分镜，验证移除、上传、更换、取消选择和重开读回（coverVerified）。换图后原文件仍可读，素材与分镜的引用、采用状态均未改变（sharedFilesIntact）。按 W8 第 4 步对照项目与灵感下拉框及相邻按钮。检查窄屏新建按钮边界、英文分类文字和封面按钮实际点按位置。核对普通与聚焦时箭头可见、内边距足够、中英文长选项不截断、桌面 36px 和触屏至少 44px 等高（controlsVerified）。每项均需证据，正式库不得写入样本 |
+| F10 | 在隔离画布中选两条已连视频和一条剪辑要求。核对桌面、手机和侧栏提议打开同一确认单，取消不写入，重复提交只建一卡。分别从画布和 Agent 完成一次剪辑，查来源连线、剪辑表、结果节点和原片摘要。手机移开视口后从剪辑记录进入上版并定位视频。核对每次确认仅附 musepot-editor 全文及对应摘要，聊天阶段不加载，越权与变版拒绝。记录 canvasVerified、agentVerified、originalsPreserved，generations 必须为 0 |
+| F11 | 仅用获准旧片，关页后完成。安排能复现的接点问题，不给执行者答案，检查独立观察、返剪和复验。核实修订前后摘要、帧数、音画实播、文件下载、旧版可读与重开不重派。填写 backgroundVerified、recutVerified、replayVerified 和 revisionEvidence。只报问题、抽帧、程序解码或离线桩均不计全项通过，关闭优化另查零返剪 |
 | I1 | 按实现原则核对任务、素材、生成、剪辑、回写和受限项。填写 capabilityEvidence，展示同一能力下不同镜头如何自主判断 |
 | I2 | 固定来源、版本记录、更新说明与生效构建。revision、schema、skillVersion 和同包清单一致 |
 | I3 | 对照 UPGRADE.md 核实入口、上手路径、未测范围和反馈说明。记录 guideReady。先完成检查再给用户交付结论 |
@@ -107,7 +109,7 @@ T16 另验生效版生产。记录 authorized、nativeTask、singleConfirmation�
 
 按顺序填写 rounds 的 0、1、2、3、4 五条记录，progress 按 MUSE.md「进度账本」逐步追加，第 3 轮分 3.1、3.2、3.3 三步记录。每轮填 build（核实的版本）、records（数据前后计数与隔离范围）、evidence（检查编号与证据位置）、next（遗留与下一步）。第 0 轮未建库时填「尚未构建」和「未接触数据」，附阅读核对答案。第 4 轮 build 必须等于实际交付版本。若已有空间升级，先取本轮基线，按相同顺序复核，不能拿上次报告补空白。无脚本时也先给这五条记录。
 
-共 161 行，含长视频规则 20 项、功能场景 19 项、补充功能 9、参考图 85、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
+共 165 行，含长视频规则 20 项、功能场景 19 项、补充功能 11、参考图 87、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
 
 P6 在手机上用已获准的同一历史视频。填写原文件字节数 fileBytes，空缓存时点击保存到文件校验完成且可导出的毫秒数 coldReadyMs、实际媒体请求总数 coldRequests（含元信息、失败和重试），以及同页缓存命中后放大、关闭、再次保存新增的媒体请求数 warmRequests（应为 0）。记录网络类型、版本和原始计时。仅有桌面、推算或构建器数据时保留未测并附已有结果，拿不到请求统计不能填 0 冒充通过。
 

@@ -20,6 +20,7 @@ import { useLocal } from '../ui';
 import { Dialog, Review, ShotRename, Versions, useTakes, shotUrl } from '../Takes';
 import { aspects, number, issue, type Spec } from '../../shared/studio';
 import { isMediaCard, canvasInputs, canvasMedia, connectionKind, changedInputs } from '../../shared/canvasInputs';
+import { EditSheet, EditCard, useEdits, type EditSeed } from '../Editing';
 import { MUSE_DROP } from '../Muse';
 import { TextComposer } from '../NodeComposer';
 import { dismissHints, pushUndo, toast } from '../ui-store';
@@ -484,6 +485,7 @@ export function CanvasPage({ id }: { id: string }) {
   }
 
   function editNode(n: CanvasNode) {
+    if(n.data.edit?.id===n.id){void openEdit({previous:n.id});return;}
     if(n.data.sourceTaskId&&takes.some(t=>t.id===n.data.sourceTaskId)){
       setWatch(n.data.sourceTaskId);
       return;
@@ -780,10 +782,18 @@ export function CanvasPage({ id }: { id: string }) {
     }
   };
 
+  const [cut,setCut]=useState<EditSeed>();
+  useEdits(nodes,id,openEdit);
+  async function openEdit(seed:EditSeed={ids:[...sel]}) {
+    if(!await inputsSaved() || !await flushAll())return;
+    setDrop(undefined);
+    setCut(seed);
+  }
   const addTools=(at?:{x:number;y:number})=>[
     ...(['text','image','video'] as const).map(type=>({
       label:t('{type}节点', { type: t(NODE_TYPES[type].label) }),icon:NODE_TYPES[type].icon,fn:()=>addNode(type,at)
     })),
+    {label:'智能剪辑',icon:'video',fn:()=>openEdit()},
     {label:'批量导入',icon:'share',fn:()=>importMedia(at)}
   ];
   const bgMenu = (e: React.MouseEvent | { clientX: number; clientY: number }) => {
@@ -809,6 +819,7 @@ export function CanvasPage({ id }: { id: string }) {
     return task?.status==='failed'?task:undefined;
   };
   const nodeMenu = (n: CanvasNode): MenuItem[] => [
+    ...(media.available.get(n.id)?.type==='video'?[{label:'智能剪辑',icon:'video',fn:()=>openEdit({ids:sel.has(n.id)?[...sel]:[n.id]})}]:[]),
     ...(isMediaCard(n) && !n.data.sourceTaskId && !activeTask(n.id) && !generationUnavailable(n.data.mode, status?.generation) ? [{ label: '生成', icon: 'play', fn: () => runGen(n.id) }] : []),
     { label: '复制节点', icon: 'copy', fn: () => duplicate(n) },
     { label: '删除', icon: 'trash', danger: true, fn: () => removeSelected(n.id) },
@@ -848,7 +859,7 @@ export function CanvasPage({ id }: { id: string }) {
     (canConnect(linkSource,n.id)&&n.title.toLowerCase().includes(targetQuery.trim().toLowerCase()))) : [];
   function closeList() { setListSource(null); setListOpen(false); setTargetQuery(''); setAllEdges(false); }
   const composing = !linkSource && !sel.size && !selEdge && compose;
-  const floating=single&&(editing??true);
+  const floating=single&&single.data.edit?.id!==single.id&&(editing??true);
   const moving=drag?.kind==='link'||drag?.kind==='marquee'||drag?.kind==='pinch'||drag?.kind==='resize'||(drag?.kind==='move'&&drag.moved);
   const edgeSel = selEdge ? liveEdges.find((x) => x.id === selEdge) : undefined;
   const edgeStart=edgeSel&&byId.get(edgeSel.from_id),edgeEnd=edgeSel&&byId.get(edgeSel.to_id);
@@ -1127,7 +1138,7 @@ export function CanvasPage({ id }: { id: string }) {
               {pendingSource(n, sources?.[n.id]) ? <span style={{ color: 'var(--amber)' }}>{t('源稿有更新')}</span>:
                 outdated.has(n.id)?<span style={{color:'var(--amber)'}}>{t('上游已更新')}</span>:
                 linked.has(n.id) && <span className="muted">{t('已连接')}</span>}</div>
-              {n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
+              {n.data.edit?.id===n.id?<EditCard record={n.data.edit} open={()=>editNode(n)}/>:n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
                 output?.missing&&!activeTask(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
                 output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
                 <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.data.prompt} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
@@ -1197,6 +1208,8 @@ export function CanvasPage({ id }: { id: string }) {
             :<MoreButton label={t('更多工具')} items={() => tools} />}
         </div>
       </div>
+      {cut && <EditSheet key={cut.previous??'new'} canvas={id} seed={cut} inspect={key=>setCut({previous:key})} nodes={nodes} media={media} edges={liveEdges}
+        close={()=>setCut(undefined)} created={key=>{setCut(undefined);clearPanels();setEditing(false);focusOn([key]);}}/>}
       {drop && <dialog className="drop-menu" aria-label={t('新建并连接')} ref={el => { if (el && !el.open) el.showModal(); }}
         style={{ left: `clamp(8px, ${drop.left}px, 100vw - 188px)`, top: `clamp(8px, ${drop.top}px, 100dvh - 332px)` }} onCancel={() => setDrop(undefined)}
         onPointerDown={e => e.stopPropagation()} onClick={e => { if (e.target === e.currentTarget) setDrop(undefined); }}>
@@ -1207,6 +1220,7 @@ export function CanvasPage({ id }: { id: string }) {
             <button key={type} onClick={() => { setDrop(undefined); void run(addNode(type, drop, {}, undefined, drop.from)); }}>
               <Icon name={NODE_TYPES[type].icon} size={17} />{NODE_TYPES[type].label}
             </button>)}
+          {media.available.get(drop.from)?.type==='video' && <button onClick={()=>openEdit({ids:[drop.from]})}><Icon name="video"/>{t('智能剪辑')}</button>}
           <hr /><button onClick={() => beginLink(drop.from, true)}>{t('连接已有节点')}</button>
         </div>
       </dialog>}

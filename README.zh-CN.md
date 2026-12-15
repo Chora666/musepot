@@ -22,6 +22,8 @@
 
 **看看《晚班列车》**　[角色与剧照](screenshots/desktop/library-detail.png) · [手机项目封面](screenshots/mobile/projects-grid.png) · [故事分镜](screenshots/desktop/shots.png) · [智能长视频](screenshots/mobile/long-video.png)
 
+**用已有视频剪成一部作品**　画布点「＋ → 智能剪辑」，选片后写下节奏、画面顺序或保留原声的要求，也可以在侧栏引用视频向 Muse 提出剪辑。确认后，剪辑记录与成片会连回画布。可[查看剪辑确认单](screenshots/desktop/editing.png)或[手机布局](screenshots/mobile/editing.png)。仅使用所选视频，保留原片和旧版。需要当前 Muse 空间支持读取、剪辑与回写。 两处共用[内置剪辑 Skill](skills/musepot-editor/SKILL.md)，随工作台加载。
+
 ## 可选的本地网页原型
 
 在仓库根目录用 Node 22.5+、FFmpeg 执行 `npm ci` 和 `npm run prototype`。打开 [MusePot](http://127.0.0.1:5196/)。当前主原型是 [prototype/](prototype/README.md)，首次启动写入独立的 `prototype/data`，保留上次作品。

@@ -22,6 +22,8 @@ Available tools and credits depend on your Muse account. Installation does not a
 
 **Explore the sample film** · [Character references](screenshots/desktop/library-detail.png) · [Project cover](screenshots/mobile/projects-grid.png) · [Storyboard](screenshots/en/desktop/shots.png) · [Smart long video](screenshots/mobile/long-video.png)
 
+**Edit existing footage** — On the canvas, choose **+ → Smart edit**, select clips and describe the cut. You can also reference clips in the sidebar and ask Muse for an edit. Review the [desktop](screenshots/desktop/editing.png) or [mobile](screenshots/mobile/editing.png) confirmation sheet. When your Muse workspace supports media access, editing and write-back, the edit record and output appear as linked nodes. Originals and prior cuts stay intact. Both entry points use the same [built-in editing Skill](skills/musepot-editor/SKILL.md).
+
 ## Optional local web prototype
 
 From the repository root with **Node 22.5+** and **FFmpeg**, run `npm ci` and `npm run prototype`, then open [http://127.0.0.1:5196/](http://127.0.0.1:5196/). The primary reference implementation is [prototype/](prototype/README.md); on first launch it initializes an isolated `prototype/data/` directory and preserves your work across restarts.

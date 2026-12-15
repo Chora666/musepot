@@ -50,6 +50,12 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `conversations` 侧栏对话 | title（默认取第一句，≤ 24 字）, mode（chat / long-take / director；旧行为空按 chat） | 删除时连同其 messages 进回收站，可整组恢复。mode 只经 /api/chat/conversations/:id/mode 修改，派发时未知值拒绝 |
 | `messages` 对话消息 | conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
 
+## 智能剪辑节点（F10、F11）
+
+以 canvas_nodes 的文本卡承载独立剪辑记录，data.edit.id 等于节点 id。旧卡无此字段。同画布的剪辑卡和输出标题分别自 1 起取空闲编号。剪辑记录视图只读，复制仅作普通文字。保存原始要求、目标秒数或 null、优化选项、规则摘要、来源顺序与 node/file/sha256/title、上版 previous、state、stage、output 和 review。来源引用线从视频指向剪辑卡，输出引用线从剪辑卡指向新视频卡。连线可变，不能修改历史任务的冻结来源。新版本重新确认并保留旧结果。运行中重开只查原号，删除后不自动复活。
+
+review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end、overlap、reason，统一为 24 fps 时间线上的源帧号，左闭右开。每段长度须大于入叠和出叠总和，最后 overlap 为零。revisions 按顺序逐版记录 sha256、issues、action、watched、listened。最后一项须对应交付文件。宿主保留每版完整剪辑表、源时间基、各接点视觉和声音证据，节点只存必要摘要。状态为 running、failed、sample、done。旧备份无新字段仍可打开。
+
 ## 关联表
 
 | 表 | 关系 |

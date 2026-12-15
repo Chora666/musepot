@@ -1,9 +1,14 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "purpose": "On-demand tag index for the MusePot Sidebar Agent, AI polish menus, and standalone Muse chat workflows. Read lightweight index entries first and load full templates or LV7-LV20 sections only when triggered.",
   "principles": {
     "explicitPolishOnly": "Prompt templates (such as #six-part-shot-prompt) run ONLY when explicitly triggered from an AI polish / completion button or requested in Sidebar Agent chat. Never auto-inject or silently rewrite prompts at image/video generation dispatch time.",
     "builtInIsolation": "Built-in workbench long-video rules (skills/, version 1.12.0, delivery: workbench-inline) remain immutable and SHA-256 verified. This index guides progressive loading without weakening LV7-LV20."
+  },
+  "editing": {
+    "trigger": "Explicit request to edit existing canvas clips",
+    "proposal": "edit only, with prompt, seconds or null and referenced video indices. No dispatch from chat.",
+    "onConfirmation": "Only skills/musepot-editor/SKILL.md, version and digest per version.json editing. Zero generation."
   },
   "templates": [
     {

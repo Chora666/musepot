@@ -9,7 +9,7 @@ import type { FileRow } from '../shared/model.ts';
 import { FILES_DIR, get, newId } from './db.ts';
 import { exportAll, importAll } from './io.ts';
 
-async function fileDigest(file:string){
+export async function fileDigest(file:string){
   const hash=createHash('sha256');
   for await(const chunk of createReadStream(file))hash.update(chunk);
   return hash.digest('hex');

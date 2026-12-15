@@ -1,3 +1,4 @@
+import { startEdit, checkEdit } from './editing.ts';
 import { canvasSources, syncNode } from './sources.ts';
 import { activeNodes, fileAvailable, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
 import { exportZip, importZip } from './archive.ts';
@@ -280,7 +281,7 @@ route('POST', '/api/canvas/send', async ({ req }) => sendToCanvas(await json(req
 route('POST', '/api/canvas/:id/duplicate', ({ params }) => tx(()=>{
   const n=get('canvas_nodes',params[0]);
   if(!n || n.deleted_at)throw bad('节点已删除',409);
-  const { taskId, status, error, sourceTaskId, ...data }=n.data;
+  const { taskId, status, error, sourceTaskId, edit, ...data }=n.data;
   if(n.type!=='text'){
     const {mode,refs}=resolveInputs(n);
     data.mode=mode;
@@ -374,7 +375,10 @@ route('GET','/api/usage/:kind',({params:[kind]})=>{
   if(kind!=='video'&&kind!=='image'&&kind!=='long')throw bad('生成类型不可用');
   return usage(kind);
 });
+route('POST', '/api/edits', async ({req}) => startEdit(await json(req)));
+route('POST', '/api/edits/:id/check', ({params}) => checkEdit(params[0]));
 route('GET', '/api/status', () => ({
+  editing: !!getHost()?.editing,
   generation: getHost() ? 'muse' : 'disconnected',
   features: features(),
   ai: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) ? 'env' : 'auto',

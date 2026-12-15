@@ -1,5 +1,5 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "target": "",
   "build": "",
   "effective": false,
@@ -525,6 +525,30 @@
       "coverVerified": false,
       "sharedFilesIntact": false,
       "controlsVerified": false
+    },
+    {
+      "id": "F10",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "canvasVerified": false,
+      "agentVerified": false,
+      "originalsPreserved": false,
+      "generations": null
+    },
+    {
+      "id": "F11",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "backgroundVerified": false,
+      "recutVerified": false,
+      "replayVerified": false,
+      "revisionEvidence": ""
     },
     {
       "id": "I1",
@@ -1166,6 +1190,14 @@
       "confirmationVisible": false
     },
     {
+      "id": "desktop/editing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "mobile/startup.png",
       "status": "未测",
       "environment": "",
@@ -1463,6 +1495,14 @@
       "modeVisible": false,
       "durationVisible": false,
       "confirmationVisible": false
+    },
+    {
+      "id": "mobile/editing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
     },
     {
       "id": "interactions/context.png",

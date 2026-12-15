@@ -10,6 +10,7 @@ import { MusePotLoader, MusePotMarkSvg } from './MusePot';
 import { VoiceButton } from './pages/VoiceButton';
 import { voiceParts, keepPart, removeParts } from './dictation';
 import type { Asset, CanvasNode, ChatMessage, ChatMode, ChatRef, Conversation } from '../shared/model';
+import { askEdit } from './Editing';
 import { GenCards, ModeChip } from './MuseGen';
 import './muse.css';
 
@@ -451,6 +452,14 @@ export function MusePanel() {
             </div>;
             return <div key={m.id} className="muse-m"><Pot /><div className="muse-col">
               {m.text && <div className="muse-tx">{linkNames(m.text, refs, locateRef)}</div>}
+              {m.reply?.edit && <button className="btn" onClick={()=>{
+                const edit=m.reply!.edit!;
+                const selected=edit.refs.map(i=>refs[i]);
+                if(!sel.canvasId||selected.some(r=>!r||r.canvas_id!==sel.canvasId||nodeById.get(r.id)?.updated_at!==r.version)){
+                  toast(t('请回到原画布，核对素材版本'));return;
+                }
+                askEdit(sel.canvasId,{ids:selected.map(r=>r.id),prompt:edit.prompt,seconds:edit.seconds});
+              }}>{t('查看剪辑提议')}</button>}
               {(m.reply?.candidates ?? []).map((k, i) => {
                 const id = m.id + ':' + i;
                 const applied = m.applied?.[i];
@@ -509,6 +518,8 @@ export function MusePanel() {
             }} />}
       <div className="muse-tools">
         <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('添加参考 · 或输入 @')} onClick={e => refMenu(e.currentTarget.getBoundingClientRect())}><Icon name="plus" size={16} /></button>
+        {sel.canvasId && draftRefs.some(r=>r.kind==='node') && <button className="btn ghost" onClick={()=>
+          askEdit(sel.canvasId!,{ids:draftRefs.filter(r=>r.kind==='node').map(r=>r.id),prompt:draft.text})}>{t('智能剪辑')}</button>}
         <span className="grow" />
         <span className="muse-voice"><VoiceButton busy={voice === 'busy'} begin={() => { setVoice('rec'); return true; }} end={voiceEnd} part={(id, audio, silent) => void voicePart(id, audio, silent)} fallback={audio => void voiceFallback(audio)} /></span>
         <button className={'muse-send' + (draft.text.trim() ? '' : ' off')} disabled={!draft.text.trim()} onClick={send} aria-label={t('发送')} data-tip={t('发送 ⏎ · 换行 ⇧⏎')}><Icon name="up" size={16} /></button>

@@ -25,6 +25,7 @@ type Stage=typeof stages[number];
 
 // Bound by the workspace server. accept only reads an existing, request-bound grant.
 export interface ProductionHost {
+  editing?:import('./editing.ts').EditingHost;
   features?:Features;
   quote?(kind:UsageKind):Quote;
   productionStatus?(id:string,checkpoint?:Take['checkpoint']):Promise<{status:'running';stage?:Stage;artifacts?:string[]}|{status:'failed'}|{status:'done';output:Output}|null>;
@@ -40,7 +41,7 @@ export interface ProductionHost {
 export const chatStages=['已收到','看参考','写回复'] as const;
 export type ChatStage=typeof chatStages[number];
 /** proposal 只是提议：用户在确认卡上选定并确认后，才由工作台走 /api/takes/render 派发一次 */
-export type ChatReply={text:string;candidates:{label:string;text:string}[];
+export type ChatReply={edit?:import('../shared/editing.ts').EditProposal;text:string;candidates:{label:string;text:string}[];
   proposal?:{prompt:string;seconds:number|null;aspect:string;refs:number[]}};
 /** 委托内容顺序：可信控制信息 → 规则正文 → 创作数据 */
 export type ChatInput={

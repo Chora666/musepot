@@ -52,6 +52,7 @@ export interface Viewport { x: number; y: number; zoom: number }
 export interface Canvas extends Base { title: string; project_id: string | null; viewport: Viewport | null }
 export interface WhiteboxPoint { id: string; label: string; kind: 'person' | 'camera' | 'prop'; x: number; y: number; angle: number }
 export interface NodeData {
+  edit?: import('./editing').EditRecord;
   shotMode?:string;
   remixOf?:string;
   suggestedShot?:string;
@@ -100,7 +101,7 @@ export interface Conversation extends Base { title: string; mode: ChatMode | nul
 export interface ChatMessage extends Base {
   conversation_id: string; role: 'user' | 'muse'; text: string; refs: ChatRef[];
   status: 'pending' | 'running' | 'done' | 'failed'; stage: string | null; task_id: string | null;
-  request_id: string | null; reply_to: string | null; reply: { candidates: ChatCandidate[]; proposal?: ChatProposal; take?: string } | null;
+  request_id: string | null; reply_to: string | null; reply: { candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
   /** 候选序号 → 上画布后新建的节点 id（appliedNodeId），防止重复采用 */
   applied: Record<string, string>; error: string | null;
 }

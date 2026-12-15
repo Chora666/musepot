@@ -2,10 +2,16 @@
   "product": "MusePot",
   "author": "chora666",
   "displayVersion": "V1.0",
-  "revision": "1.0.3",
+  "revision": "1.0.4",
   "backupFormat": 1,
   "schema": 2,
   "skillVersion": "1.12.0",
+  "editing": {
+    "version": "1.0.0",
+    "delivery": "workbench-inline",
+    "file": "skills/musepot-editor/SKILL.md",
+    "sha256": "ca77582999116efced6aeada1e7147a8c48327f2afe9ffe8e2e279b7c27b9af1"
+  },
   "repository": "https://github.com/chora666/musepot",
   "channel": "main",
   "manifest": "version.json",

@@ -23,6 +23,11 @@ const run = promisify(execFile);
 for (const m of list('messages', { status: 'running' })) update('messages', m.id, { status: 'failed', stage: null, error: '任务中断，请核对' });
 
 const Reply = z.object({
+  edit: z.strictObject({
+    prompt: z.string().trim().min(1).max(4000),
+    seconds: z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable(),
+    refs: z.array(z.number().int().min(0)).min(1).max(12),
+  }).optional(),
   text: z.string().max(8000),
   candidates: z.array(z.object({ label: z.string().trim().min(1).max(40), text: z.string().trim().min(1).max(8000) })).max(8),
   // 第 2 期：生成提议。时长 null 为自动；超过 10 秒须按 24 fps 整帧
@@ -132,8 +137,14 @@ function proposalOf(reply: ReplyIn, user: ChatMessage): ChatProposal | undefined
 function done(id: string, reply: ReplyIn) {
   const m = get('messages', id) as ChatMessage;
   const user = get('messages', m.reply_to!) as ChatMessage;
+  const edit = reply.edit;
+  if (edit) {
+    const refs = edit.refs.map(i=>user.refs[i]);
+    if (reply.proposal || new Set(edit.refs).size!==refs.length ||
+        refs.some(r=>r?.kind!=='node'||!r.frames?.length||!r.canvas_id||r.canvas_id!==refs[0].canvas_id)) throw Error('edit refs');
+  }
   const proposal = proposalOf(reply, user);
-  return update('messages', id, { status: 'done', stage: null, error: null, text: reply.text, reply: { candidates: reply.candidates, ...(proposal ? { proposal } : {}) } });
+  return update('messages', id, { status: 'done', stage: null, error: null, text: reply.text, reply: { candidates: reply.candidates, ...(edit ? { edit } : {}), ...(proposal ? { proposal } : {}) } });
 }
 
 function dispatch(muse: ChatMessage, user: ChatMessage, rules: ChatInput['rules']) {
