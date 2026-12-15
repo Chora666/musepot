@@ -13,7 +13,7 @@
 
 Write a scene, plan the shots and cut a film with Muse in your private workspace. No external API keys or per-model setup required.
 
-**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse)
+**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Download the full handoff ZIP](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip)
 
 - [Storyboard and canvas](#storyboard-and-canvas) · Carry the raincoat and lighting from one shot to the next.
 - [Agent on the canvas](#agent-on-the-canvas) · Pick a suggestion and Muse connects it to the source.
@@ -108,7 +108,7 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. After handover, open the studio directly.
 
-Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the link, attach the full handoff ZIP for the same revision.
+Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the repository, [install from an attachment](#install-from-an-attachment).
 
 ```text
 https://github.com/chora666/musepot
@@ -121,6 +121,16 @@ what remains untested and which services are unavailable.
 Ask separately before generating, spending credits, sharing
 publicly or enabling automatic updates.
 ```
+
+### Install from an attachment
+
+1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.18, about 85 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip). If Muse has already pinned another version, use the ZIP or Markdown file from that version on the [Releases page](https://github.com/Chora666/musepot/releases).
+2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or Muse cannot extract it, send the [single-file Markdown guide for v1.0.18](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md). For text-only chats, paste one section at a time.
+3. Send this follow-up message to Muse.
+
+> Please install MusePot using the materials I provided. Start with MUSE.md, check the version and follow my original instructions. If setup is underway, resume from the last verified step. List any missing files or sections by name.
+
+The `-Backend.zip` package contains verification tools only. It cannot install the studio on its own.
 
 <details>
 <summary>Run locally with Node.js and FFmpeg</summary>

@@ -13,7 +13,7 @@
 
 在 Muse 私人空间里，和 AI 一起写剧本、排分镜、拍镜头、剪成片。无需自备 API 密钥或逐个配置模型。
 
-**[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)
+**[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)　·　[下载完整交接包](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip)
 
 - [分镜与画布联动](#分镜与画布联动)　让下一镜沿用上一镜的雨衣和光线。
 - [Agent 辅助建图](#agent-辅助建图)　选中素材问 Muse，采用方案时自动建卡、连线。
@@ -108,7 +108,7 @@
 
 完整安装可能需要几小时。Muse 会先检查进度页的显示和同步。页面优先使用本次交流的中文或英文，无法判断时跟随设备首选语言。支持提前显示私有页面的 Muse 可提供[安装进度](screenshots/desktop/install.png)，展开查看[逐步报告](screenshots/mobile/install.png)。其他情况在原私人旁聊查看。支持并行时，Muse 会同时准备界面、数据和验收材料。条件不足或加速中断时会按正常流程继续，保留已核实的进度。百分比按通过的搭建步骤计算。交付后直接进入工作台。
 
-把下面这段话发给 Muse 主聊。Muse 会自动新建私人旁聊负责安装和验收。同一任务续用原旁聊，已在私人旁聊时直接开始。链接无法读取时，改传同一版本的完整交接 ZIP。
+把下面这段话发给 Muse 主聊。Muse 会自动新建私人旁聊负责安装和验收。同一任务续用原旁聊，已在私人旁聊时直接开始。若 Muse 无法读取仓库，请用[附件安装](#用附件安装)。
 
 ```text
 https://github.com/chora666/musepot
@@ -119,6 +119,16 @@ https://github.com/chora666/musepot
 完成后请告诉我验证结果、未测项和未接通的功能。
 生成、消耗额度、公开分享或自动更新前，请分别征得我的同意。
 ```
+
+### 用附件安装
+
+1. Muse 读不了仓库链接时，下载[完整交接 ZIP（v1.0.18，约 85 MB）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip)。如果 Muse 已经选定其他版本，请从[版本列表](https://github.com/Chora666/musepot/releases)下载对应版本的 ZIP 或单文件稿，避免混用。
+2. 把 ZIP 原样上传到刚才发过安装指令的对话里。若 Muse 无法解压或文件过大，改传[单文件交接稿（v1.0.18，Markdown）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md)。只支持文字时，按章节分批粘贴。
+3. 把这句话发给 Muse。
+
+> 请用我提供的交接材料安装 MusePot。先读 MUSE.md，核对版本，再按原要求搭建。已有进度就从上次核验通过的步骤接着做。缺少文件或章节时，请列出具体名称。
+
+文件名带 `-Backend.zip` 的包仅用于后台验证，不能单独安装工作台。
 
 <details>
 <summary>在本机运行原型（Node.js 和 FFmpeg）</summary>
