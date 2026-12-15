@@ -39,6 +39,10 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 
 当前原型字段见 prototype/shared/model.ts、studio.ts。takes 保存普通与长视频候选、输入快照、options、stage 和交付摘要 delivery，旧行新增列留空。侧栏对话确认的任务另记 chat_id（来源回复），node_id 先为空，成片上画布时才挂到新卡；撤销上画布不清 node_id，从回收站恢复卡即恢复成片。shot.chosen 表示已采用版本。画布按稳定来源关联素材，引用保留文件、媒体类型、用途、顺序及版本。每次确认只新增一条任务，内部规划与制作共用同一 id。画布 data.autoLongVideo 和分镜 studio.autoLongVideo 只记自动时长下的开关偏好，缺省视为开；固定时长由秒数决定，改秒数或切图片即删除该偏好。旧字段 data.longVideo 不再读取。画布 data.skipReferences 表示「无参考」，只影响本次生成输入，保留连线和原稿。shots.canvas_group 记录分镜组 {canvas_id,node_ids,output?}，shots.title 为组名，takes.from_shot 标记由分镜发起的任务。旧首尾帧连线 kind=first/last 和引用 role 保留在库中，读取时按普通参考处理。快速生成开关仅本次使用。确认时再选模式。自动规划的 durationMode=auto，目标秒数与帧数初始为空，生产前冻结规划依据 durationReason、实际目标与用量，保留自动来源。工作台私有保存冻结快照、授权与审片证据，浏览器不得提供授权或审片结论。delivery 保存 seconds、frames、sha256、version、revision。成片校验通过才切换下游，失败保留前版。恢复前核对原生任务与调用记录，状态不明不得重发。
 
+### 首页继续创作（MP-007）
+
+沿用项目最近打开时间与接续记录，不新增表。只读 `GET /api/projects/:id/previews`，宿主可等效实现。只查本项目有效画布节点的图片、有效分镜与节点已完成版本的图片或视频静帧、本项目设定图片。排除回收、归档、其他项目和全局未引用素材。按文件 ID 去重，按入库时间倒序，同刻按入库顺序倒序，至多返回四个图片 ID。移动节点不改变排序。封面可补位，加载失败移除对应帧。横幅只展示最后打开的未归档项目。进入项目首页或项目画布列表时通过 position 仅更新 last_opened_at，不覆盖 resume 和 updated_at；工作台展示横幅不写入。手机只显示最新一张，其他设备按宽度拼图。
+
 ### 项目层级与镜头参数（F14、F15）
 
 沿用结构 2。原型 POST /api/projects/quick-create 只需 lang，兼容旧版非空 title。未指定标题时使用工作空间内递增序号，中文项目1、项目2，英文 Project 1、Project 2。跳过重名（含归档、回收站）。本地计数器 quick_project_counter 与建档同事务，项目改名不回收编号。计数器是本地分配状态，跨空间恢复后从可用名称开始。首张画布独立命名为画布1（英文 Canvas 1）。在同一事务新增 projects 及一条 canvases，project_id 指向新项目，成功返回画布记录。宿主可采用等效的原子写入或可恢复流程。已有独立画布保留空归属。项目首页和画布列表不覆盖 resume。仅查看项目时不执行发送动作。
@@ -115,9 +119,9 @@ review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end�
 
 编辑器保存时通过 PATCH 的 `__base` 提交待修改字段的原值。服务器在同一事务里比较原值并更新，发现不同版本返回 409。打开时间等无关字段的更新不会导致正文冲突。
 
-### 单片交接 ZIP · musepot-project v1（F16）
+### 单片交接 ZIP · musepot-project v2（F16）
 
-单片包与整库备份独立。ZIP 根目录直接放 UTF-8 的 README.md 和 manifest.json。前者给出最近工作位置、尚未采用版本的镜号、未完成生成记录、缺件和阅读顺序。后者固定 format 为 musepot-project、version 为 1，含 exportedAt、projectId、title、documents、boards、files、missing、pending、unresolved。所有路径相对根目录，用斜杠分隔，序号从 001 起。项目名、外部文件名与节点标题不能决定包内路径。
+单片包与整库备份独立。ZIP 根目录直接放 UTF-8 的 README.md 和 manifest.json。前者给出最近工作位置、尚未采用版本的镜号、未完成生成记录、缺件和阅读顺序。后者固定 format 为 musepot-project、version 为 2，根目录另存 manifest.sha256。documentHashes 覆盖 README.md 和 documents 的每一项，详见 [标准版导出包](project-package.md)。清单另含 exportedAt、projectId、title、documents、boards、files、missing、pending、unresolved。所有路径相对根目录，用斜杠分隔，序号从 001 起。项目名、外部文件名与节点标题不能决定包内路径。
 
 | 路径 | 应有内容与关联 |
 |---|---|

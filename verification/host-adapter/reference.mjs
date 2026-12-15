@@ -55,6 +55,10 @@ async function archive(marker){
   await zip.close();
   const json=path=>JSON.parse(entries.get(path));
   const m=json('manifest.json');
+  const docs=['README.md',...m.documents];
+  if(entries.get('manifest.sha256').toString().trim()!==digest(entries.get('manifest.json'))||
+    Object.keys(m.documentHashes).length!==docs.length||docs.some(k=>m.documentHashes[k]?.size!==entries.get(k)?.length||
+      m.documentHashes[k].sha256!==digest(entries.get(k))))throw Error('项目文档校验失败');
   const types=new Map(json('05-canvas/001/nodes.json').map(n=>[n.id,n.type]));
   const edges=json('05-canvas/001/edges.json');
   const media=[...entries.keys()].filter(k=>k.startsWith('07-media/'));

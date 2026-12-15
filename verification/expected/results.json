@@ -68,7 +68,7 @@
   },
   "B07": {
     "format": "musepot-project",
-    "version": 1,
+    "version": 2,
     "projectMatches": true,
     "shots": 6,
     "nodes": 2,

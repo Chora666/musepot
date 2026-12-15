@@ -1,18 +1,18 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
-import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
+import { ZipWriter, Uint8ArrayReader, BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { chromium, webkit } from 'playwright';
 
 process.env.API_PORT = '0';
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(),'musepot-project-'));
 const { seedReference } = await import('./fixture.mjs');
 const { server } = await import('../server/index.ts');
-const { insert, update, list, softDelete } = await import('../server/db.ts');
+const { insert, update, list, softDelete, db, FILES_DIR } = await import('../server/db.ts');
 const { saveFile } = await import('../server/files.ts');
 if (!server.listening) await once(server,'listening');
 after(() => server.close());
@@ -84,7 +84,7 @@ for (const width of [1440,375,320]) test('F16 作品封面占位及项目包下�
   assert.equal(download.suggestedFilename(),'晚班列车.zip');
   const { records, manifest:m, json } = await extract(new Blob([readFileSync(await download.path())]));
   assert.equal(m.format,'musepot-project');
-  assert.equal(m.version,1);
+  assert.equal(m.version,2);
   assert.equal(m.boards.length,1);
   assert.deepEqual(m.missing,[]);
   assert.equal(m.files.length,9);
@@ -160,4 +160,145 @@ test('F16 两部同名作品共享声音，改名、归档、回收、恢复均�
   assert.equal(original.manifest.boards[0].id,canvas.id);
   recover('projects',sibling.id);
   await inspect();
+});
+
+const endpoint=root+'/api/projects/import';
+const exportTrain=async()=>Buffer.from(await (await fetch(root+'/api/projects/train/export.zip')).arrayBuffer());
+const post=async(body)=>fetch(endpoint,{method:'POST',body}).then(r=>r.json());
+const hash=b=>createHash('sha256').update(b).digest('hex');
+async function change(mutator){
+  const {records,manifest}=await extract(new Blob([await exportTrain()]));
+  mutator(records,manifest);
+  const zip=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false,level:0});
+  for(const [path,bytes] of records)await zip.add(path,new Uint8ArrayReader(bytes));
+  return Buffer.from(await zip.close());
+}
+const old=()=>change(r=>{
+  r.set('manifest.json',Buffer.from('{"format":"musepot-project","version":1}'));
+  r.delete('manifest.sha256');
+});
+
+test('F18 拒绝旧版、错包、缺件、篡改与包外连线，取消和重复提交不写入',async()=>{
+  const counts=()=>['projects','files','canvas_nodes','takes'].map(t=>list(t).length);
+  const before=counts();
+  const disk=readdirSync(FILES_DIR).sort();
+  for(const [file,expected] of [
+    [Buffer.from('abc'),'ZIP'],[await old(),'manifest.json.version'],
+    [await change(r=>r.delete('manifest.json')),'manifest.json'],
+    [await change(r=>r.set('manifest.sha256',Buffer.from('0'.repeat(64)))),'manifest.sha256'],
+    [await change(r=>r.set('README.md',Buffer.from('edited'))),'README.md.size'],
+    [await change(r=>r.set('extra',Buffer.from('1'))),'ZIP'],
+    [await change((r,m)=>r.get(m.files[0].path)[3]^=1),/07-media.*sha256/],
+    [await change((r,m)=>{
+      const key='05-canvas/001/edges.json',edges=JSON.parse(r.get(key));
+      edges[0].to_id='foreign';
+      const bytes=Buffer.from(JSON.stringify(edges));
+      r.set(key,bytes);m.documentHashes[key]={size:bytes.length,sha256:hash(bytes)};
+      r.set('manifest.json',Buffer.from(JSON.stringify(m)));r.set('manifest.sha256',Buffer.from(hash(r.get('manifest.json'))));
+    }),/edges.json.to_id/],
+  ]){
+    const res=await post(file);
+    assert.equal(res.ok,false,JSON.stringify(res));
+    assert.match(res.issue.path,new RegExp(expected));
+    assert.deepEqual(counts(),before);
+  }
+  const preview=await post(await exportTrain());
+  assert.equal(preview.ok,true,JSON.stringify(preview));
+  const path=endpoint+'/'+preview.token;
+  assert.deepEqual(counts(),before);
+  await fetch(path,{method:'DELETE'});
+  assert.deepEqual(readdirSync(FILES_DIR).sort(),disk);
+  const retry=await post(await exportTrain());
+  db.exec("CREATE TEMP TRIGGER fail_import BEFORE INSERT ON projects BEGIN SELECT RAISE(ABORT,'rollback test'); END");
+  try { assert.equal((await fetch(endpoint+'/'+retry.token,{method:'POST'})).status,500); }
+  finally { db.exec('DROP TRIGGER fail_import'); }
+  assert.deepEqual(readdirSync(FILES_DIR).sort(),disk);
+  assert.equal((await fetch(path,{method:'POST'})).status,409);
+  assert.deepEqual(counts(),before);
+});
+
+for(const width of [1440,375,320])test('F18 导入交接包、下载报告、同名隔离及往返 '+width,async t=>{
+  const browser=await (width===375?webkit:chromium).launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width,height:width===1440?900:812},locale:'zh-CN',hasTouch:width<768,isMobile:width<768});
+  p.setDefaultTimeout(5000);
+  await p.goto(root+'/#/projects',{waitUntil:'networkidle'});
+  const btn=name=>p.getByRole('button',{name,exact:true});
+  await btn('新项目').click();
+  const pick=async buffer=>{
+    const choose=p.waitForEvent('filechooser');
+    await btn(await btn('重新选择').count()?'重新选择':'导入项目交接包').click();
+    await (await choose).setFiles({name:'晚班列车.zip',mimeType:'application/zip',buffer});
+  };
+  const capture=async name=>{
+    assert.ok(await p.locator('.sheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.IMPORT_REFERENCE&&width!==320)await p.screenshot({path:'../screenshots/'+(width===375?'mobile':'desktop')+'/'+name+'.png',animations:'disabled'});
+  };
+  await pick(await old());
+  await p.getByText('格式校验不合格，详情请见报告。').waitFor();
+  await capture('project-import-error');
+  const downloading=p.waitForEvent('download');
+  await p.getByText('下载报告').click();
+  const report=readFileSync(await (await downloading).path(),'utf8');
+  assert.match(report,/manifest.json.version[\s\S]+预期 · 2[\s\S]+实际 · 1[\s\S]+重新导出[\s\S]+详情请看标准版导出包的数据。\nhttps:\/\/github.com\/Chora666\/musepot\/blob\/main\/docs\/project-package.md\s*$/);
+  const before=list('projects').length;
+  await pick(await exportTrain());
+  await btn('导入为新项目').waitFor();
+  assert.equal(list('projects').length,before);
+  await capture('project-import');
+  const response=p.waitForResponse(r=>r.url().startsWith(endpoint+'/')&&r.request().method()==='POST');
+  await btn('导入为新项目').click();
+  const res=await response;
+  const {id}=await res.json();
+  assert.ok(id&&id!=='train');
+  await p.waitForURL('**/projects/'+id);
+  assert.equal((await fetch(res.url(),{method:'POST'})).status,409);
+  assert.equal(list('projects').length,before+1);
+  const [project]=list('projects',{id}),[board]=list('canvases',{project_id:id});
+  assert.match(project.title,/晚班列车 \(\d+\)/);
+  assert.equal(project.resume.canvas,board.id);
+  assert.notEqual(board.id,canvas.id);
+  const [edge]=list('canvas_edges',{canvas_id:board.id});
+  const nodes=list('canvas_nodes',{canvas_id:board.id});
+  assert.equal(nodes.find(n=>n.id===edge.from_id).title,a.title);
+  assert.equal(nodes.find(n=>n.id===edge.to_id).title,b.title);
+  assert.equal(nodes.find(n=>n.type==='edit').data.editHistory[0].sources[0].node,edge.to_id);
+  const shot=list('shots',{project_id:id}).find(s=>s.chosen);
+  assert.equal(list('takes',{id:shot.chosen})[0].shot_id,shot.id);
+  assert.notEqual(project.cover,list('projects',{id:'train'})[0].cover);
+  const copy=await extract(await (await fetch(root+'/api/projects/'+id+'/export.zip')).blob());
+  assert.equal(copy.manifest.files.length,9);
+  assert.deepEqual(copy.manifest.missing,[]);
+  const again=await post(await (await fetch(root+'/api/projects/'+id+'/export.zip')).blob());
+  assert.equal(again.ok,true);
+  await fetch(endpoint+'/'+again.token,{method:'DELETE'});
+});
+
+test('F18 系列设定、源稿与分组归属新项目，任务仅留历史',async()=>{
+  const series=insert('series',{title:'晚班系列'});
+  const p=insert('projects',{series_id:series.id,title:'支线'});
+  const photo=list('projects',{id:'train'})[0].cover;
+  insert('bible_entries',{owner_type:'series',owner_id:series.id,section:'scene',images:[photo]});
+  const board=insert('canvases',{project_id:p.id});
+  const shot=insert('shots',{project_id:p.id,visual:p.id});
+  const node=insert('canvas_nodes',{canvas_id:board.id,type:'video',x:10,y:22,origin_key:'shot:'+shot.id});
+  const task=insert('gen_tasks',{canvas_id:board.id,node_id:node.id,status:'running',input:{prompt:'等车'}});
+  update('canvas_nodes',node.id,{data:{taskId:task.id,status:'running',prompt:shot.id}});
+  update('shots',shot.id,{canvas_group:{canvas_id:board.id,node_ids:[node.id],output:node.id}});
+  const preview=await post(await (await fetch(root+'/api/projects/'+p.id+'/export.zip')).blob());
+  assert.equal(preview.ok,true,JSON.stringify(preview));
+  const {id}=await (await fetch(endpoint+'/'+preview.token,{method:'POST'})).json();
+  const [project]=list('projects',{id});
+  assert.notEqual(project.series_id,series.id);
+  const [entry]=list('bible_entries',{owner_id:project.series_id});
+  assert.notEqual(entry.images[0],photo);
+  const [newShot]=list('shots',{project_id:id});
+  const [card]=list('canvas_nodes',{canvas_id:newShot.canvas_group.canvas_id});
+  assert.equal(card.origin_key,'shot:'+newShot.id);
+  assert.equal(card.data.prompt,shot.id);
+  assert.equal(newShot.visual,p.id);
+  assert.equal(newShot.canvas_group.output,card.id);
+  assert.equal(card.data.status,'failed');
+  assert.equal(list('gen_tasks',{id:card.data.taskId})[0].status,'failed');
+  assert.equal(list('gen_tasks',{id:task.id})[0].status,'running');
 });

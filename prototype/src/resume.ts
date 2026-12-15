@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import type { Project, ResumePoint } from '../shared/model';
-import { refreshProjects } from './api';
+import { mutateCache, refreshProjects } from './api';
 import { revealCaret } from './mobile';
 import { tParts } from './i18n';
 
@@ -15,7 +15,7 @@ export function position(id: string, remote?: ResumePoint | null): ResumePoint |
   return remote ?? undefined;
 }
 
-export const lastOpened = (p: Project) => Math.max(p.last_opened_at ?? p.updated_at, position(p.id, p.resume)?.time ?? 0);
+export const lastOpened = (p: Project) => Math.max(p.last_opened_at ?? 0, position(p.id, p.resume)?.time ?? 0) || p.created_at;
 export function resumeLabel(p:Project, short=false) {
   const point=position(p.id,p.resume);
   const raw=point?.label || names[point?.tab??''] || p.type;
@@ -75,7 +75,15 @@ export function useProjectPosition(project: Project | undefined, tab: string, qu
   const at = query.get('at');
   const resume = query.has('resume');
   useLayoutEffect(() => {
-    if (!id || !project || project.deleted_at || tab === 'home' || tab === 'canvases') return;
+    if (!id || !project || project.deleted_at) return;
+    if (tab === 'home' || tab === 'canvases') {
+      // 打开项目也更新首页顺序，保留上次创作的页签、镜号与光标。
+      const time = Date.now();
+      mutateCache<Project>('/api/t/projects', rows => rows.map(p => p.id === id ? { ...p, last_opened_at: time } : p));
+      flushPosition(id);
+      sendPosition(id, JSON.stringify({ tab, time }));
+      return;
+    }
     const main = document.querySelector('main')!;
     const previous = resume ? position(id, project.resume) : undefined;
     let point: Omit<ResumePoint, 'time'> = previous?.tab === mode ? { ...previous } : { tab: mode, scene };

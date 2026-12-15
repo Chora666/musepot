@@ -63,6 +63,11 @@ def archive(path, project_id, marker):
                 '固定样本 ZIP 重名或超限')
         entries = {name: z.read(name) for name in names}
     m = json.loads(entries['manifest.json'])
+    require(entries['manifest.sha256'].decode().strip() == sha(entries['manifest.json']), '清单摘要不符')
+    docs = set(entries) - {'manifest.json','manifest.sha256'} - {f['path'] for f in m['files']}
+    require(docs == set(m['documents']) | {'README.md'} == set(m['documentHashes']) and
+            all(m['documentHashes'][k] == dict(size=len(entries[k]), sha256=sha(entries[k])) for k in docs),
+            '项目文档清单、大小或摘要不符')
     project = json.loads(entries['01-project/project.json'])['project']
     invalid = sum(f['path'] not in entries or len(entries[f['path']]) != f['size'] or
                   sha(entries[f['path']]) != f['sha256'] for f in m['files'])

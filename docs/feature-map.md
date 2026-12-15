@@ -17,13 +17,13 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
-| MP-001 | 0 | 确认私有目标与能力 | IMPLEMENTATION-PRINCIPLES.md | server/production.ts#features | 核对账号、唯一空间、存储、读写和委托能力 | 边界不明停止写入，缺能力单列 | 无 | I1 S1 |
+| MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md | server/production.ts#features | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
 | MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本 | 不同提交的材料不得拼用 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
 | MP-004 | 1.1 | 项目归属与共享文件 | shared/model.ts | server/db.ts server/files.ts | 按项目、画布、节点和文件 ID 读写 | 同名不混用，回收项目后共享原件仍可读 | 无 | S1 S3 F14 |
 | MP-005 | 1.1 | 自动保存与断点恢复 | src/drafts.tsx src/resume.ts | server/recovery.ts server/db.ts | 草稿和最后位置按对象保存，重开可接续 | 断网、拒写或冲突保留未确认稿 | 无 | T1 S2 P4 |
 | MP-006 | 1.2 | 冷启动、热启动与重试 | src/Startup.tsx | src/api.ts | 分开记录宿主和工作台耗时，缓存命中后可操作 | 超时可重试，尊重减少动效 | startup | L1 L2 L3 |
-| MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts | 三个主入口，恢复最近工作位置 | 换端、旋转、后退不白屏 | home | T8 V1 P1 P2 |
+| MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts server/index.ts#previews | 标题下先显示继续创作横幅，只用最后打开的项目，手机单图，平板与电脑按宽度拼图，恢复上次位置 | 缺图保留接续，不跨项目，不预载视频，旋转、后退不白屏 | home | F1 T8 V1 V2 P1 P2 |
 | MP-008 | 1.2 | 双主题和通用控件 | src/musepot.css src/MusePot.tsx | src/MusePotEngine.ts | 主题、焦点、下拉菜单、触控热区一致 | 不支持定制菜单时保留原生选择 | darkroom home library-detail | V4 F9 |
 | MP-009 | 1.2 | 界面语言与正式文案 | src/i18n.ts | shared/i18n-en.ts | 跟随首选语言，作品原文不变 | 检查英文溢出和旧内部标记 | home shots canvas composer | V5 T15 |
 | MP-074 | 1.2 | 全局快捷键与搜索 | src/App.tsx | src/drafts.tsx src/ui-store.ts | 快捷键进入搜索、速记、侧栏或执行保存与撤销 | 输入中和模态框内不误触 | home ideas | F1 T8 S2 |
@@ -79,6 +79,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-043 | 2 | 整库备份与导入 | src/pages/DataPanel.tsx | server/archive.ts server/io.ts | 在隔离库核对 JSON、ZIP、附件及合并 | 坏包或冲突不覆盖原数据 | 无 | S3 U2 |
 | MP-044 | 2 | Markdown 导入与导出 | src/pages/DataPanel.tsx src/pages/Project.tsx | server/io.ts#importMarkdownIdeas server/io.ts#projectMarkdown | 导入灵感，导出含最新修改的原稿 | 核对中文与空字段，原内容保留 | story | S3 |
 | MP-045 | 2 | 单片工作流交接 ZIP | src/pages/Projects.tsx src/pages/Project.tsx | server/projectPackage.ts#exportProject | 项目菜单导出快照、图关系、历史、原件及校验清单 | 缺件明示，另目录解压，不含其他项目 | project-export | F16 |
+| MP-082 | 2 | 导入项目交接包 | src/pages/Projects.tsx src/pages/ProjectImport.tsx | server/projectImport.ts docs/project-package.md | 新项目中选择 ZIP，核对 v2 全包，确认后另建项目 | 旧包、损坏、越界引用拒绝，展示并下载校验报告，取消无写入 | project-import project-import-error | F18 |
 
 ## 生成、播放器与长视频
 

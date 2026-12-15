@@ -24,6 +24,75 @@ async function page(t,width,path='/'){
   return p;
 }
 
+test('MP-007 继续创作只用当前项目的近期静帧，按横幅实际宽度裁切',async t=>{
+  const p=await page(t,375);
+  const recent=p.locator('.recent-projects');
+  const ids=await api('projects/train/previews');
+  const takes=await api('t/takes');
+  assert.deepEqual(ids,[5,4,3,2].map(n=>takes.find(r=>r.shot_id==='shot'+n).poster));
+  assert.equal(await recent.locator('video').count(),0);
+  assert.equal(await recent.locator('img').count(),1);
+  assert.equal(await recent.locator('img').first().getAttribute('src'),'/api/files/'+ids[0]);
+  for(const [width,count] of [[700,1],[768,2],[1440,3],[1920,4],[320,1]]){
+    await p.setViewportSize({width,height:812});
+    await p.waitForFunction(n=>document.querySelectorAll('.resume-stills img').length===n,count);
+    const hero=await recent.boundingBox(), deck=await p.locator('.home-deck').boundingBox();
+    assert.ok(hero.y+hero.height<deck.y && hero.width===deck.width && hero.height<=248);
+    assert.ok(await p.locator('.home-masthead + .recent-projects + .home-deck').count());
+  }
+  for(const [width,height,count] of [[844,390,1],[1024,768,2],[1180,820,3],[375,812,1]]){
+    await p.setViewportSize({width,height});
+    await p.waitForFunction(n=>document.querySelectorAll('.resume-stills img').length===n,count);
+    assert.equal(await recent.locator('button').count(),1);
+  }
+  await p.route('**/api/files/'+ids[0],r=>r.abort());
+  await p.reload();await p.waitForLoadState('networkidle');
+  assert.equal(await recent.locator('img').first().getAttribute('src'),'/api/files/'+ids[1]);
+});
+
+test('MP-007 同名项目静帧隔离，封面去重，归档与回收不展示',async()=>{
+  const {db,insert,update,softDelete}=await import('../server/db.ts');
+  db.exec('SAVEPOINT home');
+  try{
+    const original=await api('projects/train/previews');
+    const project=insert('projects',{title:'晚班列车'});
+    const board=insert('canvases',{project_id:project.id});
+    const node=insert('canvas_nodes',{canvas_id:board.id,type:'image',data:{file:original[1]}});
+    const clip=insert('files',{mime:'video/mp4'});
+    insert('canvas_nodes',{canvas_id:board.id,type:'video',data:{file:clip.id}});
+    insert('takes',{node_id:node.id,file:clip.id,poster:original[0],status:'done'});
+    insert('takes',{node_id:node.id,poster:original[3],status:'failed'});
+    insert('bible_entries',{owner_type:'project',owner_id:project.id,images:[original[1],original[2]]});
+    const read=()=>api('projects/'+project.id+'/previews');
+    assert.deepEqual(await read(),original.slice(0,3));
+    softDelete('canvas_nodes',node.id);
+    assert.deepEqual(await read(),original.slice(1,3));
+    update('projects',project.id,{stage:'归档'});
+    assert.deepEqual(await read(),[]);
+    assert.deepEqual(await api('projects/train/previews'),original);
+  }finally{db.exec('ROLLBACK TO home; RELEASE home');}
+});
+
+test('MP-007 首页采用设备当地日期和真实接续时间',async t=>{
+  const now=Date.parse('2026-03-10T00:30:00Z');
+  for(const [locale,timezoneId,day,labels] of [
+    ['zh-CN','Asia/Shanghai','3月10日星期二',['刚刚','5 分钟前','3 小时前','1 天前','3月3日']],
+    ['en-US','America/Los_Angeles','Monday, March 9',['just now','5 min ago','3 hr ago','1 day ago','March 2']]
+  ]){
+    const p=await browser.newPage({locale,timezoneId});
+    t.after(()=>p.close());
+    await p.clock.setFixedTime(new Date(now));
+    const project=await api('t/projects/train');
+    for(const [i,minutes] of [0,5,180,1440,10080].entries()){
+      await p.route('**/api/t/projects',r=>r.fulfill({json:[{...project,last_opened_at:now-minutes*60000}]}),{times:1});
+      if(i)await p.reload();else await p.goto(root+'/#/');
+      const text=await p.locator('.resume-copy').innerText();
+      assert.equal(await p.locator('.home-masthead-meta .muted').innerText(),day);
+      assert.ok(text.includes(labels[i]),text);
+    }
+  }
+});
+
 test('参考样本与 docs/reference-data.json 一致',async()=>{
   const live=await api('export.json?files=1'),saved=JSON.parse(readFileSync('../docs/reference-data.json','utf8'));
   for(const [table,rows] of Object.entries(saved.tables))assert.equal(live.tables[table].length,rows.length,table);
@@ -281,6 +350,17 @@ for(const width of [1440,375,320]){
     await btn(sheet,'创建').click();
     await p.locator('.canvas-wrap').waitFor();
     assert.equal((await api('t/canvases?project_id='+c.project_id)).length,2);
+    await p.getByLabel('画布名',{exact:true}).waitFor();
+    await btn(p,'返回项目').click();
+    await p.goto(root+'/#/');
+    const hero=p.locator('.resume-banner');
+    await hero.getByText(name,{exact:true}).waitFor();
+    assert.deepEqual(await api('projects/'+c.project_id+'/previews'),[]);
+    assert.equal(await hero.locator('img').count(),0);
+    assert.equal(await p.locator('.recent-projects button').count(),1);
+    await hero.click();
+    await p.locator('.canvas-wrap').waitFor();
+    assert.equal((await api('t/canvases/'+p.url().split('/canvas/')[1].split('?')[0])).project_id,c.project_id);
     assert.deepEqual(await count(),[before[0]+1,before[1]+2,before[2],before[3]]);
   });
   test('F15 镜头基础与高级 '+width,async t=>{
@@ -322,8 +402,15 @@ for(const width of [1440,375,320]){
 
 for(const width of [1440,390]){
   test('W1 接续写作 '+width,async t=>{
-    const p=await page(t,width);
-    await btn(p.locator('.recent-projects'),'晚班列车').or(p.locator('.recent-projects button').filter({hasText:'晚班列车'})).first().click();
+    const before=await api('t/projects/train');
+    const p=await page(t,width,'/projects/train');
+    await p.locator('.project-home').waitFor();
+    const opened=await api('t/projects/train');
+    assert.deepEqual(opened.resume,before.resume);
+    assert.equal(opened.updated_at,before.updated_at);
+    assert.ok(opened.last_opened_at>=before.last_opened_at);
+    await p.goto(root+'/#/');
+    await p.locator('.resume-banner').filter({hasText:'晚班列车'}).click();
     await p.waitForURL(/projects\/train\//);
     await p.goto(root+'/#/projects/train/script?mode=shots&scene=platform');
     await p.locator('.v-shot').first().waitFor();

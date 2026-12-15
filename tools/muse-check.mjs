@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = file => readFileSync(join(root, file), 'utf8').trim();
-const docs = ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md', 'docs/generation-api.md', 'docs/simulation.md'];
+const docs = ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md', 'docs/generation-api.md', 'docs/simulation.md','docs/project-package.md'];
 for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL-SPEC.md','MOTION-SPEC.md','COMPONENT-RECIPES.md','assets/musepot-logo-grid.json','assets/musepot-mascot-grid.json','assets/pixel-icons-grid.json','assets/ascii-ramps-and-luts.json'])
   docs.push('visual-spec/' + name);
 docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
@@ -51,7 +51,7 @@ if (images.length !== files.length || files.some(f => !images.includes(f))) thro
 const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSPILU]\d+) \|/gm)]
   .flatMap(([, id]) => id === 'T10' ? ['T10-image', 'T10-video'] : [id]).concat(longVideo, images);
 if (new Set(ids).size !== ids.length) throw Error('重复编号');
-const lifecycle=['F17','F14','F15','F16','F13','F12','F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
+const lifecycle=['F18','F17','F14','F15','F16','F13','F12','F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
 if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项缺失');
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
@@ -131,6 +131,7 @@ function blank(id) {
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
   if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,nodeFirstVerified:false,inPlaceVerified:false,originalsPreserved:false,generations:null});
   if(id==='F14')Object.assign(item,{quickCreateVerified:false,renameVerified:false,scopeVerified:false,libraryVerified:false,dispatchCount:null});
+  if(id==='F18')Object.assign(item,{formatVerified:false,reportVerified:false,restoreVerified:false,isolationVerified:false,dispatchCount:null});
   if(id==='F17')Object.assign(item,{defaultsVerified:false,trackingVerified:false,controlsVerified:false,isolationVerified:false,dispatchCount:null});
   if(id==='F16')Object.assign(item,{alignmentVerified:false,packageVerified:false,isolationVerified:false,dispatchCount:null});
   if(id==='F15')Object.assign(item,{fieldsVerified:false,layoutVerified:false,dispatchCount:null});
@@ -139,7 +140,7 @@ function blank(id) {
   if(id==='F11')Object.assign(item,{backgroundVerified:false,recutVerified:false,replayVerified:false,revisionEvidence:''});
   if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
-  if (id==='I1') item.capabilityEvidence='';
+  if (id==='I1') Object.assign(item,{capabilityEvidence:'',installRoute:'',handoffEvidence:''});
   if (id==='I2') Object.assign(item,{revision:'',schema:null,skillVersion:''});
   if (id==='I3') item.guideReady=false;
   if (id==='I4'||id==='I5') Object.assign(item,{choice:'',consent:false,receipt:'',nextAt:'',cancellable:false,...(id==='I5'?{once:false}:{})});
@@ -262,11 +263,15 @@ function check(report, resume = false) {
     if(status==='通过'){
       if(id==='F10'&&row.generations!==0)problems.push('已有素材剪辑须零生成');
       if(id==='F11'&&!filled(row.revisionEvidence))problems.push('缺少返剪前后版本证据');
-      const required={F17:['defaultsVerified','trackingVerified','controlsVerified','isolationVerified'],F16:['alignmentVerified','packageVerified','isolationVerified'],F14:['quickCreateVerified','renameVerified','scopeVerified','libraryVerified'],F15:['fieldsVerified','layoutVerified'],
+      const required={F18:['formatVerified','reportVerified','restoreVerified','isolationVerified'],F17:['defaultsVerified','trackingVerified','controlsVerified','isolationVerified'],F16:['alignmentVerified','packageVerified','isolationVerified'],F14:['quickCreateVerified','renameVerified','scopeVerified','libraryVerified'],F15:['fieldsVerified','layoutVerified'],
         F13:['previewVerified','originalVerified','dedupVerified'],F12:['nativeAnalysisVerified','modesVerified','isolationVerified','snapshotVerified'],F10:['canvasVerified','agentVerified','nodeFirstVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
-      if(required[id]?.some(key=>row[key]!==true)||(['F8','F12','F13','F14','F15','F16','F17'].includes(id)&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
-      if(id==='I1'&&!filled(row.capabilityEvidence))problems.push('未核实能力');
+      if(required[id]?.some(key=>row[key]!==true)||(['F8','F12','F13','F14','F15','F16','F17','F18'].includes(id)&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
+      if(id==='I1'){
+        if(!filled(row.capabilityEvidence))problems.push('未核实能力');
+        if(!['main-created','main-resumed','direct'].includes(row.installRoute)||!filled(row.handoffEvidence))
+          problems.push('未核实私人旁聊安装路径或接单回执');
+      }
       if(id==='I2'&&(row.revision!==version||row.schema!==release.schema||row.skillVersion!==manifest.version))problems.push('安装版本不符');
       if((id==='I4'||id==='I5')&&!['disabled','scheduled',...(id==='I4'?['manual']:[])].includes(row.choice))problems.push('未核实维护方式 '+id);
     }

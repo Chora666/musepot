@@ -74,7 +74,7 @@
 - 点镜 04 的关联按钮，再点镜 01 的缩略图，选择跟随采用版或固定某一版。固定版引用当时的动作信息。
 - 单击媒体卡，点参考缩略图可将卡内参考展开成输入卡。调序一次保存全部顺序，断线后不会恢复原先的隐式参考。
 - 「从分镜导入提示词」只列出提示词和时长的变化。取消保留画布手改值，主动应用才会覆盖。
-- 从分镜预览已回填的画布版本，点「画布来源」可定位原来的媒体卡。工作台的「继续创作」显示上次镜号或画布。
+- 从分镜预览已回填的画布版本，点「画布来源」可定位原来的媒体卡。工作台标题下的「继续创作」显示本项目最近的图片或视频封面和上次镜号或画布。只展示最后打开的项目，手机单图，平板与电脑按宽度拼图，点横幅接续。
 - 生成请求的回执丢失时，用「核对状态」查原任务。播放失败只重新读取媒体文件。
 
 ## 画布连线和媒体
@@ -113,4 +113,6 @@
 
 在仓库根目录运行 `npm run typecheck` 和 `npm test`。`npm test` 先构建，再逐个运行 prototype/tests 下的全部回归文件，单个失败不中断，最后汇总；任一失败则退出码非零。只跑部分文件时在 prototype/ 下运行 `node tests/run-all.mjs flow dual-ui`。测试使用临时数据库和 tests/media 的虚构剧照，在 Chromium 与 WebKit 的多种模拟视口走查。
 
-单片交接从项目菜单的「导出项目包」进入。server/projectPackage.ts 生成 musepot-project v1，目录见 [数据模型](../docs/data-model.md)。构建后可用 node --import tsx --test tests/project-export.mjs 验证两端下载、摘要和作品隔离。
+单片交接从项目菜单的「导出项目包」进入。server/projectPackage.ts 生成 musepot-project v2，目录见 [数据模型](../docs/data-model.md)。构建后可用 node --import tsx --test tests/project-export.mjs 验证两端下载、摘要和作品隔离。
+
+导入见 server/projectImport.ts。在「项目 → 新项目」选择原始 v2 ZIP。先校验再确认，失败报告和双端往返也由 tests/project-export.mjs 覆盖。详见[交接包标准](../docs/project-package.md)。

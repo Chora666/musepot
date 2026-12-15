@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { BlobReader, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { EXT } from '../shared/labels.ts';
 import { get, list, FILES_DIR, tx } from './db.ts';
+import { digest } from './files.ts';
 import { fileDigest } from './archive.ts';
 import { projectMarkdown } from './io.ts';
 
@@ -103,7 +104,7 @@ export async function exportProject(res: ServerResponse, id: string) {
   }
   const pending = shots.flatMap((s, i) => s.chosen ? [] : [serial(i)]);
   const unresolved = takes.filter(t => t.status !== 'done').map(t => ({ id: t.id, status: t.status }));
-  const manifest = { format: 'musepot-project', version: 1, exportedAt: new Date().toISOString(),
+  const manifest = { format: 'musepot-project', version: 2, exportedAt: new Date().toISOString(),
     projectId: id, title: project.title, documents: [...docs.keys()], boards, files, missing, pending, unresolved };
   const readme = [
     '# ' + project.title + ' · ' + project.stage, project.overview?.logline,
@@ -117,13 +118,17 @@ export async function exportProject(res: ServerResponse, id: string) {
     ...boards.map(b => '- ' + b.path + ' ' + b.title + ' · ' + b.nodes + ' 个节点，' + b.edges + ' 条连线'),
     '按 manifest.json 的 files 将文件 id 映射到 07-media 相对路径，使用 size 和 sha256 核验。只读快照不能恢复运行中的任务。',
   ].filter(Boolean).join('\n\n');
+  const documentHashes = Object.fromEntries([['README.md', readme], ...docs].map(([path, text]) =>
+    [path, { size: Buffer.byteLength(text), sha256: digest(Buffer.from(text)) }]));
+  const index = JSON.stringify({ ...manifest, documentHashes }, null, 2);
   const name = project.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 60) || 'MusePot';
   res.writeHead(200, { 'content-type': 'application/zip', 'x-missing-files': String(missing.length),
     'content-disposition': "attachment; filename=\"project.zip\"; filename*=UTF-8''" + encodeURIComponent(name + '.zip') });
   const zip = new ZipWriter(Writable.toWeb(res) as WritableStream, { useWebWorkers: false });
   try {
     await zip.add('README.md', new TextReader(readme));
-    await zip.add('manifest.json', new TextReader(JSON.stringify(manifest, null, 2)));
+    await zip.add('manifest.json', new TextReader(index));
+    await zip.add('manifest.sha256', new TextReader(digest(Buffer.from(index))));
     for (const [path, text] of docs) await zip.add(path, new TextReader(text));
     for (const { path, blob } of media.values()) await zip.add(path, new BlobReader(blob), { level: 0 });
     await zip.close();

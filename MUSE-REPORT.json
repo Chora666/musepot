@@ -1,5 +1,5 @@
 {
-  "version": "1.0.13",
+  "version": "1.0.14",
   "target": "",
   "build": "",
   "effective": false,
@@ -71,7 +71,7 @@
     {
       "id": "MP-001",
       "step": "0",
-      "name": "确认私有目标与能力",
+      "name": "私人旁聊接管安装与目标核实",
       "checks": [
         "I1",
         "S1"
@@ -149,8 +149,10 @@
       "step": "1.2",
       "name": "主页、导航与返回",
       "checks": [
+        "F1",
         "T8",
         "V1",
+        "V2",
         "P1",
         "P2",
         "desktop/home.png",
@@ -877,6 +879,21 @@
         "F16",
         "desktop/project-export.png",
         "mobile/project-export.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-082",
+      "step": "2",
+      "name": "导入项目交接包",
+      "checks": [
+        "F18",
+        "desktop/project-import.png",
+        "mobile/project-import.png",
+        "desktop/project-import-error.png",
+        "mobile/project-import-error.png"
       ],
       "implementation": "",
       "readback": "",
@@ -1842,6 +1859,19 @@
       "dispatchCount": null
     },
     {
+      "id": "F18",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "formatVerified": false,
+      "reportVerified": false,
+      "restoreVerified": false,
+      "isolationVerified": false,
+      "dispatchCount": null
+    },
+    {
       "id": "F17",
       "status": "未测",
       "environment": "",
@@ -1873,7 +1903,9 @@
       "observed": "",
       "evidence": "",
       "followUp": "待验证",
-      "capabilityEvidence": ""
+      "capabilityEvidence": "",
+      "installRoute": "",
+      "handoffEvidence": ""
     },
     {
       "id": "I2",
@@ -2279,6 +2311,22 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/project-import.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/project-import-error.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/project-home.png",
       "status": "未测",
       "environment": "",
@@ -2651,6 +2699,22 @@
     },
     {
       "id": "mobile/project-export.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/project-import.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/project-import-error.png",
       "status": "未测",
       "environment": "",
       "observed": "",

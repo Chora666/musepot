@@ -2,6 +2,7 @@ import { startEdit, checkEdit } from './editing.ts';
 import { canvasSources, syncNode } from './sources.ts';
 import { activeNodes, fileAvailable, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
 import { exportZip, importZip } from './archive.ts';
+import { inspectProject, finishProject } from './projectImport.ts';
 import { exportProject } from './projectPackage.ts';
 import { checkScene, patchRow, recycle, recover, trash } from './recovery.ts';
 import http from 'node:http';
@@ -61,13 +62,40 @@ route('POST', '/api/projects/quick-create', async ({ req }) => {
 });
 
 // 写作位置独立于正文保存，避免滚动时回传整篇故事或触发版本记录。
+// 首页只取当前项目的静帧，按原素材入库时间排序，移动节点不改变顺序。
+route('GET', '/api/projects/:id/previews', ({ params: [id] }) => {
+  const project = get('projects', id);
+  if (!project || project.deleted_at || project.stage === '归档') return [];
+  const rows = db.prepare(`
+    WITH nodes AS (
+      SELECT n.id, json_extract(n.data, '$.file') AS file
+      FROM canvases c JOIN canvas_nodes n ON n.canvas_id=c.id
+      WHERE c.project_id=? AND c.deleted_at IS NULL AND n.deleted_at IS NULL AND n.type!='whitebox'
+    ), images AS (
+      SELECT file AS id FROM nodes
+      UNION SELECT COALESCE(NULLIF(poster,''),file) FROM takes
+        WHERE deleted_at IS NULL AND status='done' AND
+          (node_id IN (SELECT id FROM nodes) OR shot_id IN (SELECT id FROM shots WHERE project_id=? AND deleted_at IS NULL))
+      UNION SELECT j.value FROM bible_entries b, json_each(b.images) j
+        WHERE b.owner_type='project' AND b.owner_id=? AND b.deleted_at IS NULL
+    )
+    SELECT f.id FROM images JOIN files f ON f.id=images.id
+    WHERE f.deleted_at IS NULL AND f.mime LIKE 'image/%'
+    ORDER BY f.created_at DESC, f.rowid DESC LIMIT 4
+  `).all(id,id,id);
+  return rows.map(row => row.id);
+});
+
 route('POST', '/api/projects/:id/position', async ({ req, params }) => {
   const point = await json(req);
   const p = get('projects', params[0]);
   if (!p || p.deleted_at) throw bad('项目不存在', 404);
   if (!Number.isFinite(point.time) || typeof point.tab !== 'string') throw bad('写作位置无效');
-  if (!p.resume || p.resume.time <= point.time) {
-    update('projects', p.id, { resume: point, last_opened_at: Date.now(), __noTouch: true });
+  const opened = Math.max(p.last_opened_at ?? 0, Math.min(point.time, Date.now()));
+  if (point.tab === 'home' || point.tab === 'canvases') {
+    update('projects', p.id, { last_opened_at: opened, __noTouch: true });
+  } else if (!p.resume || p.resume.time <= point.time) {
+    update('projects', p.id, { resume: point, last_opened_at: opened, __noTouch: true });
   }
   return { ok: true };
 });
@@ -415,6 +443,9 @@ route('GET', '/api/export.json', ({ url, res }) => {
 });
 route('POST', '/api/import.json', async ({ req }) => importAll(await json(req)));
 route('POST', '/api/import/markdown', async ({ req }) => importMarkdownIdeas((await readBody(req)).toString('utf8')));
+route('POST', '/api/projects/import', ({req}) => inspectProject(req));
+route('POST', '/api/projects/import/:token', ({params}) => finishProject(params[0],true));
+route('DELETE', '/api/projects/import/:token', ({params}) => finishProject(params[0],false));
 route('GET', '/api/projects/:id/export.zip', async ({ params, res }) => {
   await exportProject(res, params[0]);
   return STREAMED;
@@ -450,7 +481,7 @@ export const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && url.pathname.startsWith('/api/gen/')) {
         throw bad('请从生成确认页提交', 403);
       }
-      if(req.method==='POST' && (['/api/takes/render','/api/ai','/api/library/reference'].includes(url.pathname)||url.pathname.startsWith('/api/chat/')||url.pathname.endsWith('/associations')) &&
+      if((req.method==='POST'||req.method==='DELETE') && (url.pathname.startsWith('/api/projects/import')||['/api/takes/render','/api/ai','/api/library/reference'].includes(url.pathname)||url.pathname.startsWith('/api/chat/')||url.pathname.endsWith('/associations')) &&
           req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) {
         throw bad('请求来源不符',403);
       }

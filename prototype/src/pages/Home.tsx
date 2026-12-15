@@ -1,9 +1,9 @@
 import { t, tn, locale, getLang } from '../i18n';
-import { useMemo, useRef, useState } from 'react';
-import { api, db, invalidate, q, run, useQuery } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, db, fileUrl, invalidate, q, run, useQuery } from '../api';
 import { lastOpened, resumeLabel, resumeLink, useRecentProjects } from '../resume';
 import { nav } from '../router';
-import { Icon, timeAgo } from '../ui';
+import { Icon, timeAgo, useMedia } from '../ui';
 import { useCategories } from '../categories';
 import { openAi } from '../ai';
 import { pickProject, toCanvas } from '../pickers';
@@ -11,6 +11,48 @@ import { QuickCapture, addIdeaToProject } from './QuickCapture';
 import { DataPanel } from './DataPanel';
 import { HomeEntryGlyph, MusePotLogoSvg, MusePotSkinSwitch, useMusePotTheme } from '../MusePot';
 import type { Canvas, Idea, Project } from '../../shared/model';
+
+function RecentProject({ project }: { project: Project }) {
+  const phone = useMedia('(max-width: 767px), (pointer: coarse) and (max-height: 520px)');
+  const banner = useRef<HTMLElement>(null);
+  const [count, setCount] = useState(1);
+  useEffect(() => {
+    if (phone) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      setCount(w >= 1240 ? 4 : w >= 800 ? 3 : w >= 500 ? 2 : 1);
+    });
+    observer.observe(banner.current!);
+    return () => observer.disconnect();
+  }, [phone]);
+  return (
+    <section ref={banner} className="recent-projects" aria-label={t('继续创作')}>
+      <button className="resume-banner" onClick={() => nav(resumeLink(project))}>
+        <ProjectStills key={project.id} project={project} count={phone ? 1 : count} />
+        <span className="resume-copy" aria-live="polite">
+          <strong className="ellipsis">{project.title}</strong>
+          <span className="ellipsis">{resumeLabel(project)} · {timeAgo(lastOpened(project))}</span>
+          <span className="resume-action"><Icon name="play" size={16} />{t('继续创作')}</span>
+        </span>
+      </button>
+    </section>
+  );
+}
+
+function ProjectStills({ project, count }: { project: Project; count: number }) {
+  const [images, setImages] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<string[]>('/api/projects/' + project.id + '/previews', { signal: controller.signal })
+      .then(ids => setImages([...new Set(project.cover ? [...ids, project.cover] : ids)]))
+      .catch(() => { if (!controller.signal.aborted && project.cover) setImages([project.cover]); });
+    return () => controller.abort();
+  }, [project.id, project.cover]);
+  return <span className="resume-stills" aria-hidden="true">
+    {images.slice(0, count).map(id => <img key={id} src={fileUrl(id)} alt="" draggable={false}
+      onError={() => setImages(prev => prev.filter(file => file !== id))} />)}
+  </span>;
+}
 
 export function Home() {
   useRecentProjects();
@@ -35,7 +77,7 @@ export function Home() {
   const { colorOf } = useCategories();
   const live = useMemo(() => (ideas ?? []).filter((i) => !i.scope_project_id && i.status !== '已归档'), [ideas]);
   const recentIdeas = [...live].sort((a, b) => b.created_at - a.created_at).slice(0, 5);
-  const recentProjects = [...(projects ?? [])].filter((p) => p.stage !== '归档').sort((a, b) => lastOpened(b) - lastOpened(a)).slice(0, 3);
+  const recent = (projects ?? []).filter(p => p.stage !== '归档').sort((a,b) => lastOpened(b) - lastOpened(a))[0];
   const [seed, setSeed] = useState(() => Math.random());
   const random = live.length ? live[Math.floor(seed * live.length) % live.length] : null;
   const today = new Date().toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'long' });
@@ -61,6 +103,8 @@ export function Home() {
           <span className="musepot-home-skin"><MusePotSkinSwitch skin={skin} onChange={setSkin} /></span>
         </div>
       </header>
+
+      {recent && <RecentProject project={recent} />}
 
       <section className="home-deck" aria-label={t('常用入口')}>
         <button
@@ -91,21 +135,6 @@ export function Home() {
         </button>
         <QuickCapture />
       </section>
-
-      {recentProjects.length > 0 && (
-        <section className="section">
-          <div className="section-head"><h2 className="h2">{t('继续创作')}</h2><button className="btn" onClick={() => nav('/projects')}>{t('全部项目')}</button></div>
-          <div className="recent-projects">
-            {recentProjects.map((p) => (
-              <button key={p.id} className="card" style={{ textAlign: 'left' }} onClick={() => nav(resumeLink(p))}>
-                <div className="ellipsis" style={{ fontSize: 17, fontWeight: 500 }}>{p.title}</div>
-                <div className="muted">{resumeLabel(p)} · {timeAgo(lastOpened(p))}</div>
-                {p.overview?.logline && <div className="sub clamp2" style={{ marginTop: 6 }}>{p.overview.logline}</div>}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       {recentIdeas.length > 0 && <section className="section">
         <div className="section-head"><h2 className="h2">{t('最近灵感')}</h2><button className="btn" onClick={() => nav('/ideas')}>{t('查看全部')}</button></div>
