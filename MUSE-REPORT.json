@@ -1,5 +1,5 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "target": "",
   "build": "",
   "effective": false,
@@ -556,6 +556,31 @@
       "revisionEvidence": ""
     },
     {
+      "id": "F12",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "nativeAnalysisVerified": false,
+      "modesVerified": false,
+      "isolationVerified": false,
+      "snapshotVerified": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "F13",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "previewVerified": false,
+      "originalVerified": false,
+      "dedupVerified": false,
+      "dispatchCount": null
+    },
+    {
       "id": "I1",
       "status": "未测",
       "environment": "",
@@ -1016,6 +1041,22 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/smart-links.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library-saved.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/bible.png",
       "status": "未测",
       "environment": "",
@@ -1316,6 +1357,22 @@
     },
     {
       "id": "mobile/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/smart-links.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library-saved.png",
       "status": "未测",
       "environment": "",
       "observed": "",

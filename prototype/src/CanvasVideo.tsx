@@ -1,5 +1,6 @@
 import { t, tn } from './i18n';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type RefObject } from 'react';
+import { SaveReference } from './SaveReference';
 import { fileUrl } from './api';
 import { isPhoneLike, saveFrom } from './download';
 import { toast } from './ui-store';
@@ -214,7 +215,7 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     : <button className="btn primary" onClick={save}>{saveLabel}</button>;
   return <dialog open ref={dialog} className="clip-view" aria-label={title} onCancel={e => { e.preventDefault(); close(); }}
     onPointerDown={e => { if (large) e.stopPropagation(); }} onContextMenu={e => { if (large) e.stopPropagation(); }}>
-    {large && <header><button className="btn line" onClick={close}>{t('关闭')}</button><strong className="ellipsis grow">{title}</strong>{saveButton}</header>}
+    {large && <header><button className="btn line" onClick={close}>{t('关闭')}</button><strong className="ellipsis grow">{title}</strong><SaveReference file={id} title={title}/>{saveButton}</header>}
     <div className="clip-frame">
       {loaded ? <ClipPlayer player={video} src={clip.src} autoPlay={autoplay}
           onLoadedMetadata={readDuration} onDurationChange={readDuration} onPlay={e => videos.playing(e.currentTarget)} />

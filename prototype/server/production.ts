@@ -33,6 +33,8 @@ export interface ProductionHost {
   plan?(id:string,directive:Plan['directive']):Promise<Timing>;
   produce(input:{task:Take;grant:Grant;directive?:Plan['directive']},progress:(stage:Stage,artifacts?:string[])=>void):Promise<Output>;
   write?:typeof runAi;
+  /** Read-only project analysis. No media generation or writes. */
+  associate?(input:import('./associations.ts').AssociationInput,signal:AbortSignal):Promise<import('./associations.ts').AssociationDecision>;
   /** 侧栏 Muse 对话：一条消息对应一个后台任务，只回文字、候选和可选的生成提议；对话任务本身不生成、不消费。见 docs/generation-api.md「侧栏对话」 */
   chat?(input:ChatInput,progress:(stage:ChatStage)=>void):Promise<ChatReply>;
   /** 只查原任务，不重新派发。未知任务返回 null */

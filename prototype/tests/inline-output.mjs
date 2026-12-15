@@ -136,6 +136,10 @@ for(const width of [1280,390,320]){
         await check(p,'I1-player',width);
         await btn(card,'放大视频').click();
         await card.locator('.clip-view:modal').waitFor();
+        await btn(card,'存入素材库').click();
+        await btn(card,'已存入素材库 · 参考').waitFor();
+        assert.equal(await card.locator('.clip-view header').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+        assert.equal((await api('t/assets')).filter(a=>a.files.includes(saved.data.file)).length,1);
         await btn(card,'关闭').click();
         assert.ok(await card.locator('video').evaluate(v=>v.paused&&Math.abs(v.currentTime-.4)<.05));
         await card.locator('.node-caption').click();
@@ -297,6 +301,13 @@ for(const width of [1280,390,320]){
     assert.ok((await p.locator('.v-screen video').getAttribute('src')).includes(first.file));
     assert.ok(await p.locator('.v-screen video').evaluate(v=>!v.controls&&v.disablePictureInPicture));
     assert.equal(await read(),next.file);
+    const preview=p.locator('.v-dialog');
+    await btn(preview,'存入素材库').click();
+    await btn(preview,'已存入素材库 · 参考').waitFor();
+    assert.equal((await api('t/assets')).filter(a=>a.files.includes(first.file)).length,1);
+    assert.equal((await api('t/assets')).filter(a=>a.files.includes(next.file)).length,0);
+    await versions.last().click();
+    await btn(preview,'存入素材库').waitFor();
     await check(p,'H2-history',width);
   });
   test('H3 新图原位显示并传给已连接的空图片卡 '+width,async t=>{
@@ -311,6 +322,20 @@ for(const width of [1280,390,320]){
     assert.equal(await p.locator('.node').count(),2);
     await btn(p,'适应全部').click();
     await check(p,'H3',width);
+    await btn(p.locator('[data-node="'+a.id+'"]'),'查看结果').click();
+    await btn(p.locator('.v-dialog'),'存入素材库').click();
+    await btn(p.locator('.v-dialog'),'已存入素材库 · 参考').waitFor();
+    const asset=(await api('t/assets')).find(a=>a.files.includes(take.file));
+    assert.equal(asset.kind,'reference');
+    await p.goto(root+'/#/library?kind=reference&sel='+asset.id);
+    await p.locator('.detail-pane img[src*="'+take.file+'"]').waitFor();
+    await p.getByPlaceholder('名称',{exact:true}).fill('新名称');
+    await p.keyboard.press('Control+s');
+    await p.getByText('已保存',{exact:true}).waitFor();
+    await p.reload();
+    await btn(p,'新名称').first().waitFor();
+    await api('t/assets/'+asset.id,undefined,200,'DELETE');
+    assert.equal((await fetch(root+'/api/files/'+take.file)).status,200);
   });
   test('H4 顶栏切输出、底栏自动显示参考方式与 @ 节点 '+width,async t=>{
     const c=await board(),a=await make(c,'站台','image',0,0,{file:stills[0].file}),

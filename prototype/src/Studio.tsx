@@ -1,7 +1,7 @@
 import { t, tn, tParts } from './i18n';
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { Icon, AutoText, Select, GenerationChoice, MoreButton } from './ui';
-import { db, fileUrl, q, run, uploadFile, useQuery } from './api';
+import { api, db, fileUrl, q, run, uploadFile, useQuery } from './api';
 import { flushAll, useDraft } from './drafts';
 import { nav, useRoute, setQuery } from './router';
 import { LongSwitch } from './LongVideo';
@@ -9,29 +9,66 @@ import { longFor } from '../shared/longVideo';
 import { DurationInput, VideoDuration } from './DurationInput';
 import { canvasMedia, type Media } from '../shared/canvasInputs';
 import { Dialog, Review, ShotRename, Versions, src, useTakes } from './Takes';
-import { aspects, shotSpec, suggest, number, roles, issue, type Settings, type Role } from '../shared/studio';
+import { aspects, shotSpec, suggest, number, roles, issue, type Settings, type Role, type Analysis } from '../shared/studio';
 import type { Shot, Project, Take, OutlineNode, Canvas, CanvasNode } from '../shared/model';
 
 type Props={project:Project;scenes:OutlineNode[];expanded?:string;details:(s:Shot)=>ReactNode};
 
+async function analyze(id:string,refresh=false,signal?:AbortSignal) {
+  if(!await flushAll())throw Error('保存失败');
+  return api<Analysis>('/api/shots/'+id+'/associations'+(refresh?'?refresh=1':''),{method:'POST',
+    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});
+}
+
+function SmartResults({result}:{result:Analysis}) {
+  const sources=result.refs.filter(r=>r.shot);
+  return <div className="smart-links">
+    <div className="smart-summary" role="status"><b>{tn('已关联 {n} 镜',sources.length)}</b>
+      <span>{t(result.source==='muse'?'Muse 分析':'本地分析')}</span></div>
+    {!sources.length&&<p>{t('没有合适的分镜参考')}</p>}
+    {result.refs.map((r,i)=><div className="smart-source" key={i}>
+      {r.poster?<img src={fileUrl(r.poster)} alt=""/>:<span><Icon name={r.shot?'text':'library'} size={21}/></span>}
+      <div><b>{r.shot?tParts(r.name):r.name}</b>
+        <div className="smart-use">{r.use.split(' · ').map(x=>t(x)).join(' · ')}</div>
+        {r.reason&&<div>{t(r.reason)}</div>}
+        {r.text&&<div className="smart-note">{r.text}</div>}
+      </div>
+    </div>)}
+  </div>;
+}
+
 function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()=>void;save:(v:Settings)=>void}) {
   const [prefs,set]=useState<Settings>(s.studio||{});
   const mode=prefs.mode||'智能';
-  const active=suggest({...s,studio:prefs},all);
+  const active=mode==='指定'?suggest({...s,studio:prefs},all):[];
+  const [result,display]=useState<Analysis>();
+  const [error,fail]=useState(false);
+  const [refresh,repeat]=useState(0);
+  useEffect(()=>{
+    if(mode!=='智能')return;
+    const controller=new AbortController();
+    const {signal}=controller;
+    display(undefined);fail(false);
+    analyze(s.id,refresh>0,signal).then(value=>{if(!signal.aborted)display(value);},
+      ()=>{if(!signal.aborted)fail(true);});
+    return ()=>controller.abort();
+  },[mode,s.id,refresh]);
   const links=prefs.links||[];
   const [cross,more]=useState(false);
   const [preview,peek]=useState<string>();
   function change(id:string,uses:Role[],fixed?:string) {
     const next=links.filter(x=>x.id!==id);
-    const excluded=(prefs.excluded||[]).filter(x=>x!==id);
-    if(uses.length) next.push({id,uses,fixed}); else excluded.push(id);
-    set({...prefs,links:next,excluded});
+    if(uses.length) next.push({id,uses,fixed});
+    set({...prefs,links:next});
   }
   return <Dialog title={tParts(number(all.findIndex(x=>x.id===s.id)))+' · '+t('关联')} close={close}>
     <section className="v-stack">
       <div className="v-modes">{(['智能','指定','独立'] as const).map(m=>
-        <button key={m} aria-pressed={mode===m} onClick={()=>set({...prefs,mode:m})}>{t(m==='独立'?'独立创作':m+'关联')}</button>)}</div>
-      {mode==='独立'?<div className="v-isolated"><Icon name="unlink" size={32}/>{t('仅当前镜头')}</div>:<div>
+        <button key={m} aria-pressed={mode===m} onClick={()=>{if(mode===m)return;repeat(0);peek(undefined);set({...prefs,mode:m});}}>{t(m==='独立'?'独立创作':m+'关联')}</button>)}</div>
+      {mode==='智能'?(result?<SmartResults result={result}/>:error?
+        <div className="v-alert" role="alert">{t('分析失败，请重试或指定关联')}</div>:
+        <div className="v-isolated" role="status"><span className="spinner"/>{t('正在分析项目')}</div>):
+        mode==='独立'?<div className="v-isolated"><Icon name="unlink" size={32}/>{t('仅当前镜头')}</div>:<div>
         {all.map((other,i)=>{
           const id=other.id;
           const link=active.find(l=>l.id===id);
@@ -60,7 +97,7 @@ function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()
             </div>}
             {link&&<>
               <div className="v-roles">{roles.map(k=><button key={k} aria-pressed={link.uses.includes(k)}
-                onClick={()=>change(id,link.uses.includes(k)?link.uses.filter(x=>x!==k):[...link.uses,k],link.fixed)}>{k}</button>)}</div>
+                onClick={()=>change(id,link.uses.includes(k)?link.uses.filter(x=>x!==k):[...link.uses,k],link.fixed)}>{t(k)}</button>)}</div>
               {versions.length>0&&<button className="v-mini" onClick={()=>peek(inspecting?undefined:id)}>
                 {link.fixed?(selected?t('固定 V{n}', { n: versions.indexOf(selected)+1 }):t('版本失效')):t(other.chosen?'跟随采用版':'原稿文字')}
                 <Icon name={inspecting?'up':'down'} size={15}/></button>}
@@ -72,13 +109,14 @@ function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()
         {all.length===1 && <div className="empty">{t('还没有其他镜头')}</div>}
       </div>}
     </section>
-    <footer><button className="btn" onClick={()=>set({...prefs,links:[],excluded:[],mode:'智能'})}>{t('恢复智能选择')}</button>
-      <button className="btn primary" onClick={()=>{save(prefs);close();}}>{t('完成')}</button></footer>
+    <footer>{mode==='智能'?<button className="btn" disabled={!result&&!error} onClick={()=>repeat(n=>n+1)}>
+      <Icon name="refresh" size={16}/>{t('重新分析')}</button>:<button className="btn" onClick={close}>{t('取消')}</button>}
+      <button className="btn primary" disabled={mode==='智能'&&!result} onClick={()=>{save(prefs);close();}}>{t('完成')}</button></footer>
   </Dialog>;
 }
 
 type CardProps=Props & {row:Shot;all:Shot[];takes:Take[];open:boolean;toggle:()=>void;send?:()=>void;preview?:Media;boards:Canvas[];move:(d:number)=>void};
-function ShotCard({row,all,takes,scenes,project,details,open,toggle,move,send,preview,boards}:CardProps) {
+function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:CardProps) {
   const [s,patch]=useDraft('shots',row);
   const [panel,show]=useState('');
   const [extra,expand]=useState(()=>sessionStorage.getItem('fields:'+row.id)==='1');
@@ -91,7 +129,10 @@ function ShotCard({row,all,takes,scenes,project,details,open,toggle,move,send,pr
     if(studio.video===false||'target' in x||seconds!=null)delete studio.autoLongVideo;
     patch({studio});
   };
-  const spec=shotSpec(s,all,takes,scenes.find(o=>o.id===s.outline_id),project);
+  const smart=(prefs.mode??'智能')==='智能';
+  const [analysis,display]=useState<Analysis>();
+  const spec=shotSpec(s,all,takes,undefined,undefined,smart?[]:undefined);
+  if(smart&&analysis)spec.refs.unshift(...analysis.refs);
   const history=takes.filter(t=>t.shot_id===s.id);
   const versions=history.filter(t=>t.status==='done');
   const cover=versions.find(t=>t.id===s.chosen)||(s.canvas_group&&versions.findLast(t=>t.spec.video))||versions.at(-1);
@@ -99,15 +140,30 @@ function ShotCard({row,all,takes,scenes,project,details,open,toggle,move,send,pr
   const pending=history.some(t=>t.status==='running');
   const failed=history.at(-1)?.status==='failed';
   const related=spec.refs.filter(r=>r.shot);
-  const changed=cover && related.some(r=>cover.spec.refs.some(p=>p.shot===r.shot&&p.take!==r.take));
+  const changed=cover && (smart?cover.spec.refs.some(r=>r.shot&&all.find(x=>x.id===r.shot)?.chosen!==(r.take??null)):
+    related.some(r=>cover.spec.refs.some(p=>p.shot===r.shot&&p.take!==r.take)));
   const longVideo=spec.video&&longFor(spec.seconds,prefs.autoLongVideo);
   const warning=issue(spec,longVideo);
-  const close=()=>show('');
+  const close=()=>{display(undefined);show('');};
   async function review() {
     check(true);
-    if (!warning && await flushAll()) show('review');
+    if(warning&&(!smart||warning!=='请填写画面或添加参考'))return;
+    if(smart){
+      show('analyzing');
+      return;
+    }
+    if (await flushAll()) show('review');
   }
   const locate=send&&<button className="icon-btn v-locate" title={t('定位分镜组')} aria-label={t('定位分镜组')} onClick={send}><Icon name="canvas" size={18}/></button>;
+  useEffect(()=>{
+    if(panel!=='analyzing')return;
+    const controller=new AbortController();
+    const {signal}=controller;
+    analyze(s.id,false,signal).then(value=>{
+      if(!signal.aborted){display(value);show('review');}
+    },()=>{if(!signal.aborted)show('analysis-failed');});
+    return ()=>controller.abort();
+  },[panel,s.id]);
   const cardRef=useRef<HTMLElement>(null);
   useEffect(()=>{
     if(!open)return;
@@ -185,9 +241,14 @@ function ShotCard({row,all,takes,scenes,project,details,open,toggle,move,send,pr
         {t(pending?history.find(x=>x.status==='running')?.stage||'生成中':failed?'重试':spec.video?'生成视频':'生成图片')}</button>
     </div>
     {((validation&&warning)||failed)&&<div className="v-alert" role="alert">{t(warning||'生成失败，请核对后重试')}</div>}
-    {panel==='links'&&<Links s={s} all={all} takes={takes} close={close} save={studio=>patch({studio})}/>}
+    {panel==='links'&&<Links s={s} all={all} takes={takes} close={close} save={studio=>{display(undefined);patch({studio});}}/>}
     {panel==='name'&&<ShotRename shot={s} label={spec.label} close={close}/>}
-    {panel==='review'&&<Review boards={send?undefined:boards} longVideo={longVideo} input={spec} shot={s.id} close={close}/>}
+    {(panel==='analyzing'||panel==='analysis-failed')&&<Dialog title={t('智能关联')} close={close}>
+      <section>{panel==='analyzing'?<div role="status">{t('正在分析项目')}</div>:<div role="alert">{t('分析失败，请重试或指定关联')}</div>}</section>
+      <footer><button className="btn" onClick={close}>{t('取消')}</button>
+        {panel==='analysis-failed'&&<button className="btn primary" onClick={()=>show('links')}>{t('关联')}</button>}</footer>
+    </Dialog>}
+    {panel==='review'&&<Review analysisRevision={smart?analysis?.revision:undefined} boards={send?undefined:boards} longVideo={longVideo} input={spec} shot={s.id} close={close}/>}
     {(panel==='versions'||panel==='latest')&&<Versions items={versions} target={s} newest={panel==='latest'} close={close}/>}
     {panel==='duration'&&<Dialog title={tParts(spec.label)+' · '+t('目标时长（秒）')} close={close}>
       <section><VideoDuration label={t('本次目标时长')} value={spec.seconds} onChange={seconds=>change({target:seconds==null?'':String(seconds)})}/>

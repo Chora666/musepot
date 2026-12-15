@@ -11,7 +11,7 @@ import path from 'node:path';
 import { db, get, insert, isTable, list, softDelete, update, tx } from './db.ts';
 import { FILES_DIR } from './db.ts';
 import { endDictation, transcribeSegment } from './dictation.ts';
-import { saveFile } from './files.ts';
+import { saveFile, saveReference } from './files.ts';
 import { handleCallback, previewTask, retryTask, sendToCanvas, startTask } from './gen.ts';
 import { AI_ACTIONS, appendCandidates } from './ai.ts';
 import { apply, applyTake, cancel, check, clear, confirm, resend, send, setMode, unapply, unapplyTake, unclear } from './chat.ts';
@@ -19,6 +19,7 @@ import { querySkillIndex } from '../shared/skillIndex.ts';
 import { IDEA_CATEGORIES } from '../shared/labels.ts';
 import { exportAll, importAll, importMarkdownIdeas, projectMarkdown } from './io.ts';
 
+import { analyze } from './associations.ts';
 import { getHost, usage, features, markInterrupted, checkInterrupted } from './production.ts';
 import { render, adopt, groupShot, ungroupShot } from './studio.ts';
 markInterrupted();
@@ -114,6 +115,10 @@ route('POST', '/api/t/:table/batch', async ({ req, params }) => {
 });
 
 // ---------- 文件 ----------
+route('POST', '/api/library/reference', async ({req})=>{
+  const {file,title}=await json(req);
+  return saveReference(file,title);
+});
 route('POST', '/api/files', async ({ req, url }) => {
   const buf = await readBody(req);
   if (!buf.length) throw bad('空文件');
@@ -235,6 +240,7 @@ route('POST', '/api/categories/:id/remove', async ({ req, params }) => {
 
 route('POST', '/api/canvas/:id/group', async ({req,params}) => groupShot(params[0],await json(req)));
 route('POST', '/api/canvas/:id/ungroup', async ({req,params}) => ungroupShot(params[0],await json(req)));
+route('POST', '/api/shots/:id/associations', ({params,url}) => analyze(params[0],url.searchParams.get('refresh')==='1'));
 route('POST', '/api/takes/render', async ({ req }) => render(await json(req)));
 route('POST', '/api/takes/adopt', async ({ req }) => adopt(await json(req)));
 // ---------- 画布 / 生成 ----------
@@ -420,7 +426,7 @@ export const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && url.pathname.startsWith('/api/gen/')) {
         throw bad('请从生成确认页提交', 403);
       }
-      if(req.method==='POST' && (['/api/takes/render','/api/ai'].includes(url.pathname)||url.pathname.startsWith('/api/chat/')) &&
+      if(req.method==='POST' && (['/api/takes/render','/api/ai','/api/library/reference'].includes(url.pathname)||url.pathname.startsWith('/api/chat/')||url.pathname.endsWith('/associations')) &&
           req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) {
         throw bad('请求来源不符',403);
       }

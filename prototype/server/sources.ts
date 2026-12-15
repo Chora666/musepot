@@ -1,3 +1,4 @@
+import { currentReferences } from './associations.ts';
 import { shotPrompt, shotSeconds, shotSpec } from '../shared/studio.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { CanvasNode, Idea, OutlineNode, Project, Shot, SourceFields } from '../shared/model.ts';
@@ -36,7 +37,10 @@ export function canvasSources(canvasId: string) {
       if(index===undefined){sources[n.id]=null;continue;}
       const shot=shots[index];
       const {mode,aspect,video,refs}=shotSpec(shot,shots,takes,get('outline_nodes',shot.outline_id??''),get('projects',shot.project_id));
-      sources[n.id]={...shotFields(shot,index+1),plan:{mode,aspect,video,refs}};
+      // A cold cache must not silently replace the last confirmed Muse selection with local guesses.
+      const prior=n.source_snapshot?.plan;
+      const preserved=mode==='智能'&&prior?.mode===mode?prior.refs:refs;
+      sources[n.id]={...shotFields(shot,index+1),plan:{mode,aspect,video,refs:currentReferences(shot)??preserved}};
     }
     if (kind === 'idea') {
       const idea = get('ideas', id);

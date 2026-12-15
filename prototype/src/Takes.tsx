@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { api, db, ApiError, fileUrl, invalidate, q, useQuery } from './api';
 import { nav } from './router';
 import { ClipPlayer } from './CanvasVideo';
+import { SaveReference } from './SaveReference';
 import { DownloadButton } from './DownloadButton';
 import { EXT } from '../shared/labels';
 import { Icon, Select, useModal } from './ui';
@@ -76,8 +77,8 @@ export function ShotRename({shot,label,close}:{shot:Shot;label:string;close:()=>
   </Dialog>;
 }
 
-export function Review({boards,input,longVideo=true,shot,node,close,quick:template,done,remix=false,version,retryOf}:{
-  boards?:import('../shared/model').Canvas[];
+export function Review({boards,analysisRevision,input,longVideo=true,shot,node,close,quick:template,done,remix=false,version,retryOf}:{
+  analysisRevision?:string; boards?:import('../shared/model').Canvas[];
   longVideo?:boolean; retryOf?:string; input:Spec;shot?:string;node?:string;close:()=>void;quick?:(video:boolean)=>Pick<CanvasNode,'canvas_id'|'title'|'x'|'y'|'w'|'h'>;done?:(task:Take)=>void;remix?:string|false;version?:number
 }) {
   const draft=remix?'musepot:studio:remix:'+remix:'';
@@ -135,7 +136,7 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
       } else {
         try { localStorage.setItem(receipt,key); } catch { unsaved(true); }
         dispatched=true;
-        task=await api<Take>('/api/takes/render',{body:{id:key,quote:usage.data,shot,node,quick,destination,spec,original:node?input:undefined,retryOf,options:long?options:undefined},signal:AbortSignal.timeout(10000)});
+        task=await api<Take>('/api/takes/render',{body:{id:key,analysisRevision,quote:usage.data,shot,node,quick,destination,spec,original:node?input:undefined,retryOf,options:long?options:undefined},signal:AbortSignal.timeout(10000)});
       }
       forget();
       invalidate('/api/t/takes','/api/t/canvas_nodes','/api/t/canvas_edges');
@@ -259,7 +260,9 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
           <button className="btn" onClick={()=>{setBroken(undefined);reload(n=>n+1);}}><Icon name="refresh"/>{t('重新加载')}</button>
           :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={fileUrl(take.file)+'?v='+attempt} autoPlay loop onError={()=>setBroken(take.file)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
           :<img key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={take.spec.label}/>}</div>}
-      <div className="v-line"><span className="sub">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
+      <div className="v-line version-actions"><span className="sub grow">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
+        {!confirm&&take.file&&!take.fileMissing&&broken!==take.file&&<SaveReference key={take.file} file={take.file}
+          title={(owner?.title||take.spec.label)+(items.length>1?' · V'+(items.indexOf(take)+1):'')}/>}
         {take.fileMissing?null:file?<DownloadButton url={fileUrl(take.file)} name={take.spec.label+(EXT[file.mime]??'')}/>:<a href={fileUrl(take.file)+'?download=1'} download className="btn"><Icon name="download" size={16}/>{t('下载')}</a>}</div>
       {!confirm && items.length>1 && <div className="v-versions">{items.map((v,i)=><button key={v.id} aria-pressed={take.id===v.id} onClick={()=>{choose(v.id);measured(0);setPick(undefined);fail('');}}>
         <img src={src(v)}/>V{i+1} {v.id===s?.chosen&&'✓'}</button>)}</div>}

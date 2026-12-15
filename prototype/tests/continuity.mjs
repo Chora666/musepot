@@ -67,7 +67,8 @@ try {
       assert.deepEqual(await inputs(),[...before].reverse());
       await page.locator('.run-generation').click();
       await dialog.waitFor();
-      assert.equal(await dialog.locator('.v-ref').count(),3);
+      assert.equal(await dialog.locator('.v-ref').count(),4);
+      await dialog.locator('.v-ref').filter({hasText:'黑色齐耳短发'}).waitFor();
       await button('关闭',dialog).click();
       await button('关闭',page.locator('.inspector')).click();
       await button('添加节点').click();await button('快速生成').click();

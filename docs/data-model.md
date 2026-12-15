@@ -14,6 +14,14 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 
 当前原型字段见 prototype/shared/model.ts、studio.ts。takes 保存普通与长视频候选、输入快照、options、stage 和交付摘要 delivery，旧行新增列留空。侧栏对话确认的任务另记 chat_id（来源回复），node_id 先为空，成片上画布时才挂到新卡；撤销上画布不清 node_id，从回收站恢复卡即恢复成片。shot.chosen 表示已采用版本。画布按稳定来源关联素材，引用保留文件、媒体类型、用途、顺序及版本。每次确认只新增一条任务，内部规划与制作共用同一 id。画布 data.autoLongVideo 和分镜 studio.autoLongVideo 只记自动时长下的开关偏好，缺省视为开；固定时长由秒数决定，改秒数或切图片即删除该偏好。旧字段 data.longVideo 不再读取。画布 data.skipReferences 表示「无参考」，只影响本次生成输入，保留连线和原稿。shots.canvas_group 记录分镜组 {canvas_id,node_ids,output?}，shots.title 为组名，takes.from_shot 标记由分镜发起的任务。旧首尾帧连线 kind=first/last 和引用 role 保留在库中，读取时按普通参考处理。快速生成开关仅本次使用。确认时再选模式。自动规划的 durationMode=auto，目标秒数与帧数初始为空，生产前冻结规划依据 durationReason、实际目标与用量，保留自动来源。工作台私有保存冻结快照、授权与审片证据，浏览器不得提供授权或审片结论。delivery 保存 seconds、frames、sha256、version、revision。成片校验通过才切换下游，失败保留前版。恢复前核对原生任务与调用记录，状态不明不得重发。
 
+### 预览入库（F13）
+
+素材库属于当前工作空间。每次保存复用对应版本的 files.id，写 assets.kind=reference 与 files=[原件 ID]。同一原件已在任一有效参考条目的附件内时复用该条目。备份包含条目和原件，恢复后按新的文件映射继续引用。源卡和素材各自软删除，回收原件前检查所有引用。宿主需落实空间隔离和持久化，物理目录由宿主管理。
+
+### 分镜参考（F12）
+
+`shots.studio.mode` 缺省智能。指定模式读取 `links[{id,uses,fixed?}]`，固定版本须属于同项目的来源镜头。旧智能手选仍保留在 links，旧 excluded 仅在智能分析中过滤。独立模式不读取以上两组。三种模式均保留本镜 materials。自动结果按目标和输入资料摘要短期缓存，不写入手动列表。已确认的 `takes.spec.refs` 保存本次来源、用途、可选的 reason、版本、文字和媒体引用。切换模式、重算或移除本次参考都不改历史。无需迁移。
+
 ## 实体
 
 工作台在私有服务端按版本保存已校验的清单、共同规则、自动定时规则与两套模式正文，升级整体切换，已确认任务保留旧版。长视频任务需要在宿主保存请求唯一标识、来源与版本、规则版本及实际附带的各份摘要、冻结输入与授权上限、实际占用、阶段记录、剪辑修订、审片证据和成片引用。按请求去重，重开只读，回调重复不新增版本。详见 [skills/README.md](../skills/README.md)。一镜到底按检查项保存私有记录。LV12 按调用与修订分别保存独立候选清单、入选标识、逐行算式及取舍、源版本、参考帧、实际拟留区间及后续主拍逐次上限与预计损耗。LV13 保存提示原文、字节数、摘要、实际图文版本顺序、用途与回执可见范围。LV14 保存剪辑修订、成片哈希、段内与段间源区间、每处原片及成片实播、全片观看与试听结论。LV15 分轨保存同版音画源区间、采样与时间基、首尾偏移、事件与试听证据、底声跨接意图及判定。按音画切点并集拆分，改剪后重建。离线参考工具的 checkTakeBudget 按交付帧率计算已核实前缀和剩余主拍的硬缺口与净缺口，takeBudgetReady 将工作台候选 candidates（id、referenceFrame、ranges、future、continuous）与同一 revision 和 selected 下的 rows 依序核对 ID、参考帧、逐段区间与各次上限和损耗，复算 lastFrame、kept、remaining、hardGap、netGap。offset 为同源同时间基的 lastFrame 减 referenceFrame，任一为空则为 null。future 未拍项用预计损耗，收片复算时附 runs，按顺序列出互不相邻的最大连续区间 [入,出,可接布尔值]，无可用片段传空数组。逐项核对 total、longest、usable（合计、最长、最长可接），trimFrames 须等于 maxFrames 减 usable。锁定区间后转入 ranges，不重复记入 future。保留收片实测、计划前后差异及下一请求关联。盲审另存首份观察、成片哈希、封存与分批开放顺序。首拍 ranges 为空，末帧及无帧参考用 null。每次参考、区间或余量变化都更新修订。takeInputMatches 比对完整文本及有序图片版本标识，takeEvidenceComplete 对照工作台独立提供的硬切区间和复核记录。有声时同时比对 audioSpans 和 sync，示例仅覆盖单轨等速硬切。每行含画面与声音版本 picture、sound、换算成交付帧的音源区间 [start,end)、类别 kind（sync 同期或 bed 底声）。逐行附 offsetFrames（同源为音源起点减画面源起点，异源为 null）、status、listening、evidence。独立底声另核实清单 intent 与记录 noActionConflict。静音免试听须 audio 与 soundRequired 均为 false 并写 silenceReason。工具不验证实际播放或工具送达。

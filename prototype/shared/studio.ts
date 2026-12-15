@@ -3,13 +3,13 @@ import type { Shot, Take, OutlineNode, Project } from './model.ts';
 
 export const roles = ['人物', '服装', '场景', '道具', '动作', '风格'] as const;
 export type Role = typeof roles[number];
-export type Link = { id: string; uses: Role[]; fixed?: string };
+export type Link = { id: string; uses: Role[]; fixed?: string; reason?: string };
 export type Settings = {
   mode?: '智能' | '指定' | '独立'; links?: Link[]; excluded?: string[];
   autoLongVideo?: boolean; video?: boolean; aspect?: string; target?: string; materials?: {file:string; name:string}[];
 };
 export type Ref = {
-  name:string; use:string; text?:string; file?:string; poster?:string; shot?:string; take?:string; missing?:boolean; slot?:number;
+  name:string; use:string; reason?:string; text?:string; file?:string; poster?:string; shot?:string; take?:string; missing?:boolean; slot?:number;
   media?:'video'|'image'; mention?:string; sourceId?:string; role?:'ref'|'first'|'last';
 };
 export type Spec = {
@@ -38,50 +38,57 @@ export const shotPrompt = (s: Shot) => {
   return [s.visual, ...fields.map((v, i) => v && labels[i] + v)].filter(Boolean).join('\n');
 };
 
-export function suggest(s: Shot, all: Shot[]) {
-  const prefs = s.studio ?? {};
-  if (prefs.mode === '独立') return [];
-  const selected = (prefs.links??[]).filter(link=>link.id!==s.id);
-  if (prefs.mode === '指定' || !s.outline_id || /闪回|转场|多年后|次日/.test(shotPrompt(s))) return selected;
-  const prior = all.slice(0, all.findIndex(x => x.id === s.id)).filter(x => x.outline_id === s.outline_id);
-  const first = prior.find(x => x.chosen) ?? prior[0];
-  const last = prior.at(-1);
-  function add(src: Shot | undefined, uses: Role[]) {
-    if (!src || prefs.excluded?.includes(src.id) || selected.some(x => x.id === src.id)) return;
-    selected.push({ id: src.id, uses });
+export function suggest(s:Shot, all:Shot[], scene?:OutlineNode):Link[] {
+  const prefs=s.studio??{};
+  if(prefs.mode==='独立')return [];
+  if(prefs.mode==='指定')return (prefs.links??[]).filter(l=>l.id!==s.id);
+  const text=[s.visual,s.action,s.ai_prompt,s.transition].filter(Boolean).join(' ');
+  if(!s.outline_id||!text.trim()||/闪回|转场|多年后|次日|flashback|next day/i.test(text))return [];
+  const index=all.findIndex(x=>x.id===s.id);
+  const eligible=(x:Shot)=>x.project_id===s.project_id&&x.outline_id===s.outline_id&&x.id!==s.id&&
+    !x.deleted_at&&!prefs.excluded?.includes(x.id)&&!!(x.chosen||shotPrompt(x).trim());
+  const before=all.slice(0,index).filter(eligible);
+  const after=all.slice(index+1).filter(eligible);
+  const names=(scene?.characters||'').split(/[、,，;；/\n]/).map(x=>x.trim()).filter(x=>x&&text.includes(x));
+  const same=(x:Shot)=>names.length?names.some(n=>shotPrompt(x).includes(n)):
+    !!text.match(/[\p{Script=Han}]{2,}|[a-z]{3,}/giu)?.some(word=>shotPrompt(x).includes(word.slice(0,2)));
+  const pool=[...before,...after];
+  const anchor=pool.find(x=>x.chosen&&same(x))??pool.find(same)??pool.find(x=>x.chosen)??before.at(-1)??after[0];
+  if(!anchor)return [];
+  const uses:Role[]=[];
+  if(same(anchor)){
+    uses.push('人物');
+    if(!/换装|换上|脱下|换了|changes? clothes/i.test(text))uses.push('服装');
   }
-  const same = !/男子|男人|陌生人|列车驶/.test(shotPrompt(s));
-  const costume = !/换装|换上|脱下|换了/.test(shotPrompt(s));
-  add(first, same ? (costume ? ['人物','服装','场景'] : ['人物','场景']) : ['场景','风格']);
-  if (same && last && !/男子|男人|陌生人|列车驶/.test(shotPrompt(last))) add(last, ['动作']);
-  return selected;
+  uses.push('场景');
+  const links:Link[]=[{id:anchor.id,uses,reason:uses.includes('人物')?'同场人物与造型':'同场空间与光线'}];
+  const prev=before.at(-1);
+  if(prev&&prev!==anchor&&same(prev))links.push({id:prev.id,uses:['动作'],reason:'承接上一镜的动作'});
+  return links;
 }
 
-export function shotSpec(s: Shot, all: Shot[], takes: Take[], scene?: OutlineNode, project?: Project): Spec {
+export type Analysis = {refs:Ref[]; source:'local'|'muse'; revision:string};
+export function shotSpec(s: Shot, all: Shot[], takes: Take[], scene?: OutlineNode, project?: Project, choices?:Link[]): Spec {
   const prefs = s.studio ?? {};
   const video = prefs.video !== false;
   const mode = prefs.mode ?? '智能';
   const idx = all.findIndex(x => x.id === s.id);
-  const refs: Ref[] = suggest(s, all).map(link => {
-    const i = all.findIndex(x => x.id === link.id);
-    const origin = all[i];
-    const takeId = link.fixed || origin?.chosen;
-    const take = takes.find(t => t.id === takeId && t.shot_id===link.id && t.status === 'done');
-    const text = take?.spec.prompt || origin?.visual || '';
-    const context=mode==='智能' && !link.fixed && origin?.outline_id===s.outline_id;
-    const facts: Record<Role,string> = {
-      人物: text.match(/小雨|男子|男人|女孩|少年/)?.[0] || (context&&scene?.characters) || '人物外观',
-      服装: text.match(/(?:黄色|深色|黑色|白色|红色)?(?:雨衣|大衣|外套|衬衣)/)?.[0] || '服装造型',
-      场景: text.match(/[^。\n，]*站台[^。\n，]*/)?.[0] || (context&&scene?.location) || '环境',
-      道具: text.match(/车票|电话|手机|雨伞/)?.[0] || '道具造型',
-      动作: take ? text.match(/^动作：(.+)$/m)?.[1]||text.split('\n')[0] : origin?.action || text.split('\n')[0],
-      风格: (context&&(project?.overview.visual || project?.overview.mood)) || '光色'
-    };
-    return { name: origin ? number(i) : '来源已移除', use: link.uses.join(' · '),
-      text: link.uses.map(k => facts[k]).filter(Boolean).join('，'), shot: link.id, take: take?.id,
-      file: take?.file, poster: take?.poster, media:take?(take.spec.video?'video':'image'):undefined, missing: !origin || (!!takeId && !take) };
-  });
-  const sceneNote = [scene?.location, scene?.emotion, project?.overview.visual].filter(Boolean).join('，');
+  const refs:Ref[]=[];
+  for(const link of choices??suggest(s,all,scene)){
+    const i=all.findIndex(x=>x.id===link.id&&x.project_id===s.project_id&&!x.deleted_at);
+    const origin=all[i];
+    const takeId=link.fixed||origin?.chosen;
+    const take=takeId?takes.find(t=>t.id===takeId&&t.shot_id===link.id&&t.status==='done'&&!t.deleted_at):undefined;
+    const missing=!origin||!!takeId&&(!take||!!take.fileMissing);
+    if(mode==='智能'&&missing)continue;
+    const media=!video&&mode==='智能'&&take?.spec.video?undefined:take;
+    const prompt=take?.spec.prompt||origin?.visual||'';
+    const action=take?prompt.match(/^(?:动作：|Action: )(.+)$/m)?.[1]:origin?.action;
+    const text=link.uses.length===1&&link.uses[0]==='动作'&&action?action:prompt.split('\n')[0];
+    refs.push({name:origin?number(i):'来源已移除',use:link.uses.join(' · '),reason:link.reason,
+      text,shot:link.id,take:take?.id,file:media?.file,poster:media?.poster,media:media?(media.spec.video?'video':'image'):undefined,missing});
+  }
+  const sceneNote = [scene?.location, scene?.emotion, project?.overview?.visual||project?.overview?.mood].filter(Boolean).join('，');
   if (mode === '智能' && sceneNote) refs.push({name: scene?.title || '项目', use:'环境 · 风格', text:sceneNote});
   for (const m of prefs.materials ?? []) refs.push({name:m.name, file:m.file, poster:m.file, use:'参考图'});
   const seconds = shotSeconds(s) ?? undefined;

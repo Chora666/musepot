@@ -86,7 +86,7 @@
 .v-ref b {font-weight:550;margin-right:4px}
 .v-ref .sub {overflow-wrap:anywhere;line-height:1.55}
 .v-modes {background:var(--edit);border:1px solid var(--line);border-radius:var(--r);display:flex;padding:3px;font-size:13.5px}
-.v-modes button {flex:1;min-height:38px;color:var(--fg3);border-radius:var(--r)}
+.v-modes button {flex:1;min-height:44px;color:var(--fg3);border-radius:var(--r)}
 .v-modes [aria-pressed=true],.v-roles [aria-pressed=true] {background:var(--ps-pill-bg);color:var(--ps-pill-fg);font-weight:600}
 .v-source {padding:12px 0;border-bottom:1px solid var(--line)}
 .v-source .v-line {width:100%;text-align:left;color:var(--fg2);min-height:44px;font-size:14px}
@@ -105,6 +105,16 @@
 .v-source .select {margin-top:6px}
 .v-roles {gap:6px;flex-wrap:wrap;margin-top:12px}
 .v-roles button {font-size:13px;border-radius:var(--r);background:var(--edit);color:var(--fg2);padding:6px 12px}
+.smart-links {font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.smart-summary {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0 12px}
+.smart-summary span,.smart-links p {color:var(--fg2)}
+.smart-source {display:grid;grid-template-columns:80px minmax(0,1fr);gap:14px;border-top:1px solid var(--line);padding:16px 0;color:var(--fg2)}
+.smart-source:last-child {padding-bottom:4px}
+.smart-source>img,.smart-source>span {width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--r);display:grid;place-items:center;background:var(--edit)}
+.smart-source b {color:var(--fg);font-size:15px}
+.smart-use {font-weight:550;color:var(--fg);margin:2px 0 4px}
+.smart-note {white-space:pre-line;margin-top:3px}
+@media(max-width:400px){.smart-source {grid-template-columns:60px minmax(0,1fr);gap:10px}}
 .v-isolated {display:grid;place-items:center;gap:12px;color:var(--fg2);padding:38px}
 .v-copy {padding:15px;background:var(--edit);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;border-radius:var(--r);line-height:1.8}
 .v-screen {display:grid;place-items:center;background:var(--bg);border-radius:var(--r);overflow:hidden}
@@ -208,3 +218,10 @@
   .v-controls {padding-inline:5px}
   .v-tools .sub {white-space:normal}
 }
+
+.version-actions {flex-wrap:wrap;gap:6px}
+.version-actions>.sub {flex-basis:100px;overflow-wrap:anywhere}
+.btn.save-reference {min-height:44px;min-width:44px;flex:none}
+.save-reference.saved:disabled {opacity:1;color:var(--accent)}
+.clip-view:modal .save-reference {color:var(--media-fg)}
+@media(max-width:420px){.clip-view:modal .save-reference span:not(.spinner) {display:none}}

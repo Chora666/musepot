@@ -48,7 +48,7 @@ if (images.length !== files.length || files.some(f => !images.includes(f))) thro
 const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSPILU]\d+) \|/gm)]
   .flatMap(([, id]) => id === 'T10' ? ['T10-image', 'T10-video'] : [id]).concat(longVideo, images);
 if (new Set(ids).size !== ids.length) throw Error('重复编号');
-const lifecycle=['F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
+const lifecycle=['F13','F12','F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
 if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项缺失');
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
@@ -87,6 +87,8 @@ function blank(id) {
   if (id === 'P6') Object.assign(item, { fileBytes: null, coldReadyMs: null, coldRequests: null, warmRequests: null });
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
   if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,nodeFirstVerified:false,inPlaceVerified:false,originalsPreserved:false,generations:null});
+  if(id==='F13')Object.assign(item,{previewVerified:false,originalVerified:false,dedupVerified:false,dispatchCount:null});
+  if(id==='F12')Object.assign(item,{nativeAnalysisVerified:false,modesVerified:false,isolationVerified:false,snapshotVerified:false,dispatchCount:null});
   if(id==='F11')Object.assign(item,{backgroundVerified:false,recutVerified:false,replayVerified:false,revisionEvidence:''});
   if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
@@ -168,9 +170,9 @@ function check(report) {
     if(status==='通过'){
       if(id==='F10'&&row.generations!==0)problems.push('已有素材剪辑须零生成');
       if(id==='F11'&&!filled(row.revisionEvidence))problems.push('缺少返剪前后版本证据');
-      const required={F10:['canvasVerified','agentVerified','nodeFirstVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
+      const required={F13:['previewVerified','originalVerified','dedupVerified'],F12:['nativeAnalysisVerified','modesVerified','isolationVerified','snapshotVerified'],F10:['canvasVerified','agentVerified','nodeFirstVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
-      if(required[id]?.some(key=>row[key]!==true)||(id==='F8'&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
+      if(required[id]?.some(key=>row[key]!==true)||(['F8','F12','F13'].includes(id)&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
       if(id==='I1'&&!filled(row.capabilityEvidence))problems.push('未核实能力');
       if(id==='I2'&&(row.revision!==version||row.schema!==release.schema||row.skillVersion!==manifest.version))problems.push('安装版本不符');
       if((id==='I4'||id==='I5')&&!['disabled','scheduled',...(id==='I4'?['manual']:[])].includes(row.choice))problems.push('未核实维护方式 '+id);

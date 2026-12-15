@@ -11,9 +11,11 @@ const {server}=await import('../server/index.ts');
 if(!server.listening)await once(server,'listening');
 const root='http://127.0.0.1:'+server.address().port;
 // W8 拍摄已填充的素材库和封面，在创建共享示例前先留存空库。
+const linksOnly=process.argv.includes('--links');
+const mediaOnly=process.argv.includes('--media');
 const emptyBrowser=await chromium.launch();
 try {
-  for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
+  if(!linksOnly&&!mediaOnly)for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
     const p=await emptyBrowser.newPage({viewport:{width,height},locale:'zh-CN',isMobile:width<600,hasTouch:width<600});
     await p.goto(root+'/#/library');
     await p.getByText('暂无角色',{exact:true}).waitFor();
@@ -29,6 +31,7 @@ try {
       p.setDefaultTimeout(6500);
       const btn=(name,scope=p)=>scope.getByRole('button',{name,exact:true});
       const capture=async (name,folder=dir)=>{
+        if(mediaOnly&&!['video-preview','library-saved'].includes(name))return;
         await p.waitForTimeout(350);
         await p.screenshot({path:'../screenshots/'+folder+'/'+name+'.png',animations:'disabled'});
         console.log(folder,name);
@@ -40,14 +43,30 @@ try {
       for(const [name,route] of Object.entries({home:'/',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,
         ...Object.fromEntries(['board','story','outline','script','bible'].map(k=>[k,'/projects/train/'+k])),
         canvases:'/canvas',shots})){
+        if((linksOnly||mediaOnly)&&name!=='shots')continue;
         await go(route);
         await capture(name);
       }
       const shot=p.locator('[data-row=shot1]');
-      if(width>600){
-        await btn('镜 02 关联').click();await capture('context','interactions');await p.keyboard.press('Escape');
+      if(!linksOnly){
+        await btn('镜 02 版本').click();
+        const collect=btn('存入素材库',dialog);
+        await dialog.locator('.save-reference').waitFor();
+        if(await collect.count())await collect.click();
+        await btn('已存入素材库 · 参考',dialog).waitFor();
+        await capture('library-saved');await p.keyboard.press('Escape');
       }
-      await btn('生成视频',shot).click();await capture('confirm');await p.keyboard.press('Escape');
+      await btn('镜 02 关联').click();
+      await dialog.locator('.smart-source').first().waitFor();
+      await capture('smart-links');
+      if(width>600){
+        await btn('指定关联').click();await btn('关联镜 01').click();
+        await capture('context','interactions');
+      }
+      await p.keyboard.press('Escape');
+      await btn('生成视频',shot).click();await btn('确认生成').waitFor();
+      await capture('confirm');await p.keyboard.press('Escape');
+      if(linksOnly)continue;
       await go(path);
       await btn('适应全部').click();await capture('canvas');
       await btn('管理连线').click();await capture('connections');await p.keyboard.press('Escape');
@@ -68,6 +87,7 @@ try {
       await capture('video');
       await btn('查看结果',p.locator('[data-node="'+b.id+'"]')).click();
       await dialog.locator('video').waitFor();await capture('video-preview');await p.keyboard.press('Escape');
+      if(mediaOnly)continue;
       // 分镜不再直接上画布：确认生成视频时建分镜组，再从分镜卡定位到画布。
       await go(shots);await btn('生成视频',shot).click();await btn('确认生成',dialog).click();
       await btn('生成视频',shot).waitFor({timeout:15000});

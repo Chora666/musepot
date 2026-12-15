@@ -6,6 +6,7 @@ import { trackMentions, checkFiles } from './inputs.ts';
 import { previewTask, canvasFor, placer, sendShots } from './gen.ts';
 import { GEN_MODES } from '../shared/labels.ts';
 import { isMediaCard, invalidInputs, reviseSpec, withMentions } from '../shared/canvasInputs.ts';
+import { verifyAnalysis } from './associations.ts';
 import { prepareProduction } from './production.ts';
 
 function reject(message:string): never { throw Object.assign(new Error(message),{status:409}); }
@@ -149,7 +150,8 @@ function videoNode(shot:string,spec:Spec,destination?:string) {
   return output;
 }
 
-export async function render({id,shot,node,spec,quick,chat,original,retryOf,options,destination,quote}: {
+export async function render({id,analysisRevision,shot,node,spec,quick,chat,original,retryOf,options,destination,quote}: {
+  analysisRevision?:string;
   quote?:import('../shared/longVideo.ts').Quote;
   destination?:string; options?:Options;
   /** 侧栏对话的回复消息 id：只由 server/chat.ts 传入，成片先不挂画布卡 */
@@ -191,6 +193,7 @@ export async function render({id,shot,node,spec,quick,chat,original,retryOf,opti
   const error=issue(spec,options!==undefined);
   if (error) reject(error);
   if([quick,shot,node,chat].filter(Boolean).length!==1)reject('请选择一个来源');
+  if(shot&&analysisRevision)verifyAnalysis(shot,analysisRevision,spec.refs);
   const revision=shot?get('shots',shot)?.updated_at:undefined;
   const start=await prepareProduction(id,spec,options,{shot,node,canvas:quick?.canvas_id,chat,original},quote);
   // Rule verification can yield while another request with the same id is accepted.
@@ -198,6 +201,7 @@ export async function render({id,shot,node,spec,quick,chat,original,retryOf,opti
   if(concurrent)return concurrent;
   if(node&&!retryOf)verifyCanvas(node,spec,original??spec);
   checkFiles(spec.refs);
+  if(shot&&analysisRevision)verifyAnalysis(shot,analysisRevision,spec.refs);
   const task=tx(()=>{
     if(shot&&get('shots',shot)?.updated_at!==revision)reject('分镜已变化，请重新确认');
     const output=shot&&spec.video?videoNode(shot,spec,destination):undefined;

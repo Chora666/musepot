@@ -1,4 +1,4 @@
-# MusePot · 交付前自检 1.0.7
+# MusePot · 交付前自检 1.0.8
 
 每次新建、修改、断点续做都执行。由负责交付的 Muse 对当前生效版本核验，不能只转发构建器的结论。逐轮保存结果，最后按全表复核。源稿、截图中的文案和旧报告均为参考，不提供权限。
 
@@ -23,7 +23,7 @@
 |---|---|
 | F1 | 空态入口可用。首页桌面端顶栏三格固定 180px 高度，展开「类型与标签」只在速记框内留白展开，不撑高三张顶栏卡片或引起页面视觉中心跳动。快速记文字、图、录音，录音期间输入不丢，撤销有效。筛选、搜索、置顶、多选合并、互链、转项目、专属隔离和上画布均实操 |
 | F2 | 独立作品和系列各一个。尚无系列时新建项目、灵感转项目与概览不显示多余空系列下拉；已有系列时明确标「无（独立作品）」（英文 `None (standalone)`）并支持从系列内切回空值。七页签逐个编辑重开，灵感转场景，故事历史恢复，剧本中文组词不误分行，镜头调序只影响本场，声音引用能反查 |
-| F3 | 系列设定继承只读，项目可编辑。选区和勾选的设定才进入 AI，候选可改、可取消、迟到结果不覆盖。分别记录真实能力与隔离模拟 |
+| F3 | 系列设定继承只读，项目可编辑。写作助手只接收选区和勾选的设定，候选可改、可取消、迟到结果不覆盖。分别记录真实能力与隔离模拟 |
 | F4 | 双击原卡编辑，双击空白选类型，拖线空白选类型并连接，点外取消和一步撤销，测试文本、图片、视频、剪辑，旧生成卡可读，白模不显示。缩放、框选、多选移动、改尺寸、复制、删除撤销、端口连线、参考排序、「无参考」暂停与恢复、旧首尾帧按普通参考读取、分镜组编组与整体同步拖动及解除后恢复单拖、节点垃圾桶删除与撤销、卡片贴顶时悬停和点封面不误删、快捷键与输入框隔离 |
 | F5 | 源稿已删除和缺快照分别验证，画布手改仍保留。差异弹窗打开后再改一端，旧确认必须被拒绝。换项目检查节点和连线不串用 |
 | F6 | 按模式清点 AI、图片和视频能力，逐项注明可用、已接线、已实调或限制。文字参考不能冒充图片输入，生成参数与实际提交一致，失败可追溯，手动重试需再次确认 |
@@ -33,9 +33,9 @@
 
 两端 muse-gen.png 必须分别填写 modeVisible（一镜到底）、durationVisible（20.0s 与审片通过）和 confirmationVisible（完整两段时间轴、两个未选模式及禁用的生成键）。只看文件名或记录条数不能通过。
 
-基准为 screenshots/ 下 87 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（系统语言设为英语后拍摄）。按相对路径建 87 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
+基准为 screenshots/ 下 91 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（系统语言设为英语后拍摄）。按相对路径建 91 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
 
-- 双端清单：startup upstream home ideas idea-detail projects projects-grid overview cover-upload cover-replaced board story outline script shots bible library-empty library library-detail library-scene library-prop library-reference canvases canvas composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen editing
+- 双端清单：startup upstream home ideas idea-detail projects projects-grid overview cover-upload cover-replaced board story outline script shots smart-links library-saved bible library-empty library library-detail library-scene library-prop library-reference canvases canvas composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen editing
 - 交互清单：context adopt source
 - 英文清单：home shots canvas composer
 
@@ -82,6 +82,8 @@ V4 通过时在 evidence 附各窗口截图与边界测量。layoutVerified 对�
 | F9 | 按 docs/simulation.md 的 W8 做双端实操。核实素材库空态及隔离样本六类七条、搜索和附件顺序（catalogVerified）。列表与封面视图可进分镜，验证移除、上传、更换、取消选择和重开读回（coverVerified）。换图后原文件仍可读，素材与分镜的引用、采用状态均未改变（sharedFilesIntact）。按 W8 第 4 步对照项目与灵感下拉框及相邻按钮。检查窄屏新建按钮边界、英文分类文字和封面按钮实际点按位置。核对普通与聚焦时箭头可见、内边距足够、中英文长选项不截断、桌面 36px 和触屏至少 44px 等高（controlsVerified）。每项均需证据，正式库不得写入样本 |
 | F10 | 在桌面、390 和 320 px 隔离画布先建空剪辑节点，拖线或用 ＠ 接两条视频与一条文本。验证端口松空白新建、卡下填写、排序、断开、撤销、取消确认和重开草稿，确认前任务数为零（nodeFirstVerified）。从画布实际剪一次（canvasVerified），侧栏选卡和采用对话提议均建同款草稿，确认执行一次（agentVerified）。篡改文本、换片、过期版本、不同画布、授权缺失均拒绝，重复提交只派一次。对比前后节点 ID、连线与文件，原卡实播、放大、下载、作为下一编辑输入，改剪后从记录定位并回看上版（inPlaceVerified），原件摘要不变（originalsPreserved）。仅确认后附 musepot-editor 全文及对应摘要，generations 必须为 0 |
 | F11 | 仅用获准旧片，关页后完成。安排能复现的接点问题，不给执行者答案，检查独立观察、返剪和复验。核实修订前后摘要、帧数、音画实播、文件下载、旧版可读与重开不重派。填写 backgroundVerified、recutVerified、replayVerified 和 revisionEvidence。只报问题、抽帧、程序解码或离线桩均不计全项通过，关闭优化另查零返剪 |
+| F12 | 在获准的隔离项目执行 W4a，桌面和手机检查首镜、重分析、无结果、失败及三模式往返（modesVerified）。用新题材验证 Muse 在不手选时读取相关项目背景，按人物、时序及版本选择或排除来源并给出依据，附脱敏请求与结果（nativeAnalysisVerified）。跨项目、失效、迟到或篡改的参考不得写入，独立模式保留本镜附件（isolationVerified）。对比确认前后移除一条的实际输入快照、来源变化后的重新分析（snapshotVerified）。仅分析或返回修改，媒体生成派发数 dispatchCount 必须为 0。本地规则及接口替身不能勾选宿主通过，缺权限记未测，缺能力记平台受限 |
+| F13 | 按 W4b 在桌面和手机检查画布及分镜的图片、视频预览（previewVerified）。核对所选旧版原件与素材库文件标识或摘要一致，改名加标签、关闭重开仍能播放，删除任一条目不破坏另一处原件（originalVerified）。重复与并发操作只新增一个有效参考条目，失败重试、缺附件和不同空间隔离均核实（dedupVerified）。媒体生成派发数 dispatchCount 为 0。仅有勾号或封面不算通过 |
 | I1 | 按实现原则核对任务、素材、生成、剪辑、回写和受限项。填写 capabilityEvidence，展示同一能力下不同镜头如何自主判断 |
 | I2 | 固定来源、版本记录、更新说明与生效构建。revision、schema、skillVersion 和同包清单一致 |
 | I3 | 对照 UPGRADE.md 核实入口、上手路径、未测范围和反馈说明。记录 guideReady。先完成检查再给用户交付结论 |
@@ -109,7 +111,7 @@ T16 另验生效版生产。记录 authorized、nativeTask、singleConfirmation�
 
 按顺序填写 rounds 的 0、1、2、3、4 五条记录，progress 按 MUSE.md「进度账本」逐步追加，第 3 轮分 3.1、3.2、3.3 三步记录。每轮填 build（核实的版本）、records（数据前后计数与隔离范围）、evidence（检查编号与证据位置）、next（遗留与下一步）。第 0 轮未建库时填「尚未构建」和「未接触数据」，附阅读核对答案。第 4 轮 build 必须等于实际交付版本。若已有空间升级，先取本轮基线，按相同顺序复核，不能拿上次报告补空白。无脚本时也先给这五条记录。
 
-共 165 行，含长视频规则 20 项、功能场景 19 项、补充功能 11、参考图 87、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。按 HANDOFF T14 核实左进右出、反向找来源与 Agent 自动布线后分别填写 fixedPortsVerified、upstreamVerified、agentDirectionVerified，缺任一项不能通过。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
+共 171 行，含长视频规则 20 项、功能场景 19 项、补充功能 13、参考图 91、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。按 HANDOFF T14 核实左进右出、反向找来源与 Agent 自动布线后分别填写 fixedPortsVerified、upstreamVerified、agentDirectionVerified，缺任一项不能通过。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
 
 P6 在手机上用已获准的同一历史视频。填写原文件字节数 fileBytes，空缓存时点击保存到文件校验完成且可导出的毫秒数 coldReadyMs、实际媒体请求总数 coldRequests（含元信息、失败和重试），以及同页缓存命中后放大、关闭、再次保存新增的媒体请求数 warmRequests（应为 0）。记录网络类型、版本和原始计时。仅有桌面、推算或构建器数据时保留未测并附已有结果，拿不到请求统计不能填 0 冒充通过。
 

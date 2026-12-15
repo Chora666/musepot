@@ -1,11 +1,23 @@
-import { closeSync, openSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { statSync, closeSync, openSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { FILES_DIR, insert, newId, list, trackNewFile } from './db.ts';
+import { FILES_DIR, get, tx, insert, newId, list, trackNewFile } from './db.ts';
 
 import { EXT } from '../shared/labels.ts';
 
 export const digest=(buf:Buffer)=>createHash('sha256').update(buf).digest('hex');
+
+// A library entry references the exact viewed version. Never fetch, upload or copy its bytes.
+export function saveReference(id:string,title:string){
+  return tx(()=>{
+    const file=typeof id==='string'?get('files',id):undefined;
+    if(!file||file.deleted_at||!file.size||!(/^(image|video)\//.test(file.mime))||
+      statSync(path.join(FILES_DIR,file.path),{throwIfNoEntry:false})?.size!==file.size)
+      throw Object.assign(new Error('附件缺失'),{status:409});
+    const existing=list('assets',{kind:'reference'}).find(a=>a.files.includes(id));
+    return existing??insert('assets',{kind:'reference',title:(typeof title==='string'&&title.trim())||file.name,files:[id]});
+  });
+}
 
 export function saveFile(buf: Buffer, name: string, mime: string) {
   const sha256=digest(buf);

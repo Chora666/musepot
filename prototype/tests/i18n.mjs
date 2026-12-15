@@ -42,6 +42,7 @@ test('每条 t()/tn() 文案都有英文', ()=>{
 const auditScript=new URL('../../tools/pixel-audit.js',import.meta.url).pathname;
 // REFERENCE=1 时顺带拍英文参考截图（ACCEPTANCE「英文清单」）
 const shots=process.env.REFERENCE?async(p,width,name)=>{
+  if(process.env.REFERENCE==='shots'&&name!=='shots')return;
   await p.evaluate(()=>document.activeElement?.blur?.());await p.waitForTimeout(400);
   await p.screenshot({path:new URL(`../../screenshots/en/${width<768?'mobile':'desktop'}/${name}.png`,import.meta.url).pathname});
 }:null;
@@ -93,6 +94,13 @@ for(const width of [1440,375,320]){
       if(r.leftovers.length)problems.push(name+' 中文残留 '+JSON.stringify(r.leftovers));
       if(r.clipped.length)problems.push(name+' 按钮截断 '+JSON.stringify(r.clipped));
       if(r.overflow>1)problems.push(name+' 横向溢出 '+r.overflow+'px');
+      if(name==='shots'){
+        await p.locator('[data-row=shot1] .v-link').click();
+        await p.locator('.smart-source').first().waitFor();
+        const links=await scan(p);
+        if(links.leftovers.length||links.clipped.length||links.overflow>1)problems.push('Smart links '+JSON.stringify(links));
+        await p.keyboard.press('Escape');
+      }
       if(shots&&width!==320&&['home','shots','canvas'].includes(name))await shots(p,width,name);
     }
     // 英文下像素网格规则照样成立：与交给 Muse 的自查脚本同一份
