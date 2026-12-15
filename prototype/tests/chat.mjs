@@ -257,11 +257,22 @@ test('上传引用只向当前任务提供原件，代码不执行，视频抽�
   assert.deepEqual(user.refs.filter(r=>r.file).map(r=>r.id),[refs[1].id]);
 });
 
+async function checkUploadAnchor(p,plus){
+  const menu=p.locator('.menu');
+  await menu.waitFor();
+  const [trigger,popup]=await Promise.all([plus.boundingBox(),menu.boundingBox()]);
+  const gap=trigger.y-popup.y-popup.height;
+  assert.ok(Math.abs(gap-6)<=1,'菜单底边距加号上沿应为 6px，实际 '+gap);
+  assert.ok(popup.y>=8&&popup.x>=8&&popup.x+popup.width<=p.viewportSize().width-7);
+}
+
 for(const width of [1440,375])test('＋ 多选上传、引用素材、移除、只发文件及重开下载 '+width,async t=>{
   const p=await open(t,width), assets=await rows('assets');
   if(width<768)await p.locator('.muse-fab').click();else await p.keyboard.press('m');
   const plus=p.locator('.muse-tools [aria-label="添加参考"]');
   await plus.click();
+  await checkUploadAnchor(p,plus);
+  if(process.env.UPLOAD_REFERENCE)await p.screenshot({path:'../docs/agent/upload-'+(width<768?'mobile':'desktop')+'.png',animations:'disabled'});
   const upload=p.getByText('上传文件',{exact:true});
   const [picker]=await Promise.all([p.waitForEvent('filechooser'),upload.click()]);
   assert.equal(picker.isMultiple(),true);
@@ -270,13 +281,18 @@ for(const width of [1440,375])test('＋ 多选上传、引用素材、移除、�
     {name:'灯光.ts',mimeType:'application/octet-stream',buffer:Buffer.from('const light = 3')},
   ]);
   await p.getByLabel('去掉 灯光.ts').waitFor();
+  await box(p).fill('第一段\n第二段\n第三段\n第四段');
   await plus.click();
-  await upload.waitFor();
-  assert.ok((await p.locator('.menu').boundingBox()).y + (await p.locator('.menu').boundingBox()).height <= (await p.locator('.muse-box').boundingBox()).y);
-  if(process.env.UPLOAD_REFERENCE)await p.screenshot({path:'../docs/agent/upload-'+(width<768?'mobile':'desktop')+'.png',animations:'disabled'});
+  await checkUploadAnchor(p,plus);
   await p.getByText('雨夜光色',{exact:true}).last().click();
   await p.getByLabel('去掉 雨夜光色').click();
   await p.getByLabel('去掉 站台.jpg').click();
+  await box(p).fill('');
+  await box(p).pressSequentially('@');
+  await checkUploadAnchor(p,p.locator('.muse-box'));
+  assert.equal(await upload.count(),0);
+  await p.keyboard.press('Escape');
+  await box(p).fill('');
   await box(p).press('Enter');
   const link=p.locator('.muse-refs a[download="灯光.ts"]');
   await link.waitFor();
@@ -300,6 +316,7 @@ test('英文窄屏：无效文件不阻断其他附件，上传时不发送，�
   const wait=new Promise(resolve=>{release=resolve;});
   await p.route('**/api/files?name=*',async route=>{await wait;await route.continue();});
   await p.getByLabel('Add reference',{exact:true}).click();
+  await checkUploadAnchor(p,p.getByLabel('Add reference',{exact:true}));
   const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.getByText('Upload files',{exact:true}).click()]);
   await picker.setFiles([{name:'empty.txt',mimeType:'text/plain',buffer:Buffer.alloc(0)},
     {name:'music.wav',mimeType:'audio/wav',buffer:Buffer.from([0,2])}]);
@@ -347,4 +364,32 @@ if(process.env.REFERENCE)test('参考截图 muse',async t=>{
   await m.goto(root+'/#/canvas/'+canvas.id);await m.reload();
   await m.locator('.muse-sheet .muse-cand').first().waitFor();
   await shot(m,'mobile');
+});
+
+test('首发建会话的同时输入第二条，草稿和队列归属同一会话',async t=>{
+  chatTiming.step=1600;
+  t.after(()=>{chatTiming.step=250;});
+  const p=await open(t,1440);
+  await p.keyboard.press('m');
+  await box(p).fill('新对话首条');
+  await p.evaluate(()=>{
+    // 在会话编号写入后的第一个微任务模拟输入，稳定覆盖下一帧前的窄窗口。
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      write.call(this,k,v);
+      if(k!=='muse-conversation'||!JSON.parse(v))return;
+      Storage.prototype.setItem=write;
+      queueMicrotask(()=>{
+        const field=document.querySelector('.muse-ta');
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'接着写');
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+    };
+  });
+  await box(p).press('Enter');
+  await p.locator('.muse-wait').waitFor();
+  assert.equal(await box(p).inputValue(),'接着写');
+  await box(p).press('Enter');
+  await p.locator('.muse-u.queued').getByRole('button',{name:'撤回'}).click();
+  assert.equal(await box(p).inputValue(),'接着写');
 });

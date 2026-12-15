@@ -20,6 +20,8 @@ Write a scene, plan the shots and cut a film with Muse in your private workspace
 - [Multi-segment video](#multi-segment-video) · Approve a sequence once and get one finished clip.
 - [Smart editing](#smart-editing) · Describe a cut in plain language and keep every version.
 
+**[Project home](docs/gallery/en/project-home.png)** puts Canvas and Shots on the first row, with Writing and Materials below. The project tabs follow the same order.
+
 **[Keep creating](screenshots/en/desktop/home.png)** shows only the last project you opened. Phones show the latest still. Tablets and computers fit more stills as space allows. Select the banner to pick up where you left off.
 
 ## Making The Late Train

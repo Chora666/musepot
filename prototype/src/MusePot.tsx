@@ -377,7 +377,7 @@ const HOME_STORYBOARD_ACCENT = gridToRects([
   '........................................',
 ]);
 
-export function HomeEntryGlyph({ kind }: { kind: 'canvas' | 'storyboard' }) {
+export function HomeEntryGlyph({ kind }: { kind: 'canvas' | 'storyboard' | 'writing' | 'materials' }) {
   const ink = kind === 'canvas' ? HOME_CANVAS_INK : HOME_STORYBOARD_INK;
   const muted = kind === 'canvas' ? HOME_CANVAS_MUTED : HOME_STORYBOARD_MUTED;
   const accent = kind === 'canvas' ? HOME_CANVAS_ACCENT : HOME_STORYBOARD_ACCENT;
@@ -390,9 +390,19 @@ export function HomeEntryGlyph({ kind }: { kind: 'canvas' | 'storyboard' }) {
       shapeRendering="crispEdges"
       aria-hidden="true"
     >
-      <g className="hg-muted">{renderRects(muted, 'hm-')}</g>
-      <g className="hg-ink">{renderRects(ink, 'hi-')}</g>
-      <g className="hg-accent">{renderRects(accent, 'ha-')}</g>
+      {kind === 'writing' ? <>
+        <path className="hg-muted" d="M3 5h1v17h20v1H3zM28 17h1v1h-1zm3-3h1v1h-1zm3-3h1v1h-1z" />
+        <path className="hg-ink" d="M6 2h22v4h-1V3H7v16h20v-3h1v4H6zM10 6h12v1H10zm0 4h8v1h-8zm0 4h6v1h-6z" />
+        <path className="hg-accent" fillRule="evenodd" d="M19 17v-3h1v-3h2V9h2V7h2V5h2V3h2l5 5v1h-2v2h-2v2h-2v2h-2v1h-5v1zM21 12v3h4zM32 2V1h3v1h1v1h1v3h-1z" />
+      </> : kind === 'materials' ? <>
+        <path className="hg-muted" d="M5 5h3V2h14v1H9v2h7v1H6v3H5zm29 10h1v6h-1zM8 22h25v1H8z" />
+        <path className="hg-ink" d="M3 8h13V6h2V4h14v7h-1V5H19v2h-2v2H4v10h1v1H3zm3 3h31v3h-1v3h-1v3H5v-6h1v5h28v-3h1v-3h1v-1H7v3H6z" />
+        <path className="hg-accent" d="M21 7h8v2h-8zM9 14h10v3H9zm14-13h6v1h-6z" />
+      </> : <>
+        <g className="hg-muted">{renderRects(muted, 'hm-')}</g>
+        <g className="hg-ink">{renderRects(ink, 'hi-')}</g>
+        <g className="hg-accent">{renderRects(accent, 'ha-')}</g>
+      </>}
     </svg>
   );
 }

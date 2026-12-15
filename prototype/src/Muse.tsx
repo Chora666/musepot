@@ -3,6 +3,7 @@
 import { getLang, t, tn, tParts } from './i18n';
 import { directionName, directionSuggestion } from '../shared/agentDirection';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { api, fileUrl, invalidate, mutateCache, q, uploadFile, useQuery } from './api';
 import { Icon, readLocal, showMenu, useMedia, type MenuItem } from './ui';
 import { pushUndo, toast } from './ui-store';
@@ -307,12 +308,15 @@ export function MusePanel() {
       const reply=r.messages.find(m=>m.role==='muse');
       if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
       if (r.conversation && !conversation_id) {
-        // 新对话刚建好：把这期间打的草稿和排队的消息一起挪过去
+        // 输入框必须和草稿、队列一起切换，避免下一次输入仍写回临时会话。
         const id = r.conversation.id;
-        setDrafts(all => { const { [NEW]: d, ...rest } = all; return d && !rest[id]?.text ? { ...rest, [id]: d } : rest; });
-        setQueues(all => { const { [NEW]: waiting = [], ...rest } = all; return { ...rest, [id]: [...(rest[id] ?? []), ...waiting] }; });
+        flushSync(() => {
+          setDrafts(all => { const { [NEW]: d, ...rest } = all; return d && !rest[id]?.text ? { ...rest, [id]: d } : rest; });
+          setQueues(all => { const { [NEW]: waiting = [], ...rest } = all; return { ...rest, [id]: [...(rest[id] ?? []), ...waiting] }; });
+          setCreated(r.conversation);
+          setConv(current => current ?? id);
+        });
       }
-      if (!conversation_id) { setCreated(r.conversation); setConv(current => current ?? r.conversation.id); }
       invalidate('/api/t/messages', '/api/t/conversations');
     } catch (e) {
       const status = (e as { status?: number }).status;
@@ -455,7 +459,7 @@ export function MusePanel() {
       if (items.length) items.unshift('sep');
       items.unshift({ label: t('上传文件'), icon: 'share', fn: () => filePicker.current?.click() });
     } else if (!items.length) items.push({ label: '打开画布或素材库后可添加', fn: () => {} });
-    showMenu({ clientX: anchor.left, clientY: (box.current?.getBoundingClientRect().top ?? anchor.top) - 6, above: true }, items);
+    showMenu({ clientX: anchor.left, clientY: anchor.top - 6, above: true }, items);
   }
 
   // 语音：沿用记灵感的本机转写，结果写回输入框，不自动发送

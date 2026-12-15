@@ -303,7 +303,7 @@ for(const width of [1280,390,320]){
   test('U5 项目导航与空状态 '+width,async t=>{
     const p=await page(t,width,shots);
     const tabs=p.getByRole('tab');
-    assert.deepEqual(await tabs.allTextContents(),['分镜','画布','写作','资料']);
+    assert.deepEqual(await tabs.allTextContents(),['画布','分镜','写作','资料']);
     const y=(await tabs.first().boundingBox()).y;
     await p.getByRole('tab',{name:'写作'}).click();
     await p.locator('.script-add').waitFor();
@@ -427,9 +427,23 @@ for (const width of [1680,1280,390,320]) {
   test('P26 项目首页、旧链接与资料折叠 '+width,async t=>{
     const p=await page(t,width,'/projects');
     await btn(p,'晚班列车').click();
+    const entries=p.locator('.project-entries .home-shortcut');
+    await entries.first().waitFor();
+    assert.deepEqual(await entries.locator('.home-shortcut-title').allTextContents(),['画布','分镜','写作','资料']);
+    const cards=await entries.evaluateAll(nodes=>nodes.map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,art:el.querySelector('.home-entry-glyph')?.innerHTML};
+    }));
+    assert.equal(new Set(cards.map(c=>c.art).filter(Boolean)).size,4);
+    assert.ok(cards.every(c=>Math.abs(c.width-cards[0].width)<1 && c.height===cards[0].height && c.x+c.width<=width));
+    assert.ok(cards[0].x<cards[1].x && cards[0].y===cards[1].y && cards[0].y<cards[2].y);
+    assert.ok(cards[2].x===cards[0].x && cards[3].x===cards[1].x && cards[2].y===cards[3].y);
+    await btn(p.locator('.project-home'),'写作').click();
+    await p.getByRole('tab',{name:'剧本',selected:true}).waitFor();
+    await p.locator('.project-heading .grow').click();
     await btn(p.locator('.project-home'),'分镜').click();
     await p.locator('.v-grid').waitFor();
-    assert.deepEqual(await p.getByRole('tab').allTextContents(),['分镜','画布','写作','资料']);
+    assert.deepEqual(await p.getByRole('tab').allTextContents(),['画布','分镜','写作','资料']);
     await p.getByRole('tab',{name:'资料'}).click();
     await p.locator('.project-meta').waitFor();
     assert.equal(await p.locator('[data-field=logline]').count(),1);

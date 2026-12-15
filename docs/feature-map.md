@@ -51,7 +51,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-011 | 1.3 | 新建项目与系列 | src/pages/Projects.tsx | server/index.ts | 独立作品可不选系列，有系列时可切回独立 | 空系列不显示多余选择框 | projects | F2 |
 | MP-012 | 1.3 | 项目筛选、列表与封面视图 | src/pages/Projects.tsx | src/api.ts | 类型、状态与列表视图可切换，封面占位同宽 | 无图、坏图时标题仍对齐 | projects projects-grid | F16 F2 |
 | MP-013 | 1.3 | 项目重命名与归档 | src/pages/Projects.tsx src/pages/Project.tsx | server/index.ts | 两处菜单更新同一项目，引用 ID 不变 | 刷新核对同名项目和旧链接 | project-export project-home | F14 S3 |
-| MP-014 | 1.3 | 项目内分镜、画布、写作、资料 | src/pages/Project.tsx | src/router.ts src/resume.ts | 选择项目后分入口，继续创作直达上次位置 | 切项目不串画布和选中状态 | project-home project-canvases | F14 T8 F26 |
+| MP-014 | 1.3 | 项目内画布、分镜、写作、资料 | src/pages/Project.tsx | src/router.ts src/resume.ts | 首页四张等大像素卡，上排画布、分镜，下排写作、资料，页签同序，继续创作直达上次位置 | 切项目不串画布和选中状态 | project-home project-canvases | F14 T8 F26 |
 | MP-015 | 1.3 | 画布列表与新建 | src/pages/Canvas.tsx | server/index.ts | 画布按 project_id 归属，历史画布可重开 | 不按同名项目推断归属 | canvases project-canvases | F14 T4 |
 | MP-016 | 1.3 | 平移、缩放与适应全部 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts | 保存视口，单指移动、双指缩放 | 松指、取消、旋转不跳位，移动中零写入 | canvas | T4 V3 P3 P5 |
 | MP-081 | 1.3 | 画布导航器 | src/pages/CanvasNavigator.tsx | src/pages/Canvas.tsx#zoomAt | 右上角单入口，桌面默认展开记偏好，手机默认折叠。点图或拖框定位，百分比复位 | 负坐标、侧栏和旋转后视野一致，定位不改卡片或重载媒体 | canvas navigator darkroom | F17 T4 V3 P3 |
@@ -126,7 +126,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
-| MP-063 | 3.4 | 侧栏对话、队列与引用 | src/Muse.tsx | server/chat.ts#send server/chat.ts#check | 星光助手替代三个预设，＋可多选上传任意文件或引用已有素材，按对话保留草稿和消息快照，队列可撤回 | 附件可移除、下载，不自动入素材库，重开不重发，普通问答不触发生成 | muse home-agent | T17 F21 |
+| MP-063 | 3.4 | 侧栏对话、队列与引用 | src/Muse.tsx | server/chat.ts#send server/chat.ts#check | 星光助手替代三个预设，菜单紧贴＋上方，可多选上传任意文件或引用已有素材，按对话保留草稿和消息快照，首发建会话时同步迁移草稿和队列，排队可撤回 | 附件可移除、下载，不自动入素材库，重开不重发，普通问答不触发生成 | muse home-agent | T17 F21 |
 | MP-085 | 3.4 | 全局工作台 Agent 与按需索引 | src/WorkspaceAgent.tsx src/Muse.tsx | docs/agent-skill-index.json server/agentKnowledge.ts#routeAgent server/workspaceAgent.ts#queryFor server/agentPlans.ts#decide shared/workspaceAgent.ts | 每次发送冻结页面，按需补查，目标定位，六种计划可确认、读回和整组撤销 | 越界、过期、缺模块或未确认不能写；触发 GA1–GA8，宿主另验 | workspace-agent | T17 F27 |
 | MP-088 | 3.4 | Agent 会话列表、记忆与原文检索 | src/Muse.tsx | server/chatMemory.ts server/chat.ts server/workspaceAgent.ts | 会话内按项目隔离，摘要版本与覆盖点随消息保存，关键词按需查原文 | T17 内另跑 Agent T01–T05，摘要失败保留旧版，跨会话不串写 | agent-history | T17 |
 | MP-064 | 3.4 | 侧栏采用到画布 | src/Muse.tsx | server/chat.ts#apply server/chat.ts#unapply | 采用一次添加对应节点和有向边 | 重复采用不复制，一步撤销 | muse | T17 T14 |

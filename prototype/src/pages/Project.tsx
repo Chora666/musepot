@@ -22,16 +22,20 @@ import type { Asset, Canvas, BibleEntry, Idea, OutlineNode, Project, ProjectIdea
 
 const WRITING = [['script', '剧本'], ['story', '故事'], ['outline', '大纲']] as const;
 const MATERIALS = [['overview', '概览'], ['board', '灵感板'], ['bible', '设定']] as const;
-const TABS = [['shots', '分镜'], ['canvases', '画布'], ['script', '写作'], ['overview', '资料']] as const;
+const TABS = [
+  ['canvases', '画布', 'canvas'], ['shots', '分镜', 'storyboard'],
+  ['script', '写作', 'writing'], ['overview', '资料', 'materials'],
+] as const;
 
 function ProjectHome({ p }: { p: Project }) {
   const base = '/projects/' + p.id;
   const { data: boards } = useQuery<Canvas[]>(q('canvases', { project_id: p.id }));
   const { data: shots } = useQuery<Shot[]>(q('shots', { project_id: p.id }));
-  const entries = [
-    ['storyboard', '分镜', shots?.length, shotsLink(p.id, localStorage.getItem('scene:' + p.id) || '')],
-    ['canvas', '画布', boards?.length, boards?.length === 1 ? '/canvas/' + boards[0].id + '?back=' + encodeURIComponent(base) : base + '/canvases'],
-  ] as const;
+  const routes = {
+    canvases: boards?.length === 1 ? '/canvas/' + boards[0].id + '?back=' + encodeURIComponent(base) : base + '/canvases',
+    shots: shotsLink(p.id, localStorage.getItem('scene:' + p.id) || ''),
+    script: base + '/script', overview: base + '/overview',
+  };
   return <section className="project-home">
     <div className="row project-intro">
       {p.cover && <img src={fileUrl(p.cover)} alt="" />}
@@ -41,13 +45,12 @@ function ProjectHome({ p }: { p: Project }) {
       </div>
     </div>
     <div className="project-entries">
-      {entries.map(([kind, label, count, route]) => <button key={kind} className="card home-shortcut" aria-label={t(label)} onClick={() => nav(route)}>
+      {TABS.map(([key, label, kind]) => <button key={key} className="card home-shortcut" aria-label={t(label)} onClick={() => nav(routes[key])}>
         <span className="home-shortcut-stage" aria-hidden="true"><HomeEntryGlyph kind={kind} /></span>
         <span className="home-shortcut-foot"><strong className="home-shortcut-title">{t(label)}</strong>
-          <span className="muted">{count}</span><Icon name="chevron" size={16} /></span>
+          {(key === 'canvases' || key === 'shots') && <span className="muted">{key === 'canvases' ? boards?.length : shots?.length}</span>}
+          <Icon name="chevron" size={16} /></span>
       </button>)}
-      <button className="btn line" onClick={() => nav(base + '/script')}><Icon name="edit" />{t('写作')}</button>
-      <button className="btn line" onClick={() => nav(base + '/overview')}><Icon name="library" />{t('资料')}</button>
     </div>
     <button className="btn" onClick={() => nav(base + '/canvases')}><Icon name="canvas" size={16}/>{t('画布列表')}</button>
     {position(p.id, p.resume) && <button className="list-item" onClick={() => nav(resumeLink(p))}>
