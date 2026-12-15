@@ -192,6 +192,17 @@ export async function seedReference(root){
     if(!r.ok)throw Error(await r.text());
     return r.json();
   };
+  // 共享分镜原图，镜号与原始 JPG 序号并不相同。
+  const still=n=>list('takes',{shot_id:'shot'+(n-1)})[0].file;
+  update('projects','train',{cover:still(1)});
+  const asset=(kind,title,body,tags,...shots)=>create('assets',{kind,title,body,tags,files:shots.map(still)});
+  await asset('character','对面的人','深色长外套，站在对面站台的灯下。列车经过前，他始终没有挪动。',['晚班列车','对面站台'],5);
+  await asset('character','小雨','黑色齐耳短发，穿黄色雨衣。电话响起，她抬头望向铁轨另一侧。',['晚班列车','黄雨衣','接电话'],4,3);
+  await asset('world','没有日期的车票','只有错过末班车的人，才能凭它回到那一晚，在对面站台看见电话里的人。',['晚班列车','时间']);
+  await asset('scene','郊区站台','雨刚停。暖黄灯光落在湿地上，两座站台之间隔着两条铁轨。',['晚班列车','夜外'],1,5);
+  await asset('sound','列车进站','先听见远处的汽笛，再让车轮声盖过电话里的呼吸。列车驶离后只留滴水声。',['晚班列车','环境声']);
+  await asset('prop','旧车票','纸面被雨水浸软，边缘起皱。小雨用双手摊开它，寻找乘车日期。',['晚班列车','纸张'],2);
+  await asset('reference','雨夜光色','冷蓝夜色里保留站灯的暖黄。列车驶过时让灯光短暂掠过画面。',['晚班列车','色彩','运动'],6,1);
   const idea=await create('ideas',{text:'一张没有日期的车票，能让人回到错过末班车的那一晚。',category:'故事'});
   const canvas=await create('canvases',{title:'夜班 · 光线',project_id:'train'});
   const card=(title,x,type,data)=>create('canvas_nodes',{canvas_id:canvas.id,title,x,y:0,w:300,h:230,type,data});

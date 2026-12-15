@@ -210,7 +210,7 @@ export function IdeaDetail({ id, projectId, onClose }: { id: string; projectId: 
         </div>
       </div>
       {destinationName&&<div className="muted ellipsis" style={{textAlign:'right',marginTop:-10}}>→ {destinationName}</div>}
-      <div className="row wrap" style={{ gap: 16 }}>
+      <div className="row wrap idea-meta">
         <CategorySelect value={idea.category} onChange={(v) => patch({ category: v })} />
         <Select bare label={t('状态')} value={idea.status} options={IDEA_STATUSES} onChange={(v) => patch({ status: v })} />
         <span className="muted">{t('{time} 记下', { time: timeAgo(idea.created_at) })}</span>

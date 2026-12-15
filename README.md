@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-en-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-en-light.png" />
-  <img alt="MusePot — Built-in Infinite Canvas for Muse" src="docs/covers/musepot-cover-en-light.png" />
+  <img alt="Send Muse the repo link. Get your own film studio. No API keys to supply and no model setup." src="docs/covers/musepot-cover-en-light.png" />
 </picture>
 
 <p align="center">
@@ -10,11 +10,19 @@
 
 # MusePot
 
-Hand this repository to your Muse to spin up your own private AI film studio inside your personal space — covering ideas, scripts, storyboards, a built-in infinite canvas, and smart long-video workflows that break past Muse's 10-second single-generation limit. **MusePot V1.0** uses the internal handoff revision recorded in `MUSE-REPORT.json`.
+**Send Muse the repo link. Get your own private film studio.**
 
-> Cover artworks for both English and Chinese (`2560×1280`, 2:1, dark & light themes, `< 1 MB` each) live in `docs/covers/` and switch automatically with your GitHub theme.
+Write a script, connect characters and scenes on an infinite canvas, then turn your storyboard into a longer film. MusePot uses the tools already available in Muse. **No external API keys or tokens to supply. No individual language, image or video models to configure.**
 
-## Try the Web Prototype First
+Paste a repository link Muse can read into a private side chat and add the message below. If Muse cannot read the link, attach the matching release ZIP.
+
+> Start with MUSE.md in this repository. Build MusePot in my private space, visible only to me. Follow each round, use sample data only in an isolated copy, and report the checks before handing it over. Ask separately before generating or spending credits.
+
+Available tools and credits depend on your Muse account. Installation does not authorize generation, sharing or automatic updates. See the [detailed handoff](#hand-musepot-to-your-muse) for the full instructions. **MusePot V1.0** tracks its internal revision in [version.json](version.json).
+
+**Explore the sample film** · [Character references](screenshots/desktop/library-detail.png) · [Project cover](screenshots/mobile/projects-grid.png) · [Storyboard](screenshots/en/desktop/shots.png) · [Smart long video](screenshots/mobile/long-video.png)
+
+## Optional local web prototype
 
 From the repository root with **Node 22.5+** and **FFmpeg**, run `npm ci` and `npm run prototype`, then open [http://127.0.0.1:5196/](http://127.0.0.1:5196/). The primary reference implementation is [prototype/](prototype/README.md); on first launch it initializes an isolated `prototype/data/` directory and preserves your work across restarts.
 
@@ -31,7 +39,7 @@ This release bundles the built-in [long-video rule pack](skills/README.md) (`1.1
 - **Smart Director**: Audits character identity and wardrobe on every shot, re-entry continuity, both sides of every reworked splice, action causality, and full trajectories of key props before delivery. Any unverified or failing cut is kept only as a rough take with issues listed.
 - **Production binding**: Installation binds the [studio server API](docs/generation-api.md) and validates `T16` independently on the active build.
 
-Attach the release ZIP (`MusePot-Muse-V1.0.zip`) or a link pinned to the same commit in your Muse side chat and send:
+For a detailed handoff, use the following message in place of the short one above with the release ZIP (`MusePot-Muse-V1.0.zip`) or a link pinned to the same commit.
 
 > Please work strictly from the MusePot repository and my explicit authorization without relying on past chats. Read `MUSE.md` and `IMPLEMENTATION-PRINCIPLES.md` first, verify the release manifest, and report Round 0 checks, follow the prototype reproduction order in `HANDOFF.md` with screenshots and control-by-control verification, reproduce the UI/interactions before binding native capabilities, and verify against `V4`. Build a private "MusePot" space visible only to me in rounds. Load both bundled long-video rule sets on the studio server and complete the `LV1–LV20` zero-dispatch audit. Keep product copy separate from self-check logs — no drill switches or engineering labels in the UI. Start from a clean production database while preserving my other spaces (fictional sample testing is permitted only in an isolated builder copy). Installation authorization does not include generation, quota spend, or public sharing; bind production generation services and run `T16` only after separate per-round quota approval. Maintain a private working copy of `MUSE-REPORT.json` per the progress ledger in `MUSE.md`, use `npm run demo` with `docs/simulation.md` when available, self-check each round before advancing, and execute `ACCEPTANCE.md` item by item with evidence and untested items clearly marked. Keep updates and follow-ups off without my consent. Report missing files immediately and stop if isolation cannot be guaranteed.
 
@@ -66,6 +74,8 @@ node tools/muse-check.mjs ../my-report.json
   - **Web browser**: Open your studio in Chrome signed into the same Muse account and click **Save Video** (or player `⋮ → Download`). Enable Chrome's *Ask where to save each file before downloading* if you want a folder picker every time.
   - **Mobile**: Tap a [video card](screenshots/mobile/video.png) to play and tap **Edit** to inspect properties. In [fullscreen preview](screenshots/mobile/video-preview.png), use the top bar to close or save (*Save Video* in the system share sheet saves to Photos).
 - **Generation** requires the [private host integration](docs/generation-api.md). Check limits and costs before confirming. Interrupted jobs are checked by their original ID. If the measured duration differs by more than 0.1s, the card shows both values. On touchscreens use the menu below a reference to remove it. See [Mobile Composer](screenshots/en/mobile/composer.png) · [Mobile Confirm](screenshots/mobile/confirm.png) · [Desktop Confirm](screenshots/desktop/confirm.png).
+
+- **Projects and assets** — Filter projects by type and stage, or switch to the cover grid. Open a project, then click its title for the overview. Expand the additional fields to upload the first cover. Replacing or removing it preserves the original stills. Search the library by title, description or tag.
 
 ## Local Development & Testing
 

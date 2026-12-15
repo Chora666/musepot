@@ -160,7 +160,7 @@ html[data-musepot="paper"] .list-item:hover {
 html[data-musepot="paper"] .input,
 html[data-musepot="paper"] .select,
 html[data-musepot="paper"] .textarea {
-  background: var(--edit);
+  background-color: var(--edit);
   border-color: var(--line);
   color: var(--fg);
 }
@@ -168,7 +168,7 @@ html[data-musepot="paper"] .input:focus,
 html[data-musepot="paper"] .select:focus,
 html[data-musepot="paper"] .textarea:focus {
   border-color: var(--ps-select);
-  background: var(--ps-card);
+  background-color: var(--ps-card);
 }
 html[data-musepot="paper"] .btn.primary {
   background: var(--accent);

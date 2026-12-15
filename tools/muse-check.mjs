@@ -42,7 +42,7 @@ if (images.length !== files.length || files.some(f => !images.includes(f))) thro
 const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSPILU]\d+) \|/gm)]
   .flatMap(([, id]) => id === 'T10' ? ['T10-image', 'T10-video'] : [id]).concat(longVideo, images);
 if (new Set(ids).size !== ids.length) throw Error('重复编号');
-const lifecycle=['F8','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
+const lifecycle=['F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
 if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项缺失');
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
@@ -80,6 +80,7 @@ function blank(id) {
   if (phoneChecks.has(id)) item.phoneVerified = false;
   if (id === 'P6') Object.assign(item, { fileBytes: null, coldReadyMs: null, coldRequests: null, warmRequests: null });
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
+  if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
   if (id==='I1') item.capabilityEvidence='';
   if (id==='I2') Object.assign(item,{revision:'',schema:null,skillVersion:''});
@@ -157,7 +158,7 @@ function check(report) {
        !/(Z|[+-]\d\d:\d\d)$/.test(row.nextAt)||!Number.isFinite(Date.parse(row.nextAt))||row.cancellable!==true||
        (id==='I5'&&row.once!==true)))problems.push('缺少提醒授权或有效回执 '+id);
     if(status==='通过'){
-      const required={F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
+      const required={F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
       if(required[id]?.some(key=>row[key]!==true)||(id==='F8'&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
       if(id==='I1'&&!filled(row.capabilityEvidence))problems.push('未核实能力');

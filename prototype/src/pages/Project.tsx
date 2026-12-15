@@ -113,13 +113,15 @@ function OverviewTab({ p, patch }: { p: Project; patch: (x: Partial<Project>) =>
       <div><button className="btn" aria-expanded={all} onClick={() => setAll(!all)}><Icon name={all ? 'up' : 'down'} size={16} />{t(all ? '收起' : '更多资料')}</button></div>
       {(all || p.series_id || p.cover) && <>
       <hr className="sep" />
-      <div className="row wrap" style={{ gap: 16 }}>
+      <div className="row wrap project-details">
         <div><label className="label">{t('系列')}</label><Select value={p.series_id ?? ''} options={[['', '独立作品'], ...(series ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={(v) => patch({ series_id: v || null })} /></div>
-        <div><label className="label">{t('封面')}</label>
-          <div className="row">
+        <div className="project-cover"><label className="label">{t('封面')}</label>
+          <div className="row wrap">
             {p.cover && <img src={fileUrl(p.cover)} alt="" style={{ width: 120, aspectRatio: '16/9', objectFit: 'cover', borderRadius: 'var(--r)' }} />}
-            <button className="btn line" onClick={() => fileIn.current?.click()}><Icon name="image" size={16} />{t(p.cover ? '更换' : '上传')}</button>
-            {p.cover && <button className="btn" onClick={() => patch({ cover: null })}>{t('移除')}</button>}
+            <span className="row">
+              <button className="btn line" onClick={() => fileIn.current?.click()}><Icon name="image" size={16} />{t(p.cover ? '更换' : '上传')}</button>
+              {p.cover && <button className="btn" onClick={() => patch({ cover: null })}>{t('移除')}</button>}
+            </span>
             <input ref={fileIn} hidden type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const r = await run(uploadFile(f, f.name)); if (r) await patch({ cover: r.id }); } e.target.value = ''; }} />
           </div>
         </div>

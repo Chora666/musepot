@@ -48,10 +48,10 @@ export function Projects() {
           <button className="btn primary" onClick={() => setCreating({ series_id: '' })}><Icon name="plus" size={18} />{t('新项目')}</button>
         </div>
       </div>
-      <div className="row wrap" style={{ marginTop: 10, gap: 16 }}>
+      <div className="row wrap project-filters">
         <Select bare label={t('类型')} value={type} options={[['', '全部类型'], ...PROJECT_TYPES.map((t) => [t, t] as [string, string])]} onChange={setType} />
         <Select bare label={t('阶段')} value={stage} options={[['', '进行中'], ...PROJECT_STAGES.map((t) => [t, t] as [string, string])]} onChange={setStage} />
-        <div className="seg" style={{ marginLeft: 'auto' }}><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-label={t('列表')}><Icon name="list" size={18} /></button><button className={view === 'cover' ? 'on' : ''} onClick={() => setView('cover')} aria-label={t('封面')}><Icon name="grid" size={18} /></button></div>
+        <div className="seg" style={{ marginLeft: 'auto' }}><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-pressed={view === 'list'} aria-label={t('列表')}><Icon name="list" size={18} /></button><button className={view === 'cover' ? 'on' : ''} onClick={() => setView('cover')} aria-pressed={view === 'cover'} aria-label={t('封面')}><Icon name="grid" size={18} /></button></div>
       </div>
       {groups.map(({ s, items }) => (s || items.length) ? (
         <section key={s?.id ?? 'solo'} className="section" style={{ marginTop: 24 }}>

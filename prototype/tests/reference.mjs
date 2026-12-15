@@ -10,6 +10,16 @@ const {seedReference}=await import('./fixture.mjs');
 const {server}=await import('../server/index.ts');
 if(!server.listening)await once(server,'listening');
 const root='http://127.0.0.1:'+server.address().port;
+// W8 拍摄已填充的素材库和封面，在创建共享示例前先留存空库。
+const emptyBrowser=await chromium.launch();
+try {
+  for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
+    const p=await emptyBrowser.newPage({viewport:{width,height},locale:'zh-CN',isMobile:width<600,hasTouch:width<600});
+    await p.goto(root+'/#/library');
+    await p.getByText('暂无角色',{exact:true}).waitFor();
+    await p.screenshot({path:'../screenshots/'+dir+'/library-empty.png',animations:'disabled'});
+  }
+}finally{await emptyBrowser.close();}
 const {idea,canvas,a,b}=await seedReference(root);
 try {
   for(const [engine,width,height,dir] of [[chromium,375,812,'mobile'],[chromium,1440,900,'desktop']]){
@@ -27,9 +37,9 @@ try {
       const go=async route=>{await p.goto(root+'/#'+route);await p.waitForLoadState('networkidle');};
       const dialog=p.locator('.v-dialog');
       const shots='/projects/train/script?mode=shots&scene=platform';
-      for(const [name,route] of Object.entries({home:'/',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,projects:'/projects',
-        ...Object.fromEntries(['overview','board','story','outline','script','bible'].map(k=>[k,'/projects/train/'+k])),
-        library:'/library',canvases:'/canvas',shots})){
+      for(const [name,route] of Object.entries({home:'/',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,
+        ...Object.fromEntries(['board','story','outline','script','bible'].map(k=>[k,'/projects/train/'+k])),
+        canvases:'/canvas',shots})){
         await go(route);
         await capture(name);
       }

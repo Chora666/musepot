@@ -1,5 +1,5 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "target": "",
   "build": "",
   "effective": false,
@@ -515,6 +515,18 @@
       "dispatchCount": null
     },
     {
+      "id": "F9",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "catalogVerified": false,
+      "coverVerified": false,
+      "sharedFilesIntact": false,
+      "controlsVerified": false
+    },
+    {
       "id": "I1",
       "status": "未测",
       "environment": "",
@@ -903,7 +915,31 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/projects-grid.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/overview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/cover-upload.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/cover-replaced.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -959,7 +995,47 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/library-empty.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/library.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library-detail.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library-scene.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library-prop.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library-reference.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -1138,7 +1214,31 @@
       "followUp": "待验证"
     },
     {
+      "id": "mobile/projects-grid.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "mobile/overview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/cover-upload.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/cover-replaced.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -1194,7 +1294,47 @@
       "followUp": "待验证"
     },
     {
+      "id": "mobile/library-empty.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "mobile/library.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library-detail.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library-scene.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library-prop.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library-reference.png",
       "status": "未测",
       "environment": "",
       "observed": "",

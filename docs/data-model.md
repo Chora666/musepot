@@ -41,7 +41,7 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `script_elements` 剧本元素（自由模式） | project_id, sort, kind（scene/action/character/dialogue/narration/vo/sfx/music/transition/note）, text, outline_id?→outline_nodes | 场景标题可关联本项目的大纲节点 |
 | `shots` 分镜（分镜模式） | project_id, sort, duration, visual, shot_size, camera_move, action, dialogue, sound, music, transition, ai_prompt, note, sound_asset_ids[]→assets, outline_id?→outline_nodes, review_token? | 同一场景可关联多镜。场景内容变动时生成新的复核标记，确认当前标记或改绑后清空 |
 | `bible_entries` 设定 | owner_type（series/project）, owner_id, section（11 类）, title, body, images[] | 项目会继承所属系列的条目（只读显示） |
-| `assets` 素材 | kind（character/world/scene/sound/prop/reference）, title, body, tags[], files[]→files | 跨项目复用 |
+| `assets` 素材 | kind（character/world/scene/sound/prop/reference）, title, body, tags[], files[]→files | 跨项目复用。顺序决定首图和详情次序。更换或移除 projects.cover 只修改项目引用，保留素材及分镜共用的原件。参见 W8 / F9 |
 | `canvases` 画布 | title, project_id?, viewport{x,y,zoom} | 一个项目可以有多块画布；「上画布」时使用该项目的第一块画布，没有就新建 |
 | `canvas_nodes` 节点 | canvas_id, type（text/image/video/generate/whitebox）, x,y,w,h, title, data{...}, origin_key, source_snapshot? | `origin_key` 在同一画布内唯一（如 `shot:<id>`、`idea:<id>:gen`）。`source_snapshot` 保存上次同步或核对的源稿字段（title、text、prompt、duration），缺少基准的差异必须手动确认 |
 | `canvas_edges` 连线 | canvas_id, from_id, to_id, kind（ref 参考/first 首帧/last 尾帧）, ord | `ord` 决定喂给模型的参考图顺序 |
