@@ -103,6 +103,7 @@
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .composer-rail .rail-item.missing {border-color:var(--danger)}
+:lang(en) .composer-rail .rail-item.numbered {min-width:72px}
 .composer-rail button:is(:hover,:focus-visible) {outline:1px solid var(--accent);outline-offset:-1px;color:var(--accent)}
 .composer-controls {flex:none; gap:6px}
 .composer-controls .select.bare {width:auto; min-width:0; font-size:15px; height:44px; padding-left:6px}

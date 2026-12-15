@@ -1,4 +1,4 @@
-import { t, tn, tParts } from '../i18n';
+import { t, tn, tParts, displayPrompt } from '../i18n';
 import '../composer.css';
 import '../musepot.css';
 import { MusePotDotGrid, MusePotFxOverlay, MusePotHeaderBrand, MusePotMarkSvg, useMusePotTheme, type MusePotFxHandle } from '../MusePot';
@@ -1002,7 +1002,7 @@ export function CanvasPage({ id }: { id: string }) {
   const [choosing,chooseProject]=useState(false);
   const {data:projects=[]}=useQuery<Project[]>(choosing?q('projects'):null);
   const [renaming,renameGroup]=useState<Shot>();
-  function shotLabel(s:Shot){return number(projectShots.findIndex(row=>row.id===s.id));}
+  function shotLabel(s:Shot){return tParts(number(projectShots.findIndex(row=>row.id===s.id)));}
   async function changeGroup(shot?:Shot,project_id=canvas?.project_id){
     if(!project_id){chooseProject(true);return;}
     if(!await inputsSaved()||!await flushAll())return;
@@ -1182,7 +1182,7 @@ export function CanvasPage({ id }: { id: string }) {
                 </circle>}
                 {!drag&&!origin&&!selEdge&&<foreignObject className="edge-shortcut"
                   transform={`translate(${mx} ${my}) scale(${1/vp.zoom})`} x={-17} y={7} width={34} height={42}>
-                  <button title={t('断开连线')} aria-label={t('断开 {name}', { name: a.title+' → '+b.title })}
+                  <button title={t('断开连线')} aria-label={t('断开 {name}', { name: tParts(a.title)+' → '+tParts(b.title) })}
                     onPointerDown={e=>e.stopPropagation()} onClick={()=>disconnect(ed.id)}><Icon name="unlink" size={17}/></button>
                 </foreignObject>}
               </g>; })}
@@ -1198,7 +1198,7 @@ export function CanvasPage({ id }: { id: string }) {
             if(vp.zoom<.1)return (
               <div key={n.id} data-node={n.id} className={'node'+selectionClass(n.id)}
                 style={{left:n.x,top:n.y,width:n.w,height:n.h}}>
-                <button className="map-pin" title={tParts(n.title)} aria-label={t('聚焦 {name}', { name: n.title })}
+                <button className="map-pin" title={tParts(n.title)} aria-label={t('聚焦 {name}', { name: tParts(n.title) })}
                   style={{transform:`scale(${1/vp.zoom})`}}
                   onPointerDown={e=>e.stopPropagation()}
                   onClick={()=>{clearPanels();setEditing(false);setSel(new Set([n.id]));fit([n.id]);}}>
@@ -1226,7 +1226,7 @@ export function CanvasPage({ id }: { id: string }) {
               {(n.type==='edit'&&!output)||n.data.edit?.id===n.id?<EditCard node={n} open={()=>editNode(n)} count={liveEdges.filter(e=>e.to_id===n.id).length}/>:n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
                 output?.missing&&!activeTask(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
                 output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
-                <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.type==='edit'?[n.data.edit,...n.data.editHistory??[]].find(e=>e?.file===output.file)?.prompt:n.data.prompt} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
+                <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.type==='edit'?[n.data.edit,...n.data.editHistory??[]].find(e=>e?.file===output.file)?.prompt:displayPrompt(n.data.prompt??'',cardInputs.get(n.id)??[])} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
                 <GenerationFrame key={output?.file} node={box} media={output} onPlay={videos.playing} skin={skin}
                   refUrl={(() => {
                     const refs = cardInputs.get(n.id) ?? [];
@@ -1344,27 +1344,28 @@ export function CanvasPage({ id }: { id: string }) {
           <div className="between"><strong>{t(linkSource ? inputFirst?'选择来源':'选择目标' : '画布连线')}</strong>
             <button className="btn" onClick={closeList}>{t('关闭')}</button></div>
           {!linkSource&&filterEdges&&<div className="seg">
-            <button className={!allEdges?'on ellipsis':'ellipsis'} aria-pressed={!allEdges} onClick={()=>setAllEdges(false)}>{single?.title} · {localEdges.length}</button>
+            <button className={!allEdges?'on ellipsis':'ellipsis'} aria-pressed={!allEdges} onClick={()=>setAllEdges(false)}>{tParts(single?.title??'')} · {localEdges.length}</button>
             <button className={allEdges?'on':''} aria-label={t('全部连线')} aria-pressed={allEdges} onClick={()=>setAllEdges(true)}>{t('全部')} · {liveEdges.length}</button>
           </div>}
           {!linkSource && (filterEdges&&!allEdges?localEdges:liveEdges).map(edge => {
-            const label = byId.get(edge.from_id)?.title + ' → ' + byId.get(edge.to_id)?.title;
+            const from=tParts(byId.get(edge.from_id)?.title??''),to=tParts(byId.get(edge.to_id)?.title??'');
+            const label = from + ' → ' + to;
             return <div key={edge.id} className="row">
               <button className="btn line grow" aria-label={t('管理 {name}', { name: label })} title={label} onClick={() => {
                 clearPanels(); closeList(); setSelEdge(edge.id);
               }}>
-                <span className="ellipsis grow">{byId.get(edge.from_id)?.title}</span>→<span className="ellipsis grow">{byId.get(edge.to_id)?.title}</span>
+                <span className="ellipsis grow">{from}</span>→<span className="ellipsis grow">{to}</span>
                 <span className="muted">{t('参考')}</span>
               </button>
               <button className="icon-btn" title={t('断开连线')} aria-label={t('断开 {name}', { name: label })} onClick={()=>disconnect(edge.id)}><Icon name="unlink" size={18}/></button>
             </div>;
           })}
-          <div className="muted">{linkSource ? inputFirst?'→ '+byId.get(linkSource)?.title:byId.get(linkSource)?.title + ' →' : t('新建连线')}</div>
+          <div className="muted">{linkSource ? inputFirst?'→ '+tParts(byId.get(linkSource)?.title??''):tParts(byId.get(linkSource)?.title??'') + ' →' : t('新建连线')}</div>
           {linkSource && <input type="search" className="input" placeholder={t(inputFirst?'搜索来源节点':'搜索目标节点')} aria-label={t(inputFirst?'搜索来源节点':'搜索目标节点')}
             value={targetQuery} onChange={e => setTargetQuery(e.target.value)} />}
           {!targets.length && <span className="muted">{t('没有匹配的节点')}</span>}
           {targets.map(n =>
-            <button key={n.id} className="btn line" aria-label={linkSource&&!inputFirst ? t('连接到 {name}', { name: n.title }) : t('从 {name} 连接', { name: n.title })}
+            <button key={n.id} className="btn line" aria-label={linkSource&&!inputFirst ? t('连接到 {name}', { name: tParts(n.title) }) : t('从 {name} 连接', { name: tParts(n.title) })}
               onClick={() => linkSource ? finishLink(linkSource,n.id,inputFirst) : beginLink(n.id)}>
               <span className="ellipsis grow">{tParts(n.title)}</span>{t(linkSource ? inputFirst?'作为来源':'连接到此处' : '连接 →')}</button>)}
         </div>

@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { t, tParts } from './i18n';
 import { useState } from 'react';
 import type { CanvasNode, SourceFields } from '../shared/model';
 import { api, invalidate, q } from './api';
@@ -15,7 +15,7 @@ function current(n:CanvasNode,k:Field) {
 }
 function value(field:SourceFields[Field]) {
   if(!field||typeof field!=='object')return field??t('（空）');
-  return [t(field.video?'视频':'图片'),field.aspect,t(field.mode??'原设置'),...field.refs.map(r=>r.name+' '+r.use)].join(' · ');
+  return [t(field.video?'视频':'图片'),field.aspect,t(field.mode??'原设置'),...field.refs.map(r=>(r.shot||r.sourceId?tParts(r.name):r.name)+' '+tParts(r.use))].join(' · ');
 }
 const differs=(n:CanvasNode,s:Partial<SourceFields>,k:Field)=>k==='plan'?
   JSON.stringify(current(n,k))!==JSON.stringify(s[k]):current(n,k)!==s[k];

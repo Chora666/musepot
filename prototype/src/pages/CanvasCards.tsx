@@ -1,4 +1,4 @@
-import { t, tParts } from '../i18n';
+import { t, tParts, displayPrompt, storedPrompt } from '../i18n';
 import { MusePotProgress, type MusePotSkin } from '../MusePot';
 import { useEffect, useRef, useState } from 'react';
 import { pendingSource, SourceReview } from '../SourceReview';
@@ -224,7 +224,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
     if(!input)return;
     const start=input.selectionStart;
     const value=input.value.slice(0,start)+tag+' '+input.value.slice(input.selectionEnd);
-    setD({prompt:value});
+    setD({prompt:storedPrompt(value,refs)});
     input.focus({preventScroll:true});
     requestAnimationFrame(()=>input.setSelectionRange(start+tag.length+1,start+tag.length+1));
   }
@@ -260,7 +260,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
   const needsVideo=hasVideo&&!isVideo;
   const lastTask = [...(tasks ?? [])].sort((a, b) => b.created_at - a.created_at)[0];
 
-  return <NodeComposer field={field} value={d.prompt??''} change={prompt=>setD({prompt})}
+  return <NodeComposer field={field} value={displayPrompt(d.prompt??'',refs)} change={prompt=>setD({prompt:storedPrompt(prompt,refs)})}
     placeholder={t(isVideo?'描述视频…':'描述图片…')} close={onClose}
     heading={<>
         {!whitebox&&!rename?<div className="output-types" role="group" aria-label={t('生成类型')}>
@@ -286,7 +286,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
             <ReferencePicker target={n.id} byId={byId} media={media} refs={refs} connect={connect}
               attach={attach} snapshot={!!base}/>
             </>}
-            {canvas?.project_id&&<ShotImport project={canvas.project_id} data={d} takes={takes} apply={setD}/>}
+            {canvas?.project_id&&<ShotImport project={canvas.project_id} data={d} refs={refs} takes={takes} apply={setD}/>}
             <button type="button" className="icon-btn"
               title={t('AI 润色提示词（含六段式镜头模板，不自动注入）')}
               aria-label={t('AI 润色提示词')}

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.14",
+  "version": "1.0.15",
   "target": "",
   "build": "",
   "effective": false,
@@ -206,7 +206,11 @@
         "desktop/composer.png",
         "mobile/composer.png",
         "en/desktop/composer.png",
-        "en/mobile/composer.png"
+        "en/mobile/composer.png",
+        "desktop/confirm.png",
+        "mobile/confirm.png",
+        "desktop/video-preview.png",
+        "mobile/video-preview.png"
       ],
       "implementation": "",
       "readback": "",

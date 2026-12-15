@@ -84,7 +84,7 @@ function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()
               </button>:<span className="v-pick"><Icon name="text"/></span>}
               <button className="v-line" aria-label={t(link?'移除{shot}':'关联{shot}', { shot: tParts(number(i)) })} aria-pressed={!!link}
                 onClick={()=>{peek(undefined);change(id,link?[]:['人物']);}}>
-                <span className="grow ellipsis"><b>{number(i)}</b>　{other.visual}</span>
+                <span className="grow ellipsis"><b>{tParts(number(i))}</b>　{other.visual}</span>
                 {link?.fixed&&<Icon name="pin" size={16}/>}<Icon name={link?'check':'plus'}/>
               </button>
             </div>

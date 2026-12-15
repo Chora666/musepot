@@ -1,4 +1,4 @@
-import { t, tn, tParts } from './i18n';
+import { t, tn, tParts, tMention, displayPrompt, storedPrompt } from './i18n';
 import { LongSwitch, LongVideo, usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
 import { VideoDuration } from './DurationInput';
@@ -53,11 +53,12 @@ export function ReferenceCounts({refs}:{refs:Ref[]}) {
 }
 
 export function RefRow({item,remove}:{item:Ref;remove?:()=>void}) {
+  const name=item.sourceId||item.shot?tParts(item.name):item.name;
   return <div className="v-ref">
     {item.poster ? <img src={fileUrl(item.poster)} alt=""/> : <Icon name={item.media??(item.file?'video':'text')}/>}
-    <div className="grow">{item.mention&&<b className="ref-tag">{item.mention} </b>}<b>{item.name}</b> <span className="sub">{item.use}</span>
+    <div className="grow">{item.mention&&<b className="ref-tag">{tMention(item.mention)} </b>}<b>{name}</b> <span className="sub">{tParts(item.use)}</span>
       {item.text && <div className="sub">{item.text}</div>}</div>
-    {remove && <button className="icon-btn" aria-label={t('移除 {name}', { name: item.name })} onClick={remove}><Icon name="close" size={16}/></button>}
+    {remove && <button className="icon-btn" aria-label={t('移除 {name}', { name })} onClick={remove}><Icon name="close" size={16}/></button>}
   </div>;
 }
 
@@ -70,7 +71,7 @@ export function ShotRename({shot,label,close}:{shot:Shot;label:string;close:()=>
     catch(e){fail((e as Error).message);}
   }
   return <Dialog title={t('分镜改名')} close={close}>
-    <section><input autoFocus className="input" aria-label={t('分镜名称')} maxLength={50} placeholder={label} value={name}
+    <section><input autoFocus className="input" aria-label={t('分镜名称')} maxLength={50} placeholder={tParts(label)} value={name}
       onChange={e=>set(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)void save();}}/>
       {error&&<div role="alert">{t(error)}</div>}</section>
     <footer><button className="btn line" onClick={close}>{t('取消')}</button><button className="btn primary" onClick={save}>{t('保存')}</button></footer>
@@ -160,9 +161,9 @@ export function Review({boards,analysisRevision,input,longVideo=true,shot,node,c
   return <Dialog title={title+(version?' · '+t('基于 V{n}', { n: version }):'')} close={()=>{if(!sending)close();}}>
     <section className="v-stack">
       {edit ? <>
-        <span className="sub">{spec.mode}</span>
-        <textarea className="textarea" aria-label={t(remix?'再创作提示词':'本次提示词')} rows={5} value={spec.userPrompt??spec.prompt} onChange={e=>{
-          const raw=e.target.value;
+        <span className="sub">{t(spec.mode)}</span>
+        <textarea className="textarea" aria-label={t(remix?'再创作提示词':'本次提示词')} rows={5} value={displayPrompt(spec.userPrompt??spec.prompt,spec.refs)} onChange={e=>{
+          const raw=storedPrompt(e.target.value,spec.refs);
           set(spec.userPrompt===undefined?{...spec,prompt:raw}:
             {...spec,userPrompt:raw,prompt:withMentions(raw,spec.refs)});
         }}/>
@@ -178,11 +179,11 @@ export function Review({boards,analysisRevision,input,longVideo=true,shot,node,c
         </div></> : <>
         <div className="v-line">
           <b>{[t(spec.video?'视频':'图片'),spec.aspect,spec.video && (spec.seconds==null?t(long?'自动时长 · Muse 规划':'自动时长'):tn('{n} 秒',spec.seconds)+(long?' · '+t('剪后'):'')),t('1 份')].filter(Boolean).join('　')}</b>
-          <span className="sub">{spec.mode}</span>
+          <span className="sub">{t(spec.mode)}</span>
         </div>
-        <div className="v-copy">{spec.prompt}</div>
+        <div className="v-copy">{displayPrompt(spec.prompt,spec.refs)}</div>
       </>}
-      {chooseBoard&&!unknown&&<Select label={t('分镜画布')} value={destination!} options={boards.map(b=>[b.id,b.title] as [string,string])} onChange={selectBoard}/>}
+      {chooseBoard&&!unknown&&<Select label={t('分镜画布')} value={destination!} options={boards.map(b=>[b.id,tParts(b.title)] as [string,string])} onChange={selectBoard}/>}
       {spec.whitebox&&<div className="v-line">{spec.whitebox.points.map(p=>
         <span key={p.id} title={Math.round(p.x*100)+'%, '+Math.round(p.y*100)+'%'}>{p.label} · {p.angle}°</span>)}</div>}
       {!!spec.refs.length && <div><ReferenceCounts refs={spec.refs}/>
@@ -250,7 +251,7 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
     } catch(e){fail((e as Error).message);lock(false);}
   }
   if(remix) return <Review boards={boards} input={take.spec} shot={s?.id} remix={take.id} version={items.indexOf(take)+1} close={()=>setRemix(false)} done={close}/>;
-  return <Dialog title={context||take.spec.label} close={close} wide>
+  return <Dialog title={context||tParts(take.spec.label)} close={close} wide>
     <section className="v-stack">
       {confirm && old ? <div className="v-compare">{[old,take].map((item,i)=><figure key={item.id}>
           {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} src={fileUrl(item.file)} poster={src(item)}/>:<img src={src(item)}/>}
@@ -259,7 +260,7 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
         <div className="v-screen">{take.fileMissing?t('附件缺失'):broken===take.file?
           <button className="btn" onClick={()=>{setBroken(undefined);reload(n=>n+1);}}><Icon name="refresh"/>{t('重新加载')}</button>
           :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={fileUrl(take.file)+'?v='+attempt} autoPlay loop onError={()=>setBroken(take.file)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
-          :<img key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={take.spec.label}/>}</div>}
+          :<img key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={tParts(take.spec.label)}/>}</div>}
       <div className="v-line version-actions"><span className="sub grow">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
         {!confirm&&take.file&&!take.fileMissing&&broken!==take.file&&<SaveReference key={take.file} file={take.file}
           title={(owner?.title||take.spec.label)+(items.length>1?' · V'+(items.indexOf(take)+1):'')}/>}
@@ -267,7 +268,7 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
       {!confirm && items.length>1 && <div className="v-versions">{items.map((v,i)=><button key={v.id} aria-pressed={take.id===v.id} onClick={()=>{choose(v.id);measured(0);setPick(undefined);fail('');}}>
         <img src={src(v)}/>V{i+1} {v.id===s?.chosen&&'✓'}</button>)}</div>}
       {!confirm&&!canvas&&!take.spec.whitebox&&take.canvas_id&&take.node_id&&<button className="btn line" onClick={locate}><Icon name="canvas" size={16}/>{t('画布来源')}</button>}
-      <details><summary>{t('生成参数与参考')}</summary><div className="v-copy">{take.spec.prompt}</div><ReferenceCounts refs={take.spec.refs}/>{take.spec.refs.map((r,i)=><RefRow key={i} item={r}/>)}</details>
+      <details><summary>{t('生成参数与参考')}</summary><div className="v-copy">{displayPrompt(take.spec.prompt,take.spec.refs)}</div><ReferenceCounts refs={take.spec.refs}/>{take.spec.refs.map((r,i)=><RefRow key={i} item={r}/>)}</details>
       {canvas && !owner && !confirm && <div className="v-line result-target">
         {old&&<img src={src(old)} alt={t('当前成片')} width={48} height={34}/>}
         <Select label={t('回填镜头')} value={pick} options={[['','选择分镜'],...shots.map(x=>[x.id,shotNumbers.get(x.id)+' · '+x.visual] as [string,string])]} onChange={setPick}/>

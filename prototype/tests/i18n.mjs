@@ -39,6 +39,16 @@ test('每条 t()/tn() 文案都有英文', ()=>{
   assert.deepEqual([...missing],[]);
 });
 
+test('英文描述按正文选择景别及画幅标签，内置编号和中文作品不改写',async()=>{
+  const {modelPrompt,shotPrompt}=await import('../shared/studio.ts');
+  const shot={visual:'At the station.',shot_size:'特写',camera_move:'Pan'};
+  assert.equal(shotPrompt(shot),'At the station.\nShot size: Close-up\nCamera: Pan');
+  assert.equal(shot.shot_size,'特写');
+  assert.equal(shotPrompt({...shot,visual:'车站。'}),'车站。\n景别：特写\n运镜：Pan');
+  assert.equal(modelPrompt('@图片1 @视频1 A train arrives.','9:16'),'Aspect ratio: 9:16\n@图片1 @视频1 A train arrives.');
+  assert.equal(modelPrompt('@视频1 列车进站。'),'画面比例：16:9\n@视频1 列车进站。');
+});
+
 const auditScript=new URL('../../tools/pixel-audit.js',import.meta.url).pathname;
 // REFERENCE=1 时顺带拍英文参考截图（ACCEPTANCE「英文清单」）
 const shots=process.env.REFERENCE?async(p,width,name)=>{
@@ -67,9 +77,9 @@ async function scan(p){
       if(!el||el.closest('textarea,input,[contenteditable="true"],script,style')||!visible(el))continue;
       check(n.nodeValue,el.tagName.toLowerCase());
     }
-    for(const el of document.querySelectorAll('[aria-label],[placeholder],[title]')){
+    for(const el of document.querySelectorAll('[aria-label],[placeholder],[title],[alt],[data-tip],[aria-valuetext]')){
       if(!visible(el))continue;
-      for(const a of ['aria-label','placeholder','title']){const v=el.getAttribute(a);if(v)check(v,a);}
+      for(const a of ['aria-label','placeholder','title','alt','data-tip','aria-valuetext']){const v=el.getAttribute(a);if(v)check(v,a);}
     }
     const clipped=[];
     for(const el of document.querySelectorAll('button,[role=tab],.btn')){
@@ -99,6 +109,11 @@ for(const width of [1440,375,320]){
         await p.locator('.smart-source').first().waitFor();
         const links=await scan(p);
         if(links.leftovers.length||links.clipped.length||links.overflow>1)problems.push('Smart links '+JSON.stringify(links));
+        await p.getByRole('button',{name:'Manual links',exact:true}).click();
+        const manual=await scan(p);
+        if(manual.leftovers.length)problems.push('Manual links '+JSON.stringify(manual.leftovers));
+        await p.getByRole('button',{name:'Smart links',exact:true}).click();
+        await p.locator('.smart-source').first().waitFor();
         await p.keyboard.press('Escape');
       }
       if(shots&&width!==320&&['home','shots','canvas'].includes(name))await shots(p,width,name);
@@ -119,3 +134,50 @@ for(const width of [1440,375,320]){
     assert.deepEqual(problems,[]);
   });
 }
+
+// 英文展示和实际提交分别核对，避免把显示用的 @Image1 发给模型。
+test('英文参考条、确认、返回修改及成片参数保留同一套引用',async t=>{
+  const {insert,list}=await import('../server/db.ts');
+  const board=insert('canvases',{title:'Night train',project_id:'train'});
+  const refs=['Platform','Ticket'].map((name,i)=>{
+    const file=list('takes',{shot_id:'shot'+i})[0].file;
+    return {name,file,poster:file,media:'image',use:'图片参考'};
+  });
+  const node=insert('canvas_nodes',{canvas_id:board.id,type:'video',x:0,y:0,w:320,h:240,title:'视频 1',
+    data:{mode:'t2v',params:{duration:3},prompt:'Push in.',refs}});
+  const p=await browser.newPage({locale:'en-US',viewport:{width:1280,height:800}});
+  t.after(()=>p.close());p.setDefaultTimeout(8000);
+  const btn=name=>p.getByRole('button',{name,exact:true});
+  await p.goto(root+'/#/canvas/'+board.id+'?focus='+node.id);
+  await btn('Settings').first().click();
+  const field=p.locator('.node-composer textarea').first();
+  await field.focus();
+  await field.evaluate(el=>el.setSelectionRange(0,0));
+  await p.locator('.rail-item').first().click();
+  await p.getByText('Insert @Image1',{exact:true}).click();
+  await p.waitForFunction(()=>document.querySelector('.node-composer textarea').value.includes('@Image1'));
+  await btn('Import prompt from shot').click();
+  await p.locator('.v-import').first().click();
+  assert.match(await p.locator('.v-diff .v-copy').first().innerText(),/@Image1/);
+  await p.keyboard.press('Escape');
+  const dialog=p.locator('.v-dialog');
+  await p.locator('.run-generation').click();
+  await btn('Confirm generation').waitFor();
+  assert.match(await dialog.innerText(),/Omni reference/);
+  assert.match(await dialog.innerText(),/Image reference/);
+  assert.deepEqual((await scan(p)).leftovers,[]);
+  await btn('Back to edit').click();
+  const edit=dialog.locator('textarea').first();
+  assert.match(await edit.inputValue(),/@Image1/);
+  await edit.fill('Follow @Image2. Keep @Image1.');
+  await btn('Review settings').click();
+  const sending=p.waitForRequest(r=>r.url().endsWith('/api/takes/render'));
+  await btn('Confirm generation').click();
+  const {spec}=(await sending).postDataJSON();
+  assert.equal(spec.prompt,'Follow @图片2. Keep @图片1.');
+  assert.deepEqual(spec.refs.map(x=>x.file),refs.map(x=>x.file));
+  await btn('View result').first().click({timeout:18000});
+  await dialog.locator('summary').filter({hasText:'Generation settings'}).click();
+  assert.match(await dialog.innerText(),/Follow @Image2. Keep @Image1./);
+  assert.deepEqual((await scan(p)).leftovers,[]);
+});

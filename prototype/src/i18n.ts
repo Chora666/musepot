@@ -47,3 +47,19 @@ export function tParts(s: string) {
     return numbered && EN[numbered[1]] ? t(numbered[1]) + ' ' + numbered[2] : t(p);
   }).join(' · ');
 }
+
+// Only translate tokens attached to this prompt. The model and stored drafts use the same IDs in both locales.
+type ReferenceTag = {mention?:string};
+export function tMention(tag:string) {
+  return lang==='en' ? tag.replace(/^@图片/, '@Image').replace(/^@视频/, '@Video') : tag;
+}
+
+export function displayPrompt(text:string,refs:ReferenceTag[]) {
+  if(lang!=='en'||!text.includes('@'))return text;
+  return text.replace(/@(?:图片|视频)\d+/g,tag=>refs.some(r=>r.mention===tag)?tMention(tag):tag);
+}
+
+export function storedPrompt(text:string,refs:ReferenceTag[]) {
+  if(lang!=='en'||!text.includes('@'))return text;
+  return text.replace(/@(?:Image|Video)\d+/g,tag=>refs.find(r=>r.mention&&tMention(r.mention)===tag)?.mention??tag);
+}

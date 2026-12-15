@@ -153,7 +153,7 @@ export function CategoryManager({ open, onClose }: { open: boolean; onClose: () 
         {orphan.map((c) => row(c, <button className="btn" onClick={() => edit(c)}>{t('登记')}</button>))}
       </>}
       <div className="label" style={{ marginTop: 16 }}>{t('内置（不可改动）')}</div>
-      <div className="row wrap muted" style={{ gap: 12 }}>{builtin.map((c) => <span key={c.name} className="row" style={{ gap: 6 }}><span className="dot" style={{ background: colorVar(c.color) }} />{c.name}{c.count ? ` ${c.count}` : ''}</span>)}</div>
+      <div className="row wrap muted" style={{ gap: 12 }}>{builtin.map((c) => <span key={c.name} className="row" style={{ gap: 6 }}><span className="dot" style={{ background: colorVar(c.color) }} />{t(c.name)}{c.count ? ` ${c.count}` : ''}</span>)}</div>
     </Sheet>
   );
 }

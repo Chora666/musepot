@@ -1,3 +1,5 @@
+import { EN } from './i18n-en.ts';
+import { SHOT_SIZES } from './labels.ts';
 import { clipError, durationError } from './longVideo.ts';
 import type { Shot, Take, OutlineNode, Project } from './model.ts';
 
@@ -20,9 +22,13 @@ export const aspects = ['16:9','9:16'];
 export const generationAspect = (value?:string) => value && aspects.includes(value) ? value : aspects[0];
 // 只在派发和规划边界拼接。编辑、确认、再创作均保留原始描述。
 // 前缀跟随描述本身的语言：含汉字用中文标签，纯英文描述用英文标签，不改写用户原文。
-const han = (text: string) => /\p{Script=Han}/u.test(text);
+// 内置引用编号不代表用户描述的语言，模型仍接收原编号。
+const chineseDescription = (text: string) => {
+  const words = text.replace(/@(?:图片|视频)\d+/g, '').trim();
+  return !words || /\p{Script=Han}/u.test(words);
+};
 export function modelPrompt(prompt:string,aspect?:string) {
-  return (han(prompt) || !prompt.trim() ? '画面比例：' : 'Aspect ratio: ')+generationAspect(aspect)+'\n'+prompt;
+  return (chineseDescription(prompt) ? '画面比例：' : 'Aspect ratio: ')+generationAspect(aspect)+'\n'+prompt;
 }
 export const number = (index: number) => '镜 ' + String(index + 1).padStart(2, '0');
 export function shotSeconds(s:Shot) {
@@ -32,9 +38,12 @@ export function shotSeconds(s:Shot) {
 const SHOT_LABELS = { zh: ['景别：', '运镜：', '动作：', '台词：', '声音：'], en: ['Shot size: ', 'Camera: ', 'Action: ', 'Dialogue: ', 'Sound: '] };
 export const shotPrompt = (s: Shot) => {
   if (s.ai_prompt?.trim()) return s.ai_prompt.trim();
-  const fields = [s.shot_size, s.camera_move, s.action, s.dialogue, s.sound];
-  const text = [s.visual, ...fields].filter(Boolean).join('');
-  const labels = SHOT_LABELS[han(text) || !text ? 'zh' : 'en'];
+  const fields = [s.camera_move, s.action, s.dialogue, s.sound];
+  const size = s.shot_size;
+  const builtin = size && SHOT_SIZES.includes(size);
+  const zh = chineseDescription([s.visual, builtin ? '' : size, ...fields].join(' '));
+  const labels = SHOT_LABELS[zh ? 'zh' : 'en'];
+  fields.unshift(!zh && builtin ? EN[size] : size);
   return [s.visual, ...fields.map((v, i) => v && labels[i] + v)].filter(Boolean).join('\n');
 };
 

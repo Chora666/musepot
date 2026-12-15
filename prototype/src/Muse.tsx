@@ -1,6 +1,6 @@
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
 // 模式芯片、生成确认卡、进度与成片卡（第 2 期，见 MuseGen.tsx）。规则见 HANDOFF「侧栏 Muse 对话」。
-import { t, tn } from './i18n';
+import { t, tn, tParts } from './i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fileUrl, invalidate, q, uploadFile, useQuery } from './api';
 import { Icon, readLocal, showMenu, useMedia, type MenuItem } from './ui';
@@ -88,8 +88,8 @@ function HistoryChip({ r, onLocate, onRefresh }: { r: ChatRef; onLocate: () => v
   const when = new Date(r.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const tip = gone ? t('原卡已删，只剩快照') : t('{when} 发送时的快照', { when });
   return <span className={'muse-chip' + (gone ? ' gone' : '')} title={tip}>
-    <button className="muse-chip-main" disabled={gone} onClick={onLocate} aria-label={t('定位 {name}', { name: r.title })}>
-      {gone ? <span className="muse-th hatch" /> : <Thumb kind={r.type} file={r.file} frames={r.frames} />}<span className="muse-chip-name">{r.title}</span>
+    <button className="muse-chip-main" disabled={gone} onClick={onLocate} aria-label={t('定位 {name}', { name: r.kind==='node'?tParts(r.title):r.title })}>
+      {gone ? <span className="muse-th hatch" /> : <Thumb kind={r.type} file={r.file} frames={r.frames} />}<span className="muse-chip-name">{r.kind==='node'?tParts(r.title):r.title}</span>
     </button>
     {changed && <><i className="muse-dot" /><button className="muse-chip-x" onClick={onRefresh} aria-label={t('原卡改过，把新版放进输入框')} title={t('原卡改过，把新版放进输入框')}><Icon name="refresh" size={12} /></button></>}
   </span>;
@@ -349,7 +349,7 @@ export function MusePanel() {
 
   function refMenu(anchor: DOMRect, at = false) {
     const items: MenuItem[] = [];
-    for (const n of canvasNodes) items.push({ label: n.title || t('未命名'), icon: n.type === 'edit' ? 'cut' : n.type === 'text' ? 'text' : n.type === 'video' ? 'video' : 'image', fn: () => {
+    for (const n of canvasNodes) items.push({ label: tParts(n.title) || t('未命名'), icon: n.type === 'edit' ? 'cut' : n.type === 'text' ? 'text' : n.type === 'video' ? 'video' : 'image', fn: () => {
       if (at) setDraft({ text: draft.text.replace(/@$/, '') });
       addRef({ kind: 'node', id: n.id });
     } });

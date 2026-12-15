@@ -1,4 +1,4 @@
-import { t, tn, tParts } from './i18n';
+import { t, tn, tParts, tMention, displayPrompt } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import { api, db, fileUrl, invalidate, q, run, trackInput, uploadFile, useQuery } from './api';
 import { flushAll } from './drafts';
@@ -79,7 +79,7 @@ export function ReferencePicker({target,byId,media,refs,connect,attach,snapshot}
               if(snapshot)attach({name:note.title,text:note.data.text,use:'文字参考'});
               else void connect(note.id,target);
             }}>
-            <Icon name="text"/><span className="grow ellipsis">{note.title}</span><Icon name={selected?'check':'plus'}/>
+            <Icon name="text"/><span className="grow ellipsis">{tParts(note.title)}</span><Icon name={selected?'check':'plus'}/>
           </button>;
         })}
         {[...groups].map(([file,sources])=>{
@@ -94,7 +94,7 @@ export function ReferencePicker({target,byId,media,refs,connect,attach,snapshot}
                  if(snapshot)attach({file:item.file,name:source.title,media:item.type,poster:item.poster,take:item.take,use:item.type==='image'?'图片参考':'视频参考'});
                  else void connect(source.id,target);
                }}>
-              <span className="grow ellipsis">{source.title}</span>
+              <span className="grow ellipsis">{tParts(source.title)}</span>
               <small>{t(item.type==='video'?'视频':'图片')}</small>
               <Icon name={snapshot||media.fixed.has(source.id)?'pin':'link'} size={16}/>
               <span>{t(snapshot||media.fixed.has(source.id)?'固定':'跟随')}</span>
@@ -175,7 +175,10 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
       const source=await actions.expand(key);
       if(source)focus([target,source]);
     }});
-    if(r.mention)items.push({label:t('插入 {name}',{name:r.mention}),icon:'text',fn:()=>insert(r.mention!)});
+    if(r.mention){
+      const tag=tMention(r.mention);
+      items.push({label:t('插入 {name}',{name:tag}),icon:'text',fn:()=>insert(tag)});
+    }
     items.push({label:'移除',icon:'close',danger:true,fn:()=>remove(key)});
     return items;
   }
@@ -222,11 +225,13 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
     {refs.map((r,i)=>{
       const key=keys[i];
       const items=options(r,key);
+      const name=r.sourceId||r.shot?tParts(r.name):r.name;
+      const label=r.mention?tMention(r.mention):name;
       const mark=drag?.from===i?' dragging':drag?.to===i?(drag.from>i?' before':' after'):'';
       return <div key={typeof key+key} className={'rail-cell'+mark}>
-        <button type="button" className={'rail-item'+(r.missing?' missing':'')}
+        <button type="button" className={'rail-item'+(r.mention?' numbered':'')+(r.missing?' missing':'')}
           style={drag?.from===i?{transform:'translateX('+drag.offset+'px)'}:undefined}
-          title={r.name+' · '+t(r.use)} aria-label={t('设置 {name}', {name:r.name})} aria-haspopup="true"
+          title={name+' · '+tParts(r.use)} aria-label={t('设置 {name}', {name})} aria-haspopup="true"
           onContextMenu={e=>{e.preventDefault();if(!pending)show(e,items);}}
           onPointerDown={e=>{
             if(!e.isPrimary||e.button!==0)return;
@@ -262,17 +267,17 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
             if(!pending)show(e,items);
           }}>
           {r.poster?<img src={fileUrl(r.poster)} draggable={false} alt=""/>:<Icon name={r.media??'text'} size={21}/>}
-          <span>{r.mention||r.name}</span>
+          <span>{label}</span>
         </button>
-        <button className="rail-remove" title={t('移除 {name}', { name: r.name })} aria-label={t('移除参考 {name}', { name: r.mention||r.name })}
+        <button className="rail-remove" title={t('移除 {name}', { name })} aria-label={t('移除参考 {name}', { name: label })}
           disabled={pending} onClick={()=>remove(key)}><Icon name="close" size={15}/></button>
       </div>;
     })}
   </div>;
 }
 
-export function ShotImport({project,data,takes,apply}:{
-  project:string;data:NodeData;takes:Take[];apply:(data:NodeData)=>void
+export function ShotImport({project,data,refs,takes,apply}:{
+  project:string;data:NodeData;refs:Ref[];takes:Take[];apply:(data:NodeData)=>void
 }) {
   const [open,show]=useState(false);
   const [selected,select]=useState<Shot>();
@@ -296,10 +301,10 @@ export function ShotImport({project,data,takes,apply}:{
           const cover=takes.find(t=>t.id===s.chosen);
           return <button key={s.id} className="v-import" onClick={()=>select(s)}>
             {cover?<img src={src(cover)} alt=""/>:<Icon name="text"/>}
-            <b>{number(i)}</b><span className="grow ellipsis">{shotPrompt(s)}</span>
+            <b>{tParts(number(i))}</b><span className="grow ellipsis">{shotPrompt(s)}</span>
           </button>;
         }):<>
-          {diffText&&<div className="v-diff"><small>{t('画布')}</small><div className="v-copy">{data.prompt||'—'}</div><small>{t('分镜')}</small><div className="v-copy">{prompt||'—'}</div></div>}
+          {diffText&&<div className="v-diff"><small>{t('画布')}</small><div className="v-copy">{displayPrompt(data.prompt||'—',refs)}</div><small>{t('分镜')}</small><div className="v-copy">{prompt||'—'}</div></div>}
           {diffTime&&<p>{t('目标时长')}　{time(data.params?.duration)} → {time(duration)}</p>}
           {!diffTime&&!diffText&&<div className="v-line"><Icon name="check"/>{t('内容一致')}</div>}
         </>}
