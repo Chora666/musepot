@@ -264,16 +264,25 @@ route('POST', '/api/canvas/:id/nodes', async ({ params, req }) => {
   });
 });
 route('POST', '/api/canvas/:id/extend', async ({ params, req }) => {
-  const { from, node, inputs } = await json(req);
+  const { from, to, node, inputs } = await json(req);
   const canvas_id = params[0];
   return tx(() => {
-    const source = get('canvas_nodes', from);
+    if(Boolean(from)===Boolean(to)||to&&inputs!==undefined)throw bad('连线端点不可用',409);
+    const source = get('canvas_nodes', from||to);
     const canvas = get('canvases', canvas_id);
     if (!canvas || canvas.deleted_at || !source || source.deleted_at || source.canvas_id !== canvas_id)
       throw bad('来源节点已不可用', 409);
     const { type, title, x, y, w, h, data } = node;
     const created = insert('canvas_nodes', { canvas_id, type, title, x, y, w, h, data });
-    if(type==='edit'){
+    if(to){
+      if(!['text','image','video'].includes(type))throw bad('连线端点不可用',409);
+      const ord=1+Math.max(-1,...list('canvas_edges',{to_id:to}).map(e=>e.ord));
+      // 只允许这次新建的空视频作为剪辑占位。editInputs 在它有文件前阻止提交。
+      const edge={canvas_id,from_id:created.id,to_id:to,kind:'ref' as const,ord};
+      if(source.type==='edit'&&type==='video'&&!data.file){
+        insert('canvas_edges',edge);
+      }else connectInput(edge);
+    }else if(type==='edit'){
       const items=inputs??[{id:from}];
       if(!Array.isArray(items)||items[0]?.id!==from)throw bad('来源节点已不可用',409);
       for(const [ord,item] of items.entries()){
@@ -281,7 +290,7 @@ route('POST', '/api/canvas/:id/extend', async ({ params, req }) => {
         if(!n||item.version!==undefined&&n.updated_at!==item.version)throw bad('请回到原画布，核对素材版本',409);
         connectInput({canvas_id,from_id:n.id,to_id:created.id,kind:'ref',ord});
       }
-    }else insert('canvas_edges', { canvas_id, from_id: from, to_id: created.id, kind: 'ref', ord: 0 });
+    }else connectInput({ canvas_id, from_id: from, to_id: created.id, kind: 'ref', ord: 0 });
     return created;
   });
 });

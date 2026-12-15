@@ -184,7 +184,7 @@ for(const width of [1280,390,320])test('先建剪辑节点、连接、重排、�
   await field.waitFor();
   assert.equal(await field.inputValue(),prompt);
   assert.equal(await panel.locator('.rail-cell').count(),3);
-  await press(panel.locator('.rail-options').last());
+  await press(panel.locator('.rail-item').last());
   await press(p.locator('.menu').getByText('移除',{exact:true}));
   await waitFor(()=>list('canvas_edges',{to_id:id}).length===2);
   assert.equal(sent.length,before);
@@ -199,6 +199,10 @@ test('Agent 选卡快捷操作先落草稿，过期来源事务回滚',async t=>
   assert.equal(await p.locator('.node-composer').getByLabel('剪辑要求').inputValue(),prompt);
   assert.equal(await p.locator('.rail-cell').count(),1);
   const id=await p.locator('.node.sel').getAttribute('data-node');
+  const source=get('canvas_nodes',files[0].node);
+  assert.ok(get('canvas_nodes',id).x>=source.x+source.w+96);
+  assert.deepEqual(list('canvas_edges',{to_id:id}).map(e=>e.from_id),[source.id]);
+  assert.ok(await p.locator('.node.sel .port-right').isDisabled());
   const before=list('canvas_nodes').length;
   const r=await post({from:files[0].node,inputs:[{id:files[0].node},{id:note.id,version:0}],node:get('canvas_nodes',id)},'/api/canvas/'+canvas.id+'/extend');
   assert.equal(r.status,409);
@@ -224,6 +228,13 @@ test('Agent 提议连视频和文本，确认后关页完成，恢复仍可读',
   await waitFor(()=>sent.length===4);
   const {target:id,notes}=sent.at(-1).snapshot;
   assert.equal(notes[0].text,note.data.text);
+  const target=get('canvas_nodes',id);
+  const sources=[...files.map(s=>s.node),note.id];
+  assert.deepEqual(list('canvas_edges',{to_id:id}).sort((a,b)=>a.ord-b.ord).map(e=>e.from_id),sources);
+  for(const key of sources){
+    const src=get('canvas_nodes',key);
+    assert.ok(target.x>=src.x+src.w+96);
+  }
   await p.close();
   await waitFor(()=>record(id).state==='done');
   const back=await open(t,390);

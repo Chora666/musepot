@@ -84,25 +84,18 @@
 .rail-cell.after::after {left:auto; right:-4px}
 .rail-cell.after:last-child::after {right:0}
 .rail-cell.before:first-child::after {left:0}
-.rail-remove,.rail-options {
+.rail-remove {
   display:grid; place-items:center; position:absolute; top:1px; right:1px; width:24px; height:24px;
   color:var(--media-fg); background:color-mix(in srgb, var(--media-bg) 86%, transparent); border:1px solid color-mix(in srgb, var(--media-fg) 31%, transparent); border-radius:var(--r);
   opacity:0; pointer-events:none;
 }
-.rail-options {left:1px;right:auto;opacity:1;pointer-events:auto}
 .rail-cell:is(:hover,:focus-within) .rail-remove {opacity:1;pointer-events:auto}
-.rail-options.touch-only {display:none}
 @media (hover:none),(pointer:coarse) {
   .rail-cell .rail-remove {display:none}
-  .rail-cell .rail-options {
-    position:static; display:grid; height:44px; width:100%;
-    background:var(--bg2); color:var(--fg); border-color:var(--line);
-  }
-  .rail-cell .rail-item {height:48px}
   .rail-cell .rail-item svg {margin:0 0 12px}
   .node-composer .gen-fields:has(.rail-cell) .composer-text {min-height:44px;flex-basis:44px}
 }
-.rail-items:has(.dragging) :is(.rail-remove,.rail-options) {opacity:0;pointer-events:none}
+.rail-items:has(.dragging) .rail-remove {opacity:0;pointer-events:none}
 .rail-item img {width:100%;height:100%;object-fit:cover}
 .rail-item span {
   position:absolute; bottom:0; left:0; right:0; padding:8px 3px 2px;

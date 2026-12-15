@@ -1,5 +1,5 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "target": "",
   "build": "",
   "effective": false,
@@ -205,7 +205,10 @@
       "followUp": "待验证",
       "cancelVerified": false,
       "extendVerified": false,
-      "undoVerified": false
+      "undoVerified": false,
+      "fixedPortsVerified": false,
+      "upstreamVerified": false,
+      "agentDirectionVerified": false
     },
     {
       "id": "T15",

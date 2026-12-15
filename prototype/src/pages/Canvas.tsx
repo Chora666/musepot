@@ -139,6 +139,7 @@ export function CanvasPage({ id }: { id: string }) {
   const lastTap = useRef<{ id?: string; x: number; y: number; time: number }>();
   const [drop, setDrop] = useState<{ from: string; side: number; x: number; y: number; left: number; top: number }>();
   const [compose, setCompose] = useState<boolean|undefined>(()=>query.has('focus')?false:session.composing);
+  const [inputFirst, setInputFirst] = useState(false);
   const [pointSource, setLinkSource] = useState<string | null>(null);
   const [listSource, setListSource] = useState<string | null>(null);
   const linkSource = listSource ?? pointSource;
@@ -208,13 +209,17 @@ export function CanvasPage({ id }: { id: string }) {
     const r = el.getBoundingClientRect();
     const minX = Math.min(...ns.map((n) => n.x)), minY = Math.min(...ns.map((n) => n.y));
     const maxX = Math.max(...ns.map((n) => n.x + n.w)), maxY = Math.max(...ns.map((n) => n.y + n.h));
-    const pad = Math.min(r.width < 768 ? 24 : 48, r.height / 6, r.width / 6);
+    const reversed=!ids?.length&&liveEdges.some(e=>{
+      const a=byId.get(e.from_id)!;
+      return a.x+a.w>=byId.get(e.to_id)!.x;
+    });
+    const pad = Math.min(reversed?60:r.width < 768 ? 24 : 48, r.height / 6, r.width / 6);
     const head=grouping||(back&&ids&&ids.length>1)?64:0;
     const W = r.width - pad * 2, H = r.height - pad * 2-head;
     if(W<=0 || H<=0)return;
     const zoom = Math.min(1.15, W / (maxX - minX || 1), H / (maxY - minY || 1));
     setVp({ zoom, x: pad + (W - (maxX - minX) * zoom) / 2 - minX * zoom, y: head + pad + (H - (maxY - minY) * zoom) / 2 - minY * zoom });
-  }, [nodes,back]);
+  }, [nodes,back,edges,byId]);
 
   useEffect(() => {
     if (ready || !rawNodes || !canvas || (from && !source && !sourceError)) return;
@@ -333,11 +338,10 @@ export function CanvasPage({ id }: { id: string }) {
 
 
   function pulseWire(a:Box,b:Box,sparks=0) {
-    const {x1,y1,x2,y2,cx1,cx2}=wire(a,b,vp.zoom);
-    const x=(value:number)=>vp.x+value*vp.zoom;
-    fxRef.current?.wirePulse({x1:x(x1),y1:vp.y+y1*vp.zoom,x2:x(x2),y2:vp.y+y2*vp.zoom,cx1:x(cx1),cx2:x(cx2)});
-    const end=sparks&&worldToScreen(x2,y2);
-    if(end)fxRef.current?.spark(end.x,end.y,sparks);
+    const screen=(n:Box)=>({x:vp.x+n.x*vp.zoom,y:vp.y+n.y*vp.zoom,w:n.w*vp.zoom,h:n.h*vp.zoom});
+    const {segments,x2,y2}=wire(screen(a),screen(b),1);
+    fxRef.current?.wirePulse(segments);
+    if(sparks)fxRef.current?.spark(x2,y2,sparks);
   }
 
   const zoomAt = (factor: number, cx?: number, cy?: number) => {
@@ -347,12 +351,17 @@ export function CanvasPage({ id }: { id: string }) {
     setVp((v) => { const z = Math.min(3, Math.max(Math.min(0.1,v.zoom), v.zoom * factor)); return { zoom: z, x: px - ((px - v.x) / v.zoom) * z, y: py - ((py - v.y) / v.zoom) * z }; });
   };
 
-  function nodeTemplate(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string) {
+  function nodeTemplate(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string, inputs?:EditSeed['inputs']) {
     const r = rect(); const c = at ?? toWorld(r.left + r.width / 2, r.top + r.height / 2);
     const size = type==='text'?{w:260,h:160}:{w:300,h:230};
-    const x = c.x - size.w / 2;
+    let x = c.x - size.w / 2;
     let y = c.y - size.h / 2;
     if (!at) {
+      const sources=inputs?.map(s=>byId.get(s.id)).filter((n):n is CanvasNode=>!!n);
+      if(sources?.length){
+        x=Math.max(...sources.map(n=>n.x+n.w))+96;
+        y=Math.min(...sources.map(n=>n.y));
+      }
       for (const other of [...nodes].sort((a, b) => a.y - b.y)) {
         if (other.y >= y + size.h + 24) break;
         if (other.x < x + size.w + 24 && other.x + other.w > x - 24) y = Math.max(y, other.y + other.h + 24);
@@ -366,11 +375,11 @@ export function CanvasPage({ id }: { id: string }) {
     }};
     return { canvas_id:id,type,x,y,...size,title:title??nextTitle(type,nodes),data:{...defaults,...data} };
   }
-  async function addNode(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string, inputs?:EditSeed['inputs']) {
+  async function addNode(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string, inputs?:EditSeed['inputs'], upstream=false) {
     if(!await flushAll())return;
-    const node = nodeTemplate(type, at, data, title, linkFrom);
+    const node = nodeTemplate(type, at, data, title, upstream?undefined:linkFrom,inputs);
     const n = linkFrom
-      ? await api<CanvasNode>('/api/canvas/' + id + '/extend', { body: { from: linkFrom, node, inputs } })
+      ? await api<CanvasNode>('/api/canvas/' + id + '/extend', { body: upstream?{to:linkFrom,node}:{from:linkFrom,node,inputs} })
       : await db.create('canvas_nodes', node);
     if (linkFrom) {
       invalidate('/api/t/canvas_nodes', '/api/t/canvas_edges');
@@ -390,14 +399,14 @@ export function CanvasPage({ id }: { id: string }) {
     }
     if (!at && wrap.current) {
       const height = rect().height;
-      setVp(prev => ({ ...prev, y: height / 2 - (n.y + n.h / 2) * prev.zoom }));
+      setVp(prev => ({ ...prev, x:inputs?.length?rect().width/2-(n.x+n.w/2)*prev.zoom:prev.x, y: height / 2 - (n.y + n.h / 2) * prev.zoom }));
     }
     clearPanels(); setSel(new Set([n.id]));
     const pt = worldToScreen(n.x + n.w / 2, n.y + n.h / 2);
     if (pt) fxRef.current?.ripple(pt.x, pt.y, 72);
     if (linkFrom) {
       const src = byId.get(linkFrom);
-      if(src)pulseWire(src,n,18);
+      if(src)upstream?pulseWire(n,src,18):pulseWire(src,n,18);
     }
     return n;
   }
@@ -504,7 +513,15 @@ export function CanvasPage({ id }: { id: string }) {
     setSelEdge(id);
     setEdgePoint(toWorld(x,y));
   }
-  function beginLink(from: string, showList = false) {
+  function outputLocked(n:CanvasNode) {
+    const item=media.available.get(n.id);
+    return n.type==='edit'&&(!item||!!item.missing);
+  }
+  function beginLink(from: string, showList = false, upstream = false) {
+    const anchor=byId.get(from);
+    if(!anchor)return;
+    if(!upstream&&outputLocked(anchor))return toast(t('请先完成剪辑'));
+    setInputFirst(upstream);
     if (showList) {
       setDrop(undefined);
       setListSource(from);
@@ -513,8 +530,15 @@ export function CanvasPage({ id }: { id: string }) {
     }
     clearPanels(); setLinkSource(from); setListOpen(false);
   }
-  function canConnect(from:string,to:string) {
-    return !!connectionKind(from,to,liveEdges,byId,media);
+  function canLink(start:string,other:string,upstream:boolean) {
+    return !!connectionKind(upstream?other:start,upstream?start:other,liveEdges,byId,media);
+  }
+  function finishLink(start:string,other:string,upstream:boolean) {
+    return upstream?connect(other,start):connect(start,other);
+  }
+  function hitNode(el:Element|null,side:number) {
+    if(el?.closest(side===1?'.port-right':'.port-left'))return;
+    return el?.closest<HTMLElement>('[data-node]')?.dataset.node;
   }
   async function connect(from: string, to: string, edge?:CanvasEdge) {
     const kind=connectionKind(from,to,liveEdges,byId,media);
@@ -673,6 +697,7 @@ export function CanvasPage({ id }: { id: string }) {
     e.stopPropagation();
     wrap.current!.setPointerCapture(e.pointerId);
     if (linkSource) {
+      if(!hitNode(e.target as Element,inputFirst?-1:1))return;
       setDrag({ kind: 'pan', target: n.id, sx: e.clientX, sy: e.clientY, vx: liveVp.current.x, vy: liveVp.current.y });
       return;
     }
@@ -717,8 +742,8 @@ export function CanvasPage({ id }: { id: string }) {
       const { minW, minH } = cardMinimum(byId.get(drag.id)!.type);
       setLocal({ [drag.id]: { ...drag.start, w: Math.max(minW, Math.round(drag.start.w + dx)), h: Math.max(minH, Math.round(drag.start.h + dy)) } });
     } else if (drag.kind === 'link') {
-      const key = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-node]')?.dataset.node;
-      const target = key && canConnect(drag.from,key) ? byId.get(key) : undefined;
+      const key = hitNode(document.elementFromPoint(e.clientX, e.clientY),drag.side);
+      const target = key && canLink(drag.from,key,drag.side===-1) ? byId.get(key) : undefined;
       setDrag({ ...drag, ...toWorld(e.clientX,e.clientY), hover: target?.id });
     }
     else if (drag.kind === 'marquee') { const w = toWorld(e.clientX, e.clientY); setDrag({ ...drag, x1: w.x, y1: w.y }); }
@@ -758,7 +783,7 @@ export function CanvasPage({ id }: { id: string }) {
     // 指针捕获会把双击目标改为画布，按两次实际按下的对象配对。
     const blankClick=d.kind==='marquee'&&!d.add&&!selectMode&&!marquee(d);
     if (blankClick || ((d.kind === 'pan' || d.kind === 'move') && !d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5)) {
-      if (linkSource && d.kind === 'pan' && d.target) { await connect(linkSource, d.target); return; }
+      if (linkSource && d.kind === 'pan' && d.target) { await finishLink(linkSource, d.target,inputFirst); return; }
       if (d.kind === 'pan' && d.edge) return selectEdge(d.edge,e.clientX,e.clientY);
       if (d.kind === 'move' && !d.id && d.group) return;
       const key = d.kind === 'move' ? d.id : undefined;
@@ -800,18 +825,16 @@ export function CanvasPage({ id }: { id: string }) {
       setLocal(current => current === local ? {} : current);
     } else if (d.kind === 'link') {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
-      const el = hit?.closest<HTMLElement>('[data-node]');
-      const to = el?.dataset.node;
+      const to = hitNode(hit,d.side);
       const distance = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
       if(d.edge){
         if(distance<5)selectEdge(d.edge.id,e.clientX,e.clientY);
         else if(to)await connect(d.from,to,d.edge);
         return;
       }
-      if (to && to !== d.from) await connect(d.from, to);
-      else if (distance < 5) beginLink(d.from);
+      if (to && to !== d.from) await finishLink(d.from,to,d.side===-1);
+      else if (distance < 5) beginLink(d.from,false,d.side===-1);
       else if (distance >= 56 && isBlank(hit)) {
-        if(byId.get(d.from)?.type==='edit'&&!media.available.has(d.from))return toast(t('请先完成剪辑'));
         clearPanels();
         setDrop({ from: d.from, side:d.side, ...toWorld(e.clientX, e.clientY), left: Math.min(e.clientX, rect().right - 188), top: Math.min(e.clientY, rect().bottom - 332) });
       }
@@ -874,7 +897,8 @@ export function CanvasPage({ id }: { id: string }) {
   const outputTake=single?.data.sourceTaskId?takes.find(t=>t.id===single.data.sourceTaskId&&t.status==='done'):undefined;
   const preview = drag?.kind === 'link' ? drag : drop;
   const origin = preview?.from ?? linkSource;
-  const linked = new Set(origin ? liveEdges.filter(e => e.from_id === origin).map(e => e.to_id) : []);
+  const upstream=preview?preview.side===-1:inputFirst;
+  const linked = new Set(origin ? liveEdges.filter(e => (upstream?e.to_id:e.from_id) === origin).map(e => upstream?e.from_id:e.to_id) : []);
   const trace=!origin&&!selEdge&&!drag?(hoverNode??single?.id):undefined;
   const neighbors=new Set<string>();
   if(trace)for(const e of liveEdges){
@@ -897,11 +921,11 @@ export function CanvasPage({ id }: { id: string }) {
     if (!origin && (edgeSel?.from_id===id || edgeSel?.to_id===id)) return ' edge-end';
     if (!origin) return (sel.has(id)?' sel':'')+(neighbors.has(id)?' neighbor':'');
     if (origin === id) return ' sel';
-    if(drop||!canConnect(origin,id))return '';
+    if(drop||!canLink(origin,id,upstream))return '';
     return drag?.kind==='link'&&drag.hover===id?' link-hover':' link-target';
   }
   const targets = listOpen ? nodes.filter(n => !linkSource ||
-    (canConnect(linkSource,n.id)&&n.title.toLowerCase().includes(targetQuery.trim().toLowerCase()))) : [];
+    (canLink(linkSource,n.id,inputFirst)&&n.title.toLowerCase().includes(targetQuery.trim().toLowerCase()))) : [];
   function closeList() { setListSource(null); setListOpen(false); setTargetQuery(''); setAllEdges(false); }
   const composing = !linkSource && !sel.size && !selEdge && compose;
   const floating=single&&single.data.edit?.id!==single.id&&(editing??true);
@@ -1026,13 +1050,13 @@ export function CanvasPage({ id }: { id: string }) {
     if (!showDelete || (!hovered && single?.id !== n.id)) return null;
     const top = n.y * vp.zoom + vp.y;
     const left = n.x * vp.zoom + vp.x;
-    const inset = top < 40 && isMediaCard(n) ? 54 : 0;
     const width = Math.min(n.w * vp.zoom, (wrap.current?.clientWidth ?? Infinity) - left);
-    if (width <= 0 || left + width <= 0 || top + n.h * vp.zoom <= 0) return null;
+    // 顶边没有空位就保留菜单删除，不能把悬停按钮挪到用户即将点击的卡面上。
+    if (top < 44 || width < 44 || left + width < 44) return null;
     return <div className="node-delete-row" style={{
       width, transform: `scale(${1 / vp.zoom})`
     }}>
-      <button className="node-delete" aria-label={t('删除节点')} title={t('删除节点')} style={{right: inset, top: Math.max(0, 44 - top)}}
+      <button className="node-delete" aria-label={t('删除节点')} title={t('删除节点')} style={{right:0,top:0}}
         onPointerDown={e => e.stopPropagation()} onClick={() => void removeSelected(n.id)}>
         <Icon name="trash" size={17} />
       </button>
@@ -1043,6 +1067,9 @@ export function CanvasPage({ id }: { id: string }) {
     fit();
   }
   const linkFrom = preview ? byId.get(preview.from) : undefined;
+  const dropTypes:('text'|'image'|'video')[]=!drop||!linkFrom?[]:upstream?
+    (linkFrom.type==='edit'?['text','video']:cardType(linkFrom)==='image'?['text','image']:['text','image','video']):
+    (media.available.get(drop.from)?.type==='video'||(!media.available.has(drop.from)&&cardType(linkFrom)==='video')?['video']:['image','video']);
   const runningIdList = nodes.filter(n => activeTask(n.id)).map(n => n.id);
   const runningKey = runningIdList.join(',');
   const anyCooking = runningIdList.length > 0;
@@ -1117,7 +1144,7 @@ export function CanvasPage({ id }: { id: string }) {
               const position=inputs.findIndex(r=>r.sourceId===a.id);
               const {mx,my}=curve;
               const related=trace===a.id||trace===b.id;
-              const active=selEdge===ed.id||origin===a.id||(trace?related:sel.has(a.id)||sel.has(b.id));
+              const active=selEdge===ed.id||origin===(upstream?b.id:a.id)||(trace?related:sel.has(a.id)||sel.has(b.id));
               const moving=drag?.kind==='link'&&drag.edge?.id===ed.id;
               return <g key={ed.id} data-edge={ed.id} className={'edge-group'+(moving?' moving':related?' related':neighbors.size?' muted-edge':'')}
                 onContextMenu={e=>{e.preventDefault();selectEdge(ed.id,e.clientX,e.clientY);}}
@@ -1126,7 +1153,7 @@ export function CanvasPage({ id }: { id: string }) {
                   e.stopPropagation();
                   wrap.current!.setPointerCapture(e.pointerId);
                   if((e.target as Element).closest('.edge-tip')){
-                    setDrag({kind:'link',side:curve.side,from:a.id,edge:ed,sx:e.clientX,sy:e.clientY,...toWorld(e.clientX,e.clientY)});
+                    setDrag({kind:'link',side:1,from:a.id,edge:ed,sx:e.clientX,sy:e.clientY,...toWorld(e.clientX,e.clientY)});
                     return;
                   }
                   setDrag({kind:'pan',edge:ed.id,sx:e.clientX,sy:e.clientY,vx:liveVp.current.x,vy:liveVp.current.y});
@@ -1136,7 +1163,7 @@ export function CanvasPage({ id }: { id: string }) {
                   ?<g className="muse-edge-pot" transform={`translate(${mx-5/vp.zoom} ${my-21/vp.zoom}) scale(${1/vp.zoom})`}><MusePotMarkSvg height={14}/></g>
                   :<text x={mx} y={my - 6} fill="var(--fg2)" fontSize={Math.min(24, 13 / vp.zoom)} textAnchor="middle">{t('参考')}{inputs.length>1&&position>=0?` ${position+1}`:''}</text>}
                 {!origin&&(!selEdge||selEdge===ed.id)&&<circle className={'edge-tip'+(selEdge===ed.id?' selected':'')}
-                  cx={curve.x2+curve.endSide*7/vp.zoom} cy={curve.y2} r={8/vp.zoom} strokeWidth={12/vp.zoom}>
+                  cx={curve.x2-7/vp.zoom} cy={curve.y2} r={8/vp.zoom} strokeWidth={12/vp.zoom}>
                   <title>{t('拖动改接')}</title>
                 </circle>}
                 {!drag&&!origin&&!selEdge&&<foreignObject className="edge-shortcut"
@@ -1199,16 +1226,23 @@ export function CanvasPage({ id }: { id: string }) {
                   edit={()=>{clearPanels();setSel(new Set([n.id]));setEditing(true);}}
                   onUploaded={()=>{const pt=worldToScreen(box.x+box.w/2,box.y+box.h/2);if(pt)fxRef.current?.spark(pt.x,pt.y,10);}}
                   retry={()=>runGen(n.id,undefined,failedTask(n.id))} watch={()=>setWatch(output?.take)}/>}
-              {([-1,1] as const).map(side=>
-                <button key={side} className={'port port-'+(side===1?'right':'left')} title={t('连接')}
-                  aria-label={t(side===1?'右侧连接':'左侧连接')} style={{transform:`scale(${1/vp.zoom})`}}
-                  onClick={e=>{if(e.detail===0)linkSource?void connect(linkSource,n.id):beginLink(n.id);}}
+              {([-1,1] as const).map(side=>{
+                if(side===-1&&(n.type==='text'||media.fixed.has(n.id)||n.type==='whitebox'))return null;
+                const locked=side===1&&outputLocked(n);
+                const label=t(side===1?'输出 · 连接下游':'输入 · 连接上游');
+                return <button key={side} className={'port port-'+(side===1?'right':'left')} disabled={locked}
+                  title={locked?t('请先完成剪辑'):label} aria-label={label} style={{transform:`scale(${1/vp.zoom})`}}
+                  onClick={e=>{
+                    if(e.detail!==0)return;
+                    if(!linkSource)beginLink(n.id,false,side===-1);
+                    else if((side===1)===inputFirst)void finishLink(linkSource,n.id,inputFirst);
+                  }}
                   onPointerDown={e=>{
                     if(e.button!==0||linkSource)return;
                     e.stopPropagation();
                     wrap.current!.setPointerCapture(e.pointerId);
                     setDrag({kind:'link',side,from:n.id,sx:e.clientX,sy:e.clientY,...toWorld(e.clientX,e.clientY)});
-                  }}/>)}
+                  }}/>;})}
               <div className="resize" onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); setDrag({ kind: 'resize', id: n.id, sx: e.clientX, sy: e.clientY, original:{w:card.w,h:card.h}, start: { x: n.x, y: n.y, w: n.w, h: n.h } }); }} />
             </div>
           );})}
@@ -1258,15 +1292,14 @@ export function CanvasPage({ id }: { id: string }) {
         style={{ left: `clamp(8px, ${drop.left}px, 100vw - 188px)`, top: `clamp(8px, ${drop.top}px, 100dvh - 332px)` }} onCancel={() => setDrop(undefined)}
         onPointerDown={e => e.stopPropagation()} onClick={e => { if (e.target === e.currentTarget) setDrop(undefined); }}>
         <div className="menu">
-          <strong>{t('新建并连接')}</strong>
-          {(media.available.get(drop.from)?.type==='video'||(!media.available.has(drop.from)&&cardType(byId.get(drop.from)!)==='video')?
-            ['video'] as const:['image','video'] as const).map(type =>
-            <button key={type} onClick={() => { setDrop(undefined); void run(addNode(type, drop, {}, undefined, drop.from)); }}>
-              <Icon name={NODE_TYPES[type].icon} size={17} />{NODE_TYPES[type].label}
+          <strong>{t(upstream?'新建上游':'新建并连接')}</strong>
+          {dropTypes.map(type =>
+            <button key={type} onClick={() => { setDrop(undefined); void run(addNode(type, drop, {}, undefined, drop.from,undefined,upstream)); }}>
+              <Icon name={NODE_TYPES[type].icon} size={17} />{t(NODE_TYPES[type].label)}
             </button>)}
-          {(media.available.get(drop.from)?.type==='video'||byId.get(drop.from)?.type==='text'&&!byId.get(drop.from)?.data.edit)&&
+          {!upstream&&(media.available.get(drop.from)?.type==='video'||byId.get(drop.from)?.type==='text'&&!byId.get(drop.from)?.data.edit)&&
             <button onClick={()=>openEdit({inputs:[{id:drop.from}]},drop)}><Icon name="cut"/>{t('剪辑')}</button>}
-          <hr /><button onClick={() => beginLink(drop.from, true)}>{t('连接已有节点')}</button>
+          <hr /><button onClick={() => beginLink(drop.from,true,upstream)}>{t('连接已有节点')}</button>
         </div>
       </dialog>}
       <div className="canvas-strip">
@@ -1279,13 +1312,13 @@ export function CanvasPage({ id }: { id: string }) {
             </div>
           : single && !origin ? <div className="link-guide node-actions">
             {!floating && <CanvasAction label={t(isMediaCard(single)?'参数':'编辑')} icon="edit" onClick={()=>editNode(single)}/>}
-            <CanvasAction label={t('连接')} icon="link" onClick={()=>beginLink(single.id)}/>
-            <CanvasAction cls="pick-target" label={t('选目标')} icon="select" onClick={()=>beginLink(single.id,true)}/>
+            <CanvasAction label={t('连接')} icon="link" onClick={()=>beginLink(single.id,false,outputLocked(single))}/>
+            <CanvasAction cls="pick-target" label={t(outputLocked(single)?'选来源':'选目标')} icon="select" onClick={()=>beginLink(single.id,true,outputLocked(single))}/>
           </div> : edgeSel ? <div className="link-guide">
             <span className="ellipsis">{tParts(byId.get(edgeSel.from_id)?.title ?? '')}</span>→<span className="ellipsis">{tParts(byId.get(edgeSel.to_id)?.title ?? '')}</span>
           </div> : linkSource ? <div className="link-guide">
-            <span className="ellipsis desk-only">{t('点选目标')} · {tParts(byId.get(linkSource)?.title ?? '')}</span>
-            <button className="btn line" onClick={() => setListOpen(true)}>{t('选目标')}</button>
+            <span className="ellipsis desk-only">{t(inputFirst?'点选来源':'点选目标')} · {tParts(byId.get(linkSource)?.title ?? '')}</span>
+            <button className="btn line" onClick={() => setListOpen(true)}>{t(inputFirst?'选来源':'选目标')}</button>
             <button className="btn" aria-label={t('取消连接')} onClick={() => setLinkSource(null)}>{t('取消')}</button>
           </div> : sel.size>1 ? <span>{t('已选')} · {sel.size}</span> : null}
         </div>
@@ -1298,7 +1331,7 @@ export function CanvasPage({ id }: { id: string }) {
       </div>
       {listOpen && <Sheet open onClose={closeList}>
         <div className="stack connections" onPointerDown={e => e.stopPropagation()}>
-          <div className="between"><strong>{t(linkSource ? '选择目标' : '画布连线')}</strong>
+          <div className="between"><strong>{t(linkSource ? inputFirst?'选择来源':'选择目标' : '画布连线')}</strong>
             <button className="btn" onClick={closeList}>{t('关闭')}</button></div>
           {!linkSource&&filterEdges&&<div className="seg">
             <button className={!allEdges?'on ellipsis':'ellipsis'} aria-pressed={!allEdges} onClick={()=>setAllEdges(false)}>{single?.title} · {localEdges.length}</button>
@@ -1316,14 +1349,14 @@ export function CanvasPage({ id }: { id: string }) {
               <button className="icon-btn" title={t('断开连线')} aria-label={t('断开 {name}', { name: label })} onClick={()=>disconnect(edge.id)}><Icon name="unlink" size={18}/></button>
             </div>;
           })}
-          <div className="muted">{linkSource ? byId.get(linkSource)?.title + ' →' : t('新建连线')}</div>
-          {linkSource && <input type="search" className="input" placeholder={t('搜索目标节点')} aria-label={t('搜索目标节点')}
+          <div className="muted">{linkSource ? inputFirst?'→ '+byId.get(linkSource)?.title:byId.get(linkSource)?.title + ' →' : t('新建连线')}</div>
+          {linkSource && <input type="search" className="input" placeholder={t(inputFirst?'搜索来源节点':'搜索目标节点')} aria-label={t(inputFirst?'搜索来源节点':'搜索目标节点')}
             value={targetQuery} onChange={e => setTargetQuery(e.target.value)} />}
           {!targets.length && <span className="muted">{t('没有匹配的节点')}</span>}
           {targets.map(n =>
-            <button key={n.id} className="btn line" aria-label={linkSource ? t('连接到 {name}', { name: n.title }) : t('从 {name} 连接', { name: n.title })}
-              onClick={() => linkSource ? connect(linkSource, n.id) : beginLink(n.id)}>
-              <span className="ellipsis grow">{tParts(n.title)}</span>{t(linkSource ? '连接到此处' : '连接 →')}</button>)}
+            <button key={n.id} className="btn line" aria-label={linkSource&&!inputFirst ? t('连接到 {name}', { name: n.title }) : t('从 {name} 连接', { name: n.title })}
+              onClick={() => linkSource ? finishLink(linkSource,n.id,inputFirst) : beginLink(n.id)}>
+              <span className="ellipsis grow">{tParts(n.title)}</span>{t(linkSource ? inputFirst?'作为来源':'连接到此处' : '连接 →')}</button>)}
         </div>
       </Sheet>}
       {composing && <div className="quick-gen">

@@ -175,7 +175,7 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     const onTap = () => startLoad();
     btn.addEventListener('canvas-video-tap', onTap);
     return () => btn.removeEventListener('canvas-video-tap', onTap);
-  }, [id, loaded]);
+  }, [id, clip?.state]);
   const ext = loaded && clip.blob.type === 'video/webm' ? 'webm' : loaded && clip.blob.type === 'video/quicktime' ? 'mov' : 'mp4';
   const name = (title.replace(/[\\/:*?"<>|]/g, '_').trim() || t('视频')) + '.' + ext;
   // A cross-origin frame may expose a picker it cannot open.
@@ -218,13 +218,16 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     <div className="clip-frame">
       {loaded ? <ClipPlayer player={video} src={clip.src} autoPlay={autoplay}
           onLoadedMetadata={readDuration} onDurationChange={readDuration} onPlay={e => videos.playing(e.currentTarget)} />
-        : <button ref={playBtn} data-video-toggle="" aria-label={t('播放视频')} style={poster?{background:'center / cover url('+fileUrl(poster)+')',borderRadius:'var(--r)'}:undefined}
-            className="v-clip" disabled={clip?.state === 'loading'} onClick={e => { if (!shouldIgnoreVideoClick(e.currentTarget)) startLoad(); }}>
+        : <div className="v-clip" style={poster?{background:'center / cover url('+fileUrl(poster)+')',borderRadius:'var(--r)'}:undefined}>
           {selected&&!poster&&!clip&&<video muted playsInline disablePictureInPicture preload="metadata" aria-hidden="true"
             style={{position:'absolute',inset:0,pointerEvents:'none'}} src={fileUrl(id)}
             onLoadedMetadata={e=>{const el=e.currentTarget;if(Number.isFinite(el.duration))el.currentTime=Math.min(.5,el.duration/3);}}/>}
-          {clip?.state === 'loading' ? <MusePotLoadCurtain skin={skin} progress={clip.progress} /> : clip?.state === 'failed' ? t('读取失败，重新加载') : <span className="v-play"><Icon name="play" size={24}/></span>}
-        </button>}
+          {clip?.state === 'loading' ? <MusePotLoadCurtain skin={skin} progress={clip.progress} /> :
+            <button ref={playBtn} data-video-toggle="" className="v-play" aria-label={clip?.state==='failed'?undefined:t('播放视频')}
+              onClick={e => { if (!shouldIgnoreVideoClick(e.currentTarget)) startLoad(); }}>
+              {clip?.state==='failed'?t('读取失败，重新加载'):<Icon name="play" size={24}/>}
+            </button>}
+        </div>}
       {!large&&<CardDownload id={id}/>}
     </div>
     {(requested != null || actual != null) && <div className="clip-duration" style={{

@@ -74,7 +74,7 @@ function blank(id) {
   if (id === 'T10-video') Object.assign(item, { durationMode: '', requestedSeconds: null, sentSeconds: null, actualSeconds: null });
   if (id === 'T12') Object.assign(item, { desktopShareOpened: null, desktopSaved: false, macSaved: false, macFilesPerSave: null, phoneSaved: false });
   if (id === 'T13') Object.assign(item, { editVerified: false, typesVerified: false });
-  if (id === 'T14') Object.assign(item, { cancelVerified: false, extendVerified: false, undoVerified: false });
+  if (id === 'T14') Object.assign(item, { cancelVerified: false, extendVerified: false, undoVerified: false, fixedPortsVerified: false, upstreamVerified: false, agentDirectionVerified: false });
   if (id === 'T16') Object.assign(item, { authorized:false, nativeTask:false, singleConfirmation:false,
     reviewVerified:false, mediaVerified:false, writebackVerified:false, segments:null, targetFrames:null, actualFrames:null });
   if (id === 'T15') Object.assign(item, { workspaceName: '', productCopyVerified: false });
@@ -216,8 +216,9 @@ function check(report) {
         row.phoneSaved !== true)) problems.push('未核实网页、Mac 与手机单份保存结果 ' + id);
     if (status === '通过' && id === 'T13' && (row.editVerified !== true || row.typesVerified !== true))
       problems.push('未核实双击编辑及节点类型 ' + id);
-    if (status === '通过' && id === 'T14' && (row.cancelVerified !== true || row.extendVerified !== true || row.undoVerified !== true))
-      problems.push('未核实取消、新建并连接及一步撤销 ' + id);
+    if (status === '通过' && id === 'T14' && (row.cancelVerified !== true || row.extendVerified !== true || row.undoVerified !== true ||
+        row.fixedPortsVerified !== true || row.upstreamVerified !== true || row.agentDirectionVerified !== true))
+      problems.push('未核实左右端口、反向找来源、Agent 方向、取消、新建并连接及一步撤销 ' + id);
     if (status === '通过' && id === 'T15' && (row.workspaceName !== 'MusePot' ||
         row.productCopyVerified !== true)) problems.push('未核实工作台名称及产品文案 ' + id);
     if (status !== '通过' && !filled(followUp)) problems.push('缺少原因或处理方案 ' + id);

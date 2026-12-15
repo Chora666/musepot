@@ -64,7 +64,7 @@ test('A02 预连空上游后补文件',async t=>{
  const c=await board(),a=await make(c,'先连的空图','image',0,0,{mode:'t2i'}),b=await make(c,'原有素材','image',0,300,{file:stills[1].file}),f=await make(c,'视频','video',450,0,{mode:'t2v',prompt:'镜头聚焦'});
  await link(c,a,f);await api('t/canvas_edges',{canvas_id:c,from_id:b.id,to_id:f.id,kind:'ref',ord:1});
  const p=await focused(t,c,f);
- await btn(p,'插入 @图片1').click();await p.waitForTimeout(900);
+ await p.locator('.rail-item').getByText('@图片1',{exact:true}).click();await btn(p,'插入 @图片1').click();await p.waitForTimeout(900);
  assert.match((await api('t/canvas_nodes/'+f.id)).data.prompt,/@图片1/);
  const q=await focused(t,c,a);const pick=q.waitForEvent('filechooser');await btn(q,'上传图片').click();await (await pick).setFiles('tests/media/0.jpg');await q.locator('.rail-item').waitFor();
  const input=await api('gen/preview/'+f.id);assert.match(input.userPrompt,/@图片2/);
@@ -101,7 +101,7 @@ for(const width of [1280,390,320])test('A04 跨类型接线 '+width,async t=>{
 test('A05 保留手写编号且无首尾帧入口',async t=>{
  const c=await board(),a=await make(c,'图片甲','image',0,0,{file:stills[0].file}),b=await make(c,'视频乙','video',450,0,{mode:'t2v',prompt:'跟随@图片1'});
  await link(c,a,b);const p=await focused(t,c,b);assert.equal((await api('gen/preview/'+b.id)).mode,'omni_ref');
- await p.locator('.rail-options').click();assert.equal(await p.getByText(/首帧|尾帧/).count(),0);
+ await p.locator('.rail-item').click();assert.equal(await p.getByText(/首帧|尾帧/).count(),0);
  const n=await api('gen/preview/'+b.id);assert.equal(n.mode,'omni_ref');assert.equal(n.userPrompt,'跟随@图片1');
  assert.equal(n.references[0].ref.file,stills[0].file);
 });

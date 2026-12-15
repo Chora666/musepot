@@ -350,7 +350,8 @@ export interface WireCurve {
   cx2: number;
 }
 
-export interface WirePulse extends WireCurve {
+export interface WirePulse {
+  segments: WireCurve[];
   age: number;
   maxAge: number;
   color: string;
@@ -430,9 +431,9 @@ export class MusePotFxController {
     if (this.ripples.length > 6) this.ripples.shift();
   }
 
-  emitWirePulse(curve: WireCurve, skin: MusePotSkin) {
+  emitWirePulse(segments: WireCurve[], skin: MusePotSkin) {
     this.pulses.push({
-      ...curve,
+      segments,
       age: 0,
       maxAge: 0.85,
       color: MUSEPOT_LUTS[skin].wireGlyphColor,
@@ -495,21 +496,22 @@ export class MusePotFxController {
         continue;
       }
       const baseT = pl.age / pl.maxAge;
-      const { cx1, cx2 } = pl;
-      const wireGlyphs = pl.x2 < cx2 ? ['✦', '«', '‹', '·'] : ['✦', '»', '›', '·'];
-      const cy1 = pl.y1;
-      const cy2 = pl.y2;
+      const wireGlyphs = ['✦', '»', '›', '·'];
       ctx.save();
       ctx.fillStyle = pl.color;
       ctx.font = '700 12px ui-monospace,"SF Mono",Menlo,monospace';
       for (let g = 0; g < wireGlyphs.length; g++) {
-        const u = baseT - g * 0.055;
-        if (u < 0 || u > 1) continue;
+        const t = baseT - g * 0.055;
+        if (t < 0 || t > 1) continue;
+        const pos = t * pl.segments.length;
+        const index = Math.min(Math.floor(pos), pl.segments.length - 1);
+        const {x1,y1,x2,y2,cx1,cx2} = pl.segments[index];
+        const u = pos - index;
         const inv = 1 - u;
-        const bx = inv * inv * inv * pl.x1 + 3 * inv * inv * u * cx1 + 3 * inv * u * u * cx2 + u * u * u * pl.x2;
-        const by = inv * inv * inv * pl.y1 + 3 * inv * inv * u * cy1 + 3 * inv * u * u * cy2 + u * u * u * pl.y2;
-        ctx.globalAlpha = Math.sin(u * Math.PI) * (1 - g * 0.2);
-        ctx.fillText(wireGlyphs[g], bx, by);
+        const bx = inv * inv * inv * x1 + 3 * inv * inv * u * cx1 + 3 * inv * u * u * cx2 + u * u * u * x2;
+        const by = inv * inv * inv * y1 + 3 * inv * inv * u * y1 + 3 * inv * u * u * y2 + u * u * u * y2;
+        ctx.globalAlpha = Math.sin(t * Math.PI) * (1 - g * 0.2);
+        ctx.fillText(x2 < x1 ? ['✦', '«', '‹', '·'][g] : wireGlyphs[g], bx, by);
       }
       ctx.restore();
     }

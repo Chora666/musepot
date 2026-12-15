@@ -35,6 +35,16 @@ async function open(t,c,n,width){
   await p.goto(url(c,n));await p.waitForLoadState('networkidle');
   return p;
 }
+async function checkPorts(p,a,b){
+  const [start,end,dx,dy]=await p.locator('.edge-hit').evaluate(path=>{
+    const len=path.getTotalLength(),at=s=>path.getPointAtLength(s).matrixTransform(path.getScreenCTM()).x;
+    return [at(0),at(len),at(1)-at(0),at(len)-at(len-1)];
+  });
+  const from=await card(p,a).boundingBox(),to=await card(p,b).boundingBox();
+  assert.ok(dx>0&&dy>0,'两端均朝右');
+  assert.ok(Math.abs(start-from.x-from.width)<2,'右出');
+  assert.ok(end<=to.x&&to.x-end<=25,'左入');
+}
 async function capture(p,id,width){
   await p.screenshot({animations:'disabled',path:'checks/'+id+'-'+width+'.png'});
 }
@@ -46,7 +56,7 @@ async function visible(p){
   }
 }
 for(const width of [1366,390]){
-  test('P23 左侧起连、右侧接收、改接与确认 '+width,async t=>{
+  test('P23 左进右出、改接与确认 '+width,async t=>{
     const c=await board(),a=await make(c,'站台','image',620,0,{file}),b=await make(c,'列车','video',0,0,{mode:'t2v',prompt:'向前'}),d=await make(c,'远景','video',0,370);
     const p=await open(t,c,null,width);
     await btn(p,'适应全部').click();
@@ -60,11 +70,13 @@ for(const width of [1366,390]){
     await btn(p,'改名').waitFor();
     await p.keyboard.press('Escape');
     await btn(p,'适应全部').click();
-    if(!await source.locator('.port-left').isVisible())await click(source);
-    await click(source.locator('.port-left'));
-    await target.locator('.port-right').waitFor();
+    if(!await source.locator('.port-right').isVisible())await click(source);
+    await click(source.locator('.port-right'));
+    await target.locator('.port-left').waitFor();
     await p.locator('.canvas-wrap.connecting').waitFor();
     await click(target.locator('.port-right'));
+    assert.equal((await api('t/canvas_edges?canvas_id='+c)).length,0);
+    await click(target.locator('.port-left'));
     await p.locator('.edge-hit').waitFor({state:'attached'});
     const edges=()=>api('t/canvas_edges?canvas_id='+c);
     const [edge]=await edges();
@@ -102,8 +114,8 @@ for(const width of [1366,390]){
     const p=await open(t,c,a,width);
     await btn(p,'适应全部').click();
     const source=card(p,a),target=card(p,b);
-    if(!await source.locator('.port-left').isVisible())await source.click();
-    const start=await source.locator('.port-left').boundingBox(),end=await target.boundingBox();
+    if(!await target.locator('.port-left').isVisible())await target.click();
+    const start=await target.locator('.port-left').boundingBox(),end=await source.boundingBox();
     await p.mouse.move(start.x+start.width/2,start.y+start.height/2);
     await p.mouse.down();
     await p.mouse.move(end.x+end.width/2,end.y+end.height/2,{steps:10});
@@ -114,17 +126,22 @@ for(const width of [1366,390]){
     await path.waitFor({state:'attached'});
     const goesLeft=()=>path.evaluate(p=>p.getPointAtLength(0).x>p.getPointAtLength(p.getTotalLength()).x);
     assert.ok(await goesLeft());
+    await checkPorts(p,a,b);
+    await btn(p,'缩小').click();
+    await checkPorts(p,a,b);
     await api('t/canvas_nodes/'+a.id,{x:-620},200,'PATCH');
     await p.reload();
     await path.waitFor({state:'attached'});
     await btn(p,'适应全部').click();
     assert.equal(await goesLeft(),false);
+    await checkPorts(p,a,b);
     assert.deepEqual((await api('t/canvas_edges?canvas_id='+c)).map(e=>[e.from_id,e.to_id]),[[a.id,b.id]]);
     assert.equal((await api('gen/preview/'+b.id)).references[0].ref.file,file);
   });
-  test('P23 从左加号拖到空白并接入文本 '+width,async t=>{
-    const c=await board(),a=await make(c,'台词','text',0,0,{text:'等最后一班车'});
+  test('P23 从左侧输入拖到空白，新建文本来源并撤销 '+width,async t=>{
+    const c=await board(),a=await make(c,'成片','edit',0,0,{editDraft:{prompt:'',duration:'',optimize:true}});
     const p=await open(t,c,a,width);
+    assert.ok(await card(p,a).locator('.port-right').isDisabled());
     const start=await card(p,a).locator('.port-left').boundingBox();
     assert.ok(start);
     const x=start.x+start.width/2,y=start.y+start.height/2;
@@ -137,17 +154,56 @@ for(const width of [1366,390]){
       await p.mouse.move(x,y);await p.mouse.down();
       await p.mouse.move(dest.x,dest.y,{steps:10});
     }
-    const origin=await p.locator('.edge[stroke-dasharray]').evaluate(line=>line.getPointAtLength(0).matrixTransform(line.getScreenCTM()).x);
-    assert.ok(Math.abs(origin-x)<3);
+    const origin=await p.locator('.edge[stroke-dasharray]').evaluate(line=>line.getPointAtLength(line.getTotalLength()).matrixTransform(line.getScreenCTM()).x);
+    assert.ok(Math.abs(origin-x+24)<3);
     if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     else await p.mouse.up();
-    await btn(p.locator('.drop-menu'),'视频').click();
+    const menu=p.locator('.drop-menu');
+    await menu.getByText('新建上游').waitFor();
+    assert.equal(await btn(menu,'图片').count(),0);
+    await btn(menu,'文本').click();
     await p.locator('.edge-hit').waitFor({state:'attached'});
     const [e]=await api('t/canvas_edges?canvas_id='+c);
-    assert.equal(e.from_id,a.id);
-    const n=await api('t/canvas_nodes/'+e.to_id);
+    assert.equal(e.to_id,a.id);
+    const n=await api('t/canvas_nodes/'+e.from_id);
+    assert.equal(n.type,'text');
+    assert.equal(await card(p,n).locator('.port-left').count(),0);
     if(width>600)assert.ok(n.x+n.w<a.x);
-    assert.equal((await api('gen/preview/'+n.id)).references[0].text,'等最后一班车');
+    await checkPorts(p,n,a);
+    await btn(p,'撤销').last().click();
+    await p.locator('.edge-hit').waitFor({state:'detached'});
+    assert.deepEqual((await api('t/canvas_nodes?canvas_id='+c)).map(n=>n.id),[a.id]);
+  });
+  test('P23 上下叠放、点选来源及空视频占位 '+width,async t=>{
+    const c=await board(),note=await make(c,'要求','text',0,0,{text:'让画面停一下'});
+    const cut=await make(c,'剪辑','edit',0,380,{editDraft:{prompt:'',duration:'',optimize:true}});
+    const p=await open(t,c,cut,width);
+    await btn(p,'适应全部').click();
+    const click=el=>width<600?el.tap():el.click();
+    const input=card(p,cut).locator('.port-left');
+    await click(input);
+    await click(btn(p,'选来源'));
+    await p.getByPlaceholder('搜索来源节点').fill('要求');
+    await click(btn(p,'从 要求 连接'));
+    await p.locator('.edge-hit').waitFor({state:'attached'});
+    await p.keyboard.press('Escape');
+    await btn(p,'适应全部').click();
+    await checkPorts(p,note,cut);
+    const rows=()=>api('t/canvas_edges?canvas_id='+c);
+    assert.deepEqual((await rows()).map(e=>[e.from_id,e.to_id]),[[note.id,cut.id]]);
+    const node={title:'待上传',x:500,y:0,w:300,h:230,type:'video',data:{mode:'t2v',prompt:''}};
+    const path='canvas/'+c+'/extend';
+    await api(path,{to:cut.id,node:{...node,type:'image'}},409);
+    await api(path,{from:cut.id,node},409);
+    await api(path,{from:note.id,to:cut.id,node},409);
+    assert.equal((await api('t/canvas_nodes?canvas_id='+c)).length,2);
+    const pending=await api(path,{to:cut.id,node});
+    assert.deepEqual((await rows()).sort((a,b)=>a.ord-b.ord).map(e=>e.from_id),[note.id,pending.id]);
+    await p.goto('about:blank');
+    await p.goto(url(c,cut));
+    await click(card(p,cut));
+    await p.locator('.node-composer .rail-cell').nth(1).waitFor();
+    assert.ok(await btn(p,'开始剪辑').isDisabled());
   });
   test('D46 多条线汇入时菜单避开箭头，只改接所选分支 '+width,async t=>{
     const c=await board(),a=await make(c,'起点 A','text',0),b=await make(c,'起点 B','text',0,400);
@@ -337,7 +393,7 @@ for(const width of [1366,390]){
     await capture(p,'D44',width);
     if(await imageRow.locator('.rail-remove').isVisible())await imageRow.locator('.rail-remove').click();
     else{
-      await imageRow.locator('.rail-options').click();
+      await imageRow.locator('.rail-item').click();
       await p.locator('.menu').getByText('移除',{exact:true}).click();
     }
     await rows.nth(1).waitFor({state:'detached'});

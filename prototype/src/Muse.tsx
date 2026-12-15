@@ -349,7 +349,7 @@ export function MusePanel() {
 
   function refMenu(anchor: DOMRect, at = false) {
     const items: MenuItem[] = [];
-    for (const n of canvasNodes) items.push({ label: n.title || t('未命名'), icon: n.type === 'text' ? 'text' : n.type === 'video' ? 'video' : 'image', fn: () => {
+    for (const n of canvasNodes) items.push({ label: n.title || t('未命名'), icon: n.type === 'edit' ? 'cut' : n.type === 'text' ? 'text' : n.type === 'video' ? 'video' : 'image', fn: () => {
       if (at) setDraft({ text: draft.text.replace(/@$/, '') });
       addRef({ kind: 'node', id: n.id });
     } });
@@ -403,7 +403,7 @@ export function MusePanel() {
 
   const editRefs=draftRefs.filter(r=>{
     const n=r.kind==='node'?nodeById.get(r.id):undefined;
-    return n&&(n.type==='text'&&!n.data.edit||n.type==='video'||n.type==='edit'&&n.data.file||
+    return n&&(n.type==='text'&&!n.data.edit||n.type==='video'||n.type==='edit'&&n.data.file&&!n.fileMissing||
       n.type==='generate'&&n.data.mime?.startsWith('video/'));
   });
   const selNode = autoIds.length === 1 ? nodeById.get(autoIds[0]) : undefined;

@@ -244,7 +244,7 @@ for(const width of [1280,390,320]){
     assert.ok(box.y>0&&box.y+box.height<=p.viewportSize().height);
     await check(p,'U2',width);
     await p.locator('.gen-fields').evaluate(el=>el.scrollTop=el.scrollHeight);
-    await p.locator('.rail-options').click();
+    await p.locator('.rail-item').click();
     await btn(p.locator('.menu'),'定位来源').waitFor();
     await p.keyboard.press('Escape');
     assert.equal((await run.boundingBox()).y,box.y);

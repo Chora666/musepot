@@ -63,6 +63,8 @@ try {
       await capture('composer');
       await p.locator('.run-generation').click();await btn('确认生成',dialog).click();
       await p.locator('.generation-video').first().waitFor({timeout:15000});
+      await p.locator('.generation-play').first().waitFor({timeout:15000});
+      await p.locator('.musepot-just-revealed').waitFor({state:'detached'});
       await capture('video');
       await btn('查看结果',p.locator('[data-node="'+b.id+'"]')).click();
       await dialog.locator('video').waitFor();await capture('video-preview');await p.keyboard.press('Escape');

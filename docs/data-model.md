@@ -44,7 +44,7 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `assets` 素材 | kind（character/world/scene/sound/prop/reference）, title, body, tags[], files[]→files | 跨项目复用。顺序决定首图和详情次序。更换或移除 projects.cover 只修改项目引用，保留素材及分镜共用的原件。参见 W8 / F9 |
 | `canvases` 画布 | title, project_id?, viewport{x,y,zoom} | 一个项目可以有多块画布；「上画布」时使用该项目的第一块画布，没有就新建 |
 | `canvas_nodes` 节点 | canvas_id, type（text/image/video/generate/whitebox）, x,y,w,h, title, data{...}, origin_key, source_snapshot? | `origin_key` 在同一画布内唯一（如 `shot:<id>`、`idea:<id>:gen`）。`source_snapshot` 保存上次同步或核对的源稿字段（title、text、prompt、duration），缺少基准的差异必须手动确认 |
-| `canvas_edges` 连线 | canvas_id, from_id, to_id, kind（ref 参考/first 首帧/last 尾帧）, ord | `ord` 决定喂给模型的参考图顺序 |
+| `canvas_edges` 连线 | canvas_id, from_id, to_id, kind（ref 参考/first 首帧/last 尾帧）, ord | from_id 固定右输出，to_id 固定左输入。反向拖线也按此顺序存，坐标不参与判向。`ord` 决定输入顺序，保留旧线和 Agent 来源记录 |
 | `gen_tasks` 生成任务 | canvas_id, node_id, mode, status（queued/running/succeeded/failed）, input（见生成接口）, error, attempts, provider, result_node_ids[] | 视频 input.params.duration 为用户确认的目标秒数，未指定省略。结果节点 data.requestedDuration 复制该快照，实际时长由对应文件元数据提供。Muse 可用等价字段。历史缺失值不推断 |
 | `files` 文件 | name, mime, size, path（相对 `data/files`） | |
 | `conversations` 侧栏对话 | title（默认取第一句，≤ 24 字）, mode（chat / long-take / director；旧行为空按 chat） | 删除时连同其 messages 进回收站，可整组恢复。mode 只经 /api/chat/conversations/:id/mode 修改，派发时未知值拒绝 |

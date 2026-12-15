@@ -175,6 +175,8 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
       const source=await actions.expand(key);
       if(source)focus([target,source]);
     }});
+    if(r.mention)items.push({label:t('插入 {name}',{name:r.mention}),icon:'text',fn:()=>insert(r.mention!)});
+    items.push({label:'移除',icon:'close',danger:true,fn:()=>remove(key)});
     return items;
   }
   function show(e:React.MouseEvent,items:MenuItem[]){
@@ -220,13 +222,12 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
     {refs.map((r,i)=>{
       const key=keys[i];
       const items=options(r,key);
-      const menu=[...items,{label:'移除',icon:'close',danger:true,fn:()=>remove(key)}];
       const mark=drag?.from===i?' dragging':drag?.to===i?(drag.from>i?' before':' after'):'';
       return <div key={typeof key+key} className={'rail-cell'+mark}>
         <button type="button" className={'rail-item'+(r.missing?' missing':'')}
           style={drag?.from===i?{transform:'translateX('+drag.offset+'px)'}:undefined}
-          title={r.name+' · '+t(r.use)} aria-label={r.mention?t('插入 {name}', { name: r.mention }):r.name+' · '+t(r.use)}
-          onContextMenu={e=>{e.preventDefault();if(items.length&&!pending)show(e,items);}}
+          title={r.name+' · '+t(r.use)} aria-label={t('设置 {name}', {name:r.name})} aria-haspopup="true"
+          onContextMenu={e=>{e.preventDefault();if(!pending)show(e,items);}}
           onPointerDown={e=>{
             if(!e.isPrimary||e.button!==0)return;
             suppress.current=false;
@@ -258,13 +259,11 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
           }}
           onClick={e=>{
             if(e.detail&&suppress.current)return;
-            if(r.mention)insert(r.mention);else if(items.length&&!pending)show(e,items);
+            if(!pending)show(e,items);
           }}>
           {r.poster?<img src={fileUrl(r.poster)} draggable={false} alt=""/>:<Icon name={r.media??'text'} size={21}/>}
           <span>{r.mention||r.name}</span>
         </button>
-        <button className={'rail-options'+(!items.length?' touch-only':'')} title={r.name+' · '+t(r.use)} aria-label={t('设置 {name}', { name: r.name })}
-          disabled={pending} onClick={e=>show(e,menu)}><Icon name="more" size={16}/></button>
         <button className="rail-remove" title={t('移除 {name}', { name: r.name })} aria-label={t('移除参考 {name}', { name: r.mention||r.name })}
           disabled={pending} onClick={()=>remove(key)}><Icon name="close" size={15}/></button>
       </div>;

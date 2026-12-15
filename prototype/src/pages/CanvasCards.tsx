@@ -153,7 +153,7 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
   const [playing,play]=useState(false);
   const video=media?.type==='video';
   const poster=video?media.poster:media?.file;
-  const playEl=useRef<HTMLDivElement>(null);
+  const playEl=useRef<HTMLButtonElement>(null);
   const canTapPlay=!!(media&&video&&!playing&&!running&&!failed);
   useEffect(()=>{
     const el=playEl.current;
@@ -162,7 +162,7 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
     el.addEventListener('canvas-video-tap',onTap);
     return ()=>el.removeEventListener('canvas-video-tap',onTap);
   },[canTapPlay]);
-  return <div ref={playEl} data-video-toggle={canTapPlay?'':undefined} className={'generation-frame'+(!media?' empty':'')+(revealed?' musepot-just-revealed':'')}>
+  return <div className={'generation-frame'+(!media?' empty':'')+(revealed?' musepot-just-revealed':'')}>
     {media&&(video&&playing&&!running?
       <ClipPlayer src={fileUrl(media.file)} autoPlay onPlay={e=>onPlay(e.currentTarget)}
         onEnded={()=>play(false)} onError={()=>{play(false);toast('视频读取失败','err');}}/>:
@@ -171,11 +171,9 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
       {failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
         <Icon name="refresh" size={16}/>{t('生成失败 · 重试')}</button>
       :!media?<CardUpload node={node} select={edit} onUploaded={onUploaded}/>
-      :video&&!playing&&<button className="generation-play" data-video-toggle="" aria-label={t('播放视频')}
+      :video&&!playing&&<button ref={playEl} className="generation-play" data-video-toggle="" aria-label={t('播放视频')}
         onClick={e=>{
           const now=Date.now();
-          const host=playEl.current;
-          if(host&&(now-Number(host.dataset.dragSuppressed||0)<350||now-Number(host.dataset.handledTap||0)<350))return;
           if(now-Number(e.currentTarget.dataset.dragSuppressed||0)<350||now-Number(e.currentTarget.dataset.handledTap||0)<350)return;
           play(true);
         }}><Icon name="play" size={23}/></button>}

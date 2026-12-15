@@ -299,7 +299,7 @@ export function apply(id: string, body: { index?: number; canvas_id?: string; x?
     const canvas_id = body.canvas_id ?? refs.find(r => r.canvas_id && !get('canvases', r.canvas_id)?.deleted_at)?.canvas_id;
     const canvas = canvas_id && get('canvases', canvas_id);
     if (!canvas || canvas.deleted_at) throw bad('请先打开一张画布', 409);
-    const source = refs.map(r => get('canvas_nodes', r.id)).find(n => n && !n.deleted_at && n.canvas_id === canvas.id);
+    const source = appliedSource(refs,canvas.id);
     const at = Number.isFinite(body.x) && Number.isFinite(body.y) ? { x: body.x!, y: body.y! } : undefined;
     // 候选可以先在侧栏改一改再上画布；只接受纯文字
     const text = typeof body.text === 'string' && body.text.trim() ? body.text.trim().slice(0, 8000) : cand.text;
@@ -401,6 +401,11 @@ export function cancel(id: string) {
   });
 }
 
+function appliedSource(refs:ChatRef[],canvas:string){
+  return refs.map(r=>get('canvas_nodes',r.id)).find(n=>n&&!n.deleted_at&&n.canvas_id===canvas&&
+    (n.type!=='edit'||mediaFile(n)?.mime.startsWith('video/')));
+}
+
 const FILM = { w: 300, h: 220 };
 /** 成片上画布：新建视频卡、把任务挂到这张卡上，并从引用的原卡连一条参考线。记录 applied.take，防重复采用 */
 export function applyTake(id: string, body: { canvas_id?: string; x?: number; y?: number }) {
@@ -415,7 +420,7 @@ export function applyTake(id: string, body: { canvas_id?: string; x?: number; y?
     const canvas_id = body.canvas_id ?? refs.find(r => r.canvas_id && !get('canvases', r.canvas_id)?.deleted_at)?.canvas_id;
     const canvas = canvas_id && get('canvases', canvas_id);
     if (!canvas || canvas.deleted_at) throw bad('请先打开一张画布', 409);
-    const source = refs.map(r => get('canvas_nodes', r.id)).find(n => n && !n.deleted_at && n.canvas_id === canvas.id);
+    const source = appliedSource(refs,canvas.id);
     const at = Number.isFinite(body.x) && Number.isFinite(body.y) ? { x: body.x!, y: body.y! } : undefined;
     const { spec } = take;
     const node = insert('canvas_nodes', { canvas_id: canvas.id, type: 'video', title: spec.label, ...FILM, ...spot(canvas.id, source, at, FILM),

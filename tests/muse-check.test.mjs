@@ -67,7 +67,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T10-video') Object.assign(row, { durationMode: '委托', requestedSeconds: 8, sentSeconds: 8, actualSeconds: 8 });
     if (row.id === 'T12') Object.assign(row, { desktopShareOpened: false, desktopSaved: true, macSaved: true, macFilesPerSave: 1, phoneSaved: true });
     if (row.id === 'T13') Object.assign(row, { editVerified: true, typesVerified: true });
-    if (row.id === 'T14') Object.assign(row, { cancelVerified: true, extendVerified: true, undoVerified: true });
+    if (row.id === 'T14') Object.assign(row, { cancelVerified: true, extendVerified: true, undoVerified: true, fixedPortsVerified: true, upstreamVerified: true, agentDirectionVerified: true });
     if (row.id === 'T15') Object.assign(row, { workspaceName: 'MusePot', productCopyVerified: true });
     if (row.id === 'S4') Object.assign(row,{limitsVerified:true,rollbackVerified:true,recoveryVerified:true});
     if (row.id.endsWith('/muse-gen.png')) Object.assign(row,{modeVisible:true,durationVisible:true,confirmationVisible:true});
@@ -172,6 +172,8 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1, (_, row) => { row('T14').cancelVerified = false; });
   verify(1, (_, row) => { row('T14').extendVerified = false; });
   verify(1, (_, row) => { row('T14').undoVerified = false; });
+  for (const field of ['fixedPortsVerified','upstreamVerified','agentDirectionVerified'])
+    verify(1, (_, row) => { delete row('T14')[field]; });
   verify(1, (_, row) => { row('T15').workspaceName = 'MusePot · 预览版'; });
   verify(1, (_, row) => { row('T15').productCopyVerified = false; });
   verify(1, (_, row) => { row('T12').phoneSaved = false; });

@@ -44,7 +44,7 @@ const press=(item,width)=>width<600?item.tap():item.click();
 const link=(c,from,to,ord)=>api('t/canvas_edges',{canvas_id:c,from_id:from.id,to_id:to.id,kind:'ref',ord});
 async function removeRef(p,remove,width){
   if(width>=600)return remove.click();
-  await remove.locator('..').locator('.rail-options').tap();
+  await remove.locator('..').locator('.rail-item').tap();
   await p.locator('.menu').getByText('移除',{exact:true}).tap();
 }
 async function drag(p,width) {
@@ -258,8 +258,14 @@ for(const width of [1280,390,320]){
       await items.first().hover();
       assert.equal(await remove.evaluate(x=>getComputedStyle(x).opacity),'1');
     }else{
-      const tile=await items.first().boundingBox(),menu=await p.locator('.rail-options').first().boundingBox();
-      assert.ok(menu.y>=tile.y+tile.height&&menu.height>=44&&menu.width>=44);
+      const tile=await items.first().boundingBox(),cell=await p.locator('.rail-cell').first().boundingBox();
+      assert.equal(await p.locator('.rail-options').count(),0);
+      assert.ok(tile.height>=44&&tile.width>=44&&cell.height===tile.height);
+      await items.first().tap();
+      const menu=p.locator('.menu');
+      await btn(menu,'定位来源').waitFor();
+      await btn(menu,'插入 @图片1').waitFor();
+      await p.keyboard.press('Escape');
       assert.equal(await remove.isVisible(),false);
     }
     await p.locator('.composer-text').fill('从@图片1到@图片2');
@@ -500,6 +506,22 @@ for(const width of [1280,390,320]) {
     await p.locator('.edge-hit').waitFor({state:'attached'});
   });
 }
+
+test('P21 贴顶悬停不能把删除热区移到卡面',async t=>{
+  const c=await board(),a=await make(c,'站台','image',0,0,{file:stills[0].file});
+  const p=await page(t,1280,'/canvas/'+c);
+  const card=p.locator('[data-node="'+a.id+'"]'),area=p.locator('.canvas-wrap');
+  const box=await card.boundingBox(),top=(await area.boundingBox()).y;
+  await area.dispatchEvent('wheel',{deltaY:box.y-top-5});
+  await p.waitForFunction(y=>Math.abs(document.querySelector('.node').getBoundingClientRect().top-y)<2,top+5);
+  const x=box.x+box.width-76,y=top+22;
+  await p.mouse.move(x,y);
+  await card.locator('.node-caption').waitFor();
+  assert.equal(await btn(card,'删除节点').count(),0);
+  await p.mouse.click(x,y);
+  await p.locator('.node-composer').waitFor();
+  assert.equal((await api('t/canvas_nodes?canvas_id='+c))[0].id,a.id);
+});
 
 test('P21 悬停出现、移开消失、选中 A 后悬停只删除 B',async t=>{
   const c=await board(),a=await make(c,'图片 1','image',0),b=await make(c,'视频 1','video',380);

@@ -41,7 +41,7 @@ try {
     const mode=page.getByLabel('参考方式',{exact:true});
     const dialog=page.locator('.v-dialog');
     const inspector=page.locator('.inspector');
-    const refs=inspector.locator('.rail-item[aria-label^=插入]');
+    const refs=inspector.locator('.rail-item:has-text("@")');
     const nodes=()=>api('t/canvas_nodes');
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errors.push(e.message));
@@ -87,7 +87,7 @@ try {
         await refs.hover();
         if(await inspector.locator('.rail-remove').isVisible())await inspector.locator('.rail-remove').click();
         else{
-          await inspector.locator('.rail-options').click();
+          await inspector.locator('.rail-item').click();
           await page.locator('.menu').getByText('移除',{exact:true}).click();
         }
         await refs.waitFor({state:'detached'});

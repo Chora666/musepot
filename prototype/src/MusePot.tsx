@@ -777,7 +777,7 @@ export interface MusePotFxHandle {
   spark: (clientX: number, clientY: number, count?: number) => void;
   scatter: (clientX: number, clientY: number, count?: number) => void;
   ripple: (clientX: number, clientY: number, maxRadius?: number) => void;
-  wirePulse: (curve: WireCurve) => void;
+  wirePulse: (curve: WireCurve[]) => void;
 }
 
 export const MusePotFxOverlay = forwardRef<

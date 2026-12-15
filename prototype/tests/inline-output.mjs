@@ -46,6 +46,22 @@ async function downloadCard(p,card,file,width){
   assert.deepEqual(readFileSync(await download.path()),Buffer.from(await src.arrayBuffer()));
   assert.ok(download.suggestedFilename().endsWith(src.headers.get('content-type')==='video/mp4'?'.mp4':'.jpg'));
 }
+async function checkCover(p,selected,width){
+  const card=p.locator('[data-node="'+await selected.getAttribute('data-node')+'"]');
+  const panel=p.locator('.node-composer');
+  if(await panel.isVisible())await btn(panel,'关闭').click();
+  await panel.waitFor({state:'hidden'});
+  const box=await card.boundingBox(),x=box.x+box.width*.24,y=box.y+box.height*.34;
+  if(width<768)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);
+  await panel.waitFor();
+  assert.equal(await card.locator('.clip-player').count(),0);
+  await btn(panel,'关闭').click();
+  await panel.waitFor({state:'hidden'});
+  const play=btn(card,'播放视频');
+  if(width<768)await play.tap();else await play.click();
+  await card.locator('.clip-player video').waitFor();
+  assert.equal(await panel.isVisible(),false);
+}
 async function checkPlayer(p,card){
   const video=card.locator('video');
   await p.waitForFunction(()=>document.querySelector('.node.sel video')?.currentTime>0);
@@ -74,6 +90,17 @@ for(const width of [1280,390,320]){
   }
   for(const [kind,label] of [['image','图片'],['video','视频']]){
     test('I1 '+label+'卡直接上传、引用与原位生成 '+width,async t=>{
+      // 首次准备视频会给项目创建分镜组，完成后再开独立的上传画布。
+      const sample=(await api('t/takes')).find(t=>t.file&&t.spec.video===(kind==='video'));
+      let file=sample?.file;
+      if(!file){
+        const task=await api('takes/render',{id:crypto.randomUUID(),shot:stills[0].shot_id,spec:{...stills[0].spec,video:true,seconds:1}});
+        for(let i=0;i<100&&!file;i++){
+          await new Promise(resolve=>setTimeout(resolve,150));
+          file=(await api('t/takes/'+task.id)).file;
+        }
+        assert.ok(file);
+      }
       const c=await board(),p=await page(t,width,'/canvas/'+c);
       await add(p,label);
       const card=p.locator('.node.sel'),panel=p.locator('.node-composer');
@@ -86,16 +113,6 @@ for(const width of [1280,390,320]){
       await upload.waitFor();
       if(width>768)await p.mouse.move(160,160);
       await check(p,'I1-'+kind,width);
-      const sample=(await api('t/takes')).find(t=>t.file&&t.spec.video===(kind==='video'));
-      let file=sample?.file;
-      if(!file){
-        const task=await api('takes/render',{id:crypto.randomUUID(),shot:stills[0].shot_id,spec:{...stills[0].spec,video:true,seconds:1}});
-        for(let i=0;i<100&&!file;i++){
-          await new Promise(resolve=>setTimeout(resolve,150));
-          file=(await api('t/takes/'+task.id)).file;
-        }
-        assert.ok(file);
-      }
       const bytes=await fetch(root+'/api/files/'+file);
       assert.ok(bytes.ok&&bytes.headers.get('content-type').startsWith(kind+'/'));
       const input=card.locator('input[type=file]');
@@ -113,7 +130,7 @@ for(const width of [1280,390,320]){
       if(kind==='video')await p.waitForFunction(()=>document.querySelector('.node.sel .clip-view video')?.readyState>=2);
       await check(p,'I1-upload-'+kind,width);
       if(kind==='video'){
-        await btn(card,'播放视频').click();
+        await checkCover(p,card,width);
         await checkPlayer(p,card);
         await downloadCard(p,card,saved.data.file,width);
         await check(p,'I1-player',width);
@@ -121,6 +138,7 @@ for(const width of [1280,390,320]){
         await card.locator('.clip-view:modal').waitFor();
         await btn(card,'关闭').click();
         assert.ok(await card.locator('video').evaluate(v=>v.paused&&Math.abs(v.currentTime-.4)<.05));
+        await card.locator('.node-caption').click();
         await panel.locator('.duration').fill('1');
       }
       await submit(p);
@@ -163,7 +181,7 @@ for(const width of [1280,390,320]){
     if(width>768)await panel.locator('.rail-item').hover();
     if(await panel.locator('.rail-remove').isVisible())await panel.locator('.rail-remove').click();
     else{
-      await panel.locator('.rail-options').click();
+      await panel.locator('.rail-item').click();
       await p.locator('.menu').getByText('移除',{exact:true}).click();
     }
     await panel.locator('.rail-item').waitFor({state:'detached'});
@@ -216,7 +234,7 @@ for(const width of [1280,390,320]){
     const p=await page(t,width,'/canvas/'+c+'?focus='+b.id);
     await btn(p,'参数').click();
     assert.equal(await btn(p,'管理参考').count(),0);
-    const menu=p.locator('.menu'),more=p.locator('.rail-options');
+    const menu=p.locator('.menu'),more=p.locator('.rail-item');
     await more.first().click();
     await check(p,'H1-menu',width);
     const box=await menu.boundingBox(),tile=await p.locator('.rail-cell').first().boundingBox();
@@ -230,7 +248,7 @@ for(const width of [1280,390,320]){
     await p.locator('.v-dialog').waitFor();
     assert.deepEqual((await api('gen/preview/'+b.id)).references.map(r=>r.role),['ref','ref']);
     await btn(p.locator('.v-dialog'),'关闭').click();
-    await btn(p,'插入 @图片1').waitFor();
+    await more.first().getByText('@图片1',{exact:true}).waitFor();
     await more.first().click();await btn(menu,'定位来源').click();
     await p.locator('.node.sel[data-node="'+a.id+'"]').waitFor();
     await check(p,'H1-source',width);
@@ -258,8 +276,7 @@ for(const width of [1280,390,320]){
     const read=async()=> (await api('gen/preview/'+b.id)).references[0].ref.file;
     assert.equal(await read(),first.file);
     await check(p,'H2-ready',width);
-    await btn(card,'播放视频').click();
-    await card.locator('video').waitFor();
+    await checkCover(p,card,width);
     await checkPlayer(p,card);
     await downloadCard(p,card,first.file,width);
     await check(p,'H2-player',width);

@@ -157,6 +157,7 @@ for(const width of [1280,390,320]){
     assert.equal(await panel.locator('.rail-item').count(),2);
     assert.equal(await panel.getByLabel('参考方式').inputValue(),'全能参考');
     await field.fill('雨后街道');await field.evaluate(input=>input.setSelectionRange(0,0));
+    await panel.locator('.rail-item').getByText('@图片1',{exact:true}).click();
     await btn(p,'插入 @图片1').click();
     assert.equal(await field.inputValue(),'@图片1 雨后街道');
     assert.equal(await btn(panel,'管理参考').count(),0);
@@ -165,7 +166,7 @@ for(const width of [1280,390,320]){
     await panel.locator('input[type=file]').setInputFiles('tests/media/4.jpg');
     await field.fill('@图片1 雨后街道，路灯亮起');
     gate.resolve();
-    await btn(panel,'插入 @图片2').waitFor();
+    await panel.locator('.rail-item').getByText('@图片2',{exact:true}).waitFor();
     assert.equal(await field.inputValue(),'@图片1 雨后街道，路灯亮起');
     await p.waitForFunction(()=>{const list=document.querySelector('.rail-items');return list.lastElementChild.getBoundingClientRect().right<=list.getBoundingClientRect().right+1});
     await check(p,'F4-upload',width);
