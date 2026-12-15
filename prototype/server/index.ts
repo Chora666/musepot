@@ -2,6 +2,7 @@ import { startEdit, checkEdit } from './editing.ts';
 import { canvasSources, syncNode } from './sources.ts';
 import { activeNodes, fileAvailable, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
 import { exportZip, importZip } from './archive.ts';
+import { exportProject } from './projectPackage.ts';
 import { checkScene, patchRow, recycle, recover, trash } from './recovery.ts';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
@@ -39,6 +40,25 @@ async function readBody(req: http.IncomingMessage, limit = 200 * 1024 * 1024) {
 const json = async (req: http.IncomingMessage) => { const b = await readBody(req); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
 const bad = (msg: string, status = 400) => Object.assign(new Error(msg), { status });
 const table = (name: string) => { if (!isTable(name)) throw bad('未知的表', 404); return name; };
+
+// Keep the sequence independent of editable titles, including after a rename.
+db.exec('CREATE TABLE IF NOT EXISTS quick_project_counter (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)');
+route('POST', '/api/projects/quick-create', async ({ req }) => {
+  const { lang, title } = await json(req);
+  return tx(() => {
+    const english = lang === 'en';
+    let name = typeof title === 'string' ? title.trim() : '';
+    if (!name) {
+      const row = db.prepare('SELECT value FROM quick_project_counter WHERE id=1').get();
+      let n = Number(row?.value ?? 0);
+      const used = db.prepare('SELECT 1 FROM projects WHERE title=? LIMIT 1');
+      do { name = (english ? 'Project ' : '项目') + ++n; } while (used.get(name));
+      db.prepare('INSERT OR REPLACE INTO quick_project_counter VALUES (1, ?)').run(n);
+    }
+    const project = insert('projects', { title: name, last_opened_at: Date.now() });
+    return insert('canvases', { title: english ? 'Canvas 1' : '画布1', project_id: project.id });
+  });
+});
 
 // 写作位置独立于正文保存，避免滚动时回传整篇故事或触发版本记录。
 route('POST', '/api/projects/:id/position', async ({ req, params }) => {
@@ -395,6 +415,10 @@ route('GET', '/api/export.json', ({ url, res }) => {
 });
 route('POST', '/api/import.json', async ({ req }) => importAll(await json(req)));
 route('POST', '/api/import/markdown', async ({ req }) => importMarkdownIdeas((await readBody(req)).toString('utf8')));
+route('GET', '/api/projects/:id/export.zip', async ({ params, res }) => {
+  await exportProject(res, params[0]);
+  return STREAMED;
+});
 route('GET', '/api/projects/:id/export.md', ({ params, url, res }) => {
   const md = projectMarkdown(params[0], url.searchParams.get('lang') === 'en' ? 'en' : 'zh');
   res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' });

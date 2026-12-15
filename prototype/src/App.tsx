@@ -18,7 +18,7 @@ import { Library } from './pages/Library';
 import { MusePotDotGrid, MusePotLogoSvg, MusePotSkinSwitch, useMusePotTheme } from './MusePot';
 import { MuseNavItem, MusePanel, toggleMuse } from './Muse';
 
-const NAV = [['/', 'home', '工作台'], ['/projects', 'folder', '项目'], ['/canvas', 'canvas', '画布'], ['/ideas', 'idea', '灵感库'], ['/library', 'library', '素材库']] as const;
+const NAV = [['/', 'home', '工作台'], ['/projects', 'folder', '项目'], ['/library', 'library', '素材库']] as const;
 
 const isEditable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
@@ -33,7 +33,7 @@ export function App() {
   const [collapsedPref, setCollapsed] = useLocal<boolean | null>('sidebar-collapsed', null);
   const tablet = useMedia('(max-width: 1023px)');
   const main = useRef<HTMLElement>(null);
-  const section = '/' + (path[0] ?? '');
+  const section = path[0] === 'ideas' ? '/library' : path[0] === 'canvas' ? '/projects' : '/' + (path[0] ?? '');
   const fullBleed = path[0] === 'canvas' && !!path[1];
   const isHome = !['ideas', 'projects', 'canvas', 'library'].includes(path[0] ?? '');
   const [canvasExpanded,expandCanvas]=useState(false);
@@ -114,7 +114,7 @@ export function App() {
 
   let page;
   if (path[0] === 'ideas') page = <Ideas />;
-  else if (path[0] === 'projects' && path[1]) page = <ProjectPage key={path[1]} id={path[1]} tab={path[2] ?? 'overview'} />;
+  else if (path[0] === 'projects' && path[1]) page = <ProjectPage key={path[1]} id={path[1]} tab={path[2] ?? 'home'} />;
   else if (path[0] === 'projects') page = <Projects />;
   else if (path[0] === 'canvas' && path[1]) page = <CanvasPage key={path[1]} id={path[1]} />;
   else if (path[0] === 'canvas') page = <CanvasList />;

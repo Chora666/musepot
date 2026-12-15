@@ -1,5 +1,17 @@
 // 键为界面中文原文，值为英文，按来源文件分组。新增 t()/tn() 文案时在这里补英文，prototype/tests/i18n.mjs 会检查缺词。值含「|」时为单数|复数。
 export const EN: Record<string, string> = {
+  "项目首页": "Project home",
+  "导出项目包": "Export project ZIP",
+  "项目包缺少部分文件，请查看 README.md": "Some files are missing from the project ZIP. See README.md.",
+  "快速创作": "Quick start",
+  "我的项目": "My projects",
+  "查看全部": "View all",
+  "高级选项": "Advanced",
+  "慢推": "Slow push",
+  "用途": "Usage",
+  "全部用途": "All uses",
+  "新建素材": "New asset",
+  "暂无素材": "No assets yet",
   "剪辑记录": "Edit history",
   "剪辑记录只读": "Edit history is read-only.",
   "定位视频": "Locate video",

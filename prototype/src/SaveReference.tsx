@@ -15,7 +15,7 @@ export function SaveReference({file,title}:{file:string;title:string}){
     set('saving');
     try{
       await api('/api/library/reference',{body:{file,title},signal:AbortSignal.timeout(10000)});
-      invalidate('/api/t/assets');
+      invalidate('/api/t/assets', '/api/t/files');
       set('saved');
     }catch{set('error');}
   }

@@ -30,7 +30,9 @@ html[data-musepot="darkroom"] :is(.muse-panel,.muse-sheet) {
 .muse-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; }
 
 /* ---------- 手机：底部抽屉 65%，拉高到 92% ---------- */
-.muse-fab { position: fixed; right: 12px; bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 41; width: 44px; height: 44px; display: grid; place-items: center; background: var(--ps-surface); border: 1px solid var(--ps-surface-border); border-radius: var(--r); box-shadow: 2px 2px 0 var(--ps-hard); color: var(--fg); }
+.bottom-nav { padding-right: 68px; }
+.keyboard .app:not(:has(.main.full)) .muse-fab { display: none; }
+.muse-fab { position: fixed; right: 12px; bottom: calc((var(--nav-h) - 44px) / 2 + var(--safe-b)); z-index: 41; width: 44px; height: 44px; display: grid; place-items: center; background: var(--ps-surface); border: 1px solid var(--ps-surface-border); border-radius: var(--r); box-shadow: 2px 2px 0 var(--ps-hard); color: var(--fg); }
 .app:has(.main.full) .muse-fab { bottom: calc(var(--safe-b) + 12px); }
 /* 画布底部的创作栏或卡下编辑区打开时让位，收起后再出现 */
 .app:has(.quick-gen, .inspector) .muse-fab { display: none; }

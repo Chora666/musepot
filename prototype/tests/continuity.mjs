@@ -97,10 +97,10 @@ try {
       await card.locator('textarea').first().waitFor();
       await capture('resumed');
       if(width===390) {
-        await button('画布').first().click();
+        await page.getByRole('tab',{name:'画布',exact:true}).click();
         await button('新画布').click();
         await page.getByPlaceholder('未命名画布').fill('调色测试');
-        await page.locator('.sheet select').selectOption('train');
+        assert.equal(await page.locator('.sheet select').count(),0);
         await page.keyboard.press('Shift+Tab');
         assert(await page.locator('dialog.sheet-root').evaluate(el=>el.contains(document.activeElement)));
         await button('创建').click();

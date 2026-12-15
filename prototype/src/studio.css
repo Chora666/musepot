@@ -56,13 +56,32 @@
 .v-controls .btn {margin-left:auto;font-size:14px;padding:0 9px;gap:4px}
 .v-controls .line {border-color:var(--ps-pill-border, var(--line));background:var(--ps-pill-bg, var(--edit));color:var(--ps-pill-fg, var(--fg))}
 .v-controls .line:hover {filter:brightness(1.04)}
-.v-controls .select.bare {font-size:14px;padding:0 18px 0 2px;background-position:calc(100% - 8px) center,calc(100% - 4px) center}
+.v-controls {flex-wrap:wrap}
+.v-controls .select.bare {font-size:14px;padding:0 25px 0 9px;min-height:36px;background-position:calc(100% - 13px) center,calc(100% - 8px) center}
 .v-time {font-size:13px;min-width:26px;min-height:36px}
 .v-alert,.v-dialog [role=alert] {color:var(--danger);font-size:14px}
 .v-alert {padding:0 14px 10px}
-.shot-fields {padding:10px 0}
-.shot-fields .field {margin-top:12px}
-.shot-fields .field textarea.plain {background:var(--edit);padding:8px;border-radius:var(--r)}
+.shot-fields {padding:6px 0 0}
+.shot-fields .field,.shot-camera {margin-top:10px}
+.shot-fields .label {font-size:13px;margin-bottom:4px;color:var(--fg2)}
+.shot-camera {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shot-fields :is(.input,.select,.select.bare),.shot-fields .field textarea.plain {
+  width:100%;min-width:0;min-height:40px;font-size:15px;line-height:1.45;border-radius:var(--r);
+  background-color:var(--edit);padding:8px 10px
+}
+.shot-fields .select,.shot-fields .select.bare {padding-right:28px;text-overflow:ellipsis}
+.shot-camera :is(.input,.select) {height:40px}
+.shot-fields .scene-link .btn {flex:none}
+.shot-advanced {border-top:1px solid var(--line);margin-top:12px}
+.shot-advanced summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:44px;color:var(--fg2);font-size:14px}
+.shot-advanced summary::-webkit-details-marker {display:none}
+.shot-advanced[open] summary svg {transform:rotate(180deg)}
+.shot-advanced .shot-camera {margin-top:0}
+.shot-advanced .btn {max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media (max-width:767px) {
+  .shot-fields :is(.input,.select,.select.bare),.shot-fields .field textarea.plain {min-height:44px;font-size:16px}
+  .shot-camera :is(.input,.select) {height:44px}
+}
 .v-dialog {color:var(--fg);background:var(--ps-surface, var(--bg2));width:min(510px,94vw);max-width:100vw;max-height:92dvh;border:1px solid var(--ps-surface-border, var(--line));box-shadow:2px 2px 0 var(--ps-hard);padding:0;border-radius:var(--r);overflow:hidden}
 .v-dialog.large {width:min(740px,94vw)}
 .v-dialog::backdrop {background:var(--ps-scrim);backdrop-filter:blur(4px)}

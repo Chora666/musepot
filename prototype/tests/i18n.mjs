@@ -49,7 +49,7 @@ const shots=process.env.REFERENCE?async(p,width,name)=>{
 
 const pages=[
   ['home','/'],['ideas','/ideas'],['idea','/ideas?sel='+idea.id],['projects','/projects'],
-  ['overview','/projects/train/overview'],['board','/projects/train/board'],['story','/projects/train/story'],
+  ['project-home','/projects/train'],['project-canvases','/projects/train/canvases'],['overview','/projects/train/overview'],['board','/projects/train/board'],['story','/projects/train/story'],
   ['outline','/projects/train/outline'],['script','/projects/train/script'],
   ['shots','/projects/train/script?mode=shots&scene=platform'],['bible','/projects/train/bible'],
   ['library','/library'],['canvases','/canvas'],['canvas','/canvas/'+canvas.id+'?focus='+b.id],

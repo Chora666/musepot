@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = arg => spawnSync(process.execPath, ['tools/muse-check.mjs', arg], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、91 张图与离线报告逐项一致', () => {
+test('交接文档、编号、103 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
@@ -21,9 +21,9 @@ test('交接文档、编号、91 张图与离线报告逐项一致', () => {
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 171);
+  assert.equal(report.checks.length, 186);
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
-  for(const name of ['startup','upstream','library-empty','library-detail','library-scene','library-prop','library-reference','projects-grid','cover-upload','cover-replaced']){
+  for(const name of ['quick-create','project-export','project-home','project-canvases','shot-basic','shot-advanced','startup','upstream','library-empty','library-detail','library-scene','library-prop','library-reference','projects-grid','cover-upload','cover-replaced']){
     assert.ok(guide.includes('| '+name+' |'),name);
     for(const dir of ['mobile','desktop'])assert.ok(report.checks.some(r=>r.id===dir+'/'+name+'.png'));
   }
@@ -40,7 +40,7 @@ test('交接文档、编号、91 张图与离线报告逐项一致', () => {
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 91);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 103);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -76,6 +76,9 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
     if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,nodeFirstVerified:true,inPlaceVerified:true,originalsPreserved:true,generations:0});
+    if(row.id==='F14')Object.assign(row,{quickCreateVerified:true,renameVerified:true,scopeVerified:true,libraryVerified:true,dispatchCount:0});
+    if(row.id==='F16')Object.assign(row,{alignmentVerified:true,packageVerified:true,isolationVerified:true,dispatchCount:0});
+    if(row.id==='F15')Object.assign(row,{fieldsVerified:true,layoutVerified:true,dispatchCount:0});
     if(row.id==='F13')Object.assign(row,{previewVerified:true,originalVerified:true,dedupVerified:true,dispatchCount:0});
     if(row.id==='F12')Object.assign(row,{nativeAnalysisVerified:true,modesVerified:true,isolationVerified:true,snapshotVerified:true,dispatchCount:0});
     if(row.id==='F11')Object.assign(row,{backgroundVerified:true,recutVerified:true,replayVerified:true,revisionEvidence:'A → B'});
@@ -107,6 +110,9 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1,(_,row)=>Object.assign(row('I4'),reminder,{consent:false}));
   verify(1,(_,row)=>Object.assign(row('I5'),reminder,{once:false}));
   for(const [id,key,value] of [['L1','interactiveMs',0],['I2','revision','1.0.0'],['F8','dispatchCount',1],
+    ['F14','quickCreateVerified',false],['F14','renameVerified',false],['F14','scopeVerified',false],['F14','libraryVerified',false],['F14','dispatchCount',1],
+    ['F16','alignmentVerified',false],['F16','packageVerified',false],['F16','isolationVerified',false],['F16','dispatchCount',1],
+    ['F15','fieldsVerified',false],['F15','layoutVerified',false],['F15','dispatchCount',1],
     ['F13','previewVerified',false],['F13','originalVerified',false],['F13','dedupVerified',false],['F13','dispatchCount',1],
     ['F12','nativeAnalysisVerified',false],['F12','modesVerified',false],['F12','isolationVerified',false],['F12','snapshotVerified',false],['F12','dispatchCount',1],
     ['F10','nodeFirstVerified',false],['F10','inPlaceVerified',false],['F10','generations',1],['F10','agentVerified',false],['F11','recutVerified',false],['F11','revisionEvidence',''],

@@ -31,19 +31,20 @@ import { type Box, cardMinimum, wire, wirePath, previewPath } from './canvasGeom
 import { CanvasAction, CanvasTitle, NodeCaption, TextHeading, TextBody, uploadedData, GenerationFrame, NodeBody, MediaComposer, EdgeInspector, cardType, nextTitle, remixData, isVideoMode, generationUnavailable, NODE_TYPES } from './CanvasCards';
 
 // ================= 画布列表 =================
-export function CanvasList() {
-  const { data: canvases } = useQuery<Canvas[]>(q('canvases'));
-  const { data: projects } = useQuery<Project[]>(q('projects'));
+export function CanvasList({ project }: { project?: Project }) {
+  const { data: canvases } = useQuery<Canvas[]>(q('canvases', project ? { project_id: project.id } : {}));
+  const { data: projects } = useQuery<Project[]>(project ? null : q('projects'));
+  const open = (id: string) => nav('/canvas/' + id + (project ? '?back=' + encodeURIComponent('/projects/' + project.id + '/canvases') : ''));
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState(''); const [pid, setPid] = useState('');
   const list = [...(canvases ?? [])].sort((a, b) => b.updated_at - a.updated_at);
   return (
-    <div className="page">
-      <div className="between"><h1 className="h1">{t('画布')}</h1><div className="row page-actions"><CaptureButton /><button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={18} />{t('新画布')}</button></div></div>
+    <div className={project ? 'project-boards' : 'page'}>
+      <div className="between">{project ? <h2 className="h2">{t('画布')}</h2> : <h1 className="h1">{t('画布列表')}</h1>}<div className="row page-actions">{!project && <CaptureButton />}<button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={18} />{t('新画布')}</button></div></div>
       <div className="list" style={{ marginTop: 16 }}>
         {list.map((c) => { const p = projects?.find((x) => x.id === c.project_id); return (
           <div key={c.id} className="list-item" onContextMenu={(e) => showMenu(e, [{ label: '删除画布', icon: 'trash', danger: true, fn: () => db.remove('canvases', c.id) }])}>
-            <button className="list-open" aria-label={tParts(c.title)} onClick={() => nav(`/canvas/${c.id}`)}><Icon name="canvas" /><div className="grow"><div className="ellipsis">{tParts(c.title)}</div><div className="muted">{p ? t('项目：{name}', { name: p.title }) + ' · ' : ''}{timeAgo(c.updated_at)}</div></div>
+            <button className="list-open" aria-label={tParts(c.title)} onClick={() => open(c.id)}><Icon name="canvas" /><div className="grow"><div className="ellipsis">{tParts(c.title)}</div><div className="muted">{p ? t('项目：{name}', { name: p.title }) + ' · ' : ''}{timeAgo(c.updated_at)}</div></div>
             </button>
             <MoreButton items={() => [{ label: '删除画布', icon: 'trash', danger: true, fn: () => db.remove('canvases', c.id) }]} />
           </div>); })}
@@ -53,8 +54,8 @@ export function CanvasList() {
         <div className="h2" style={{ marginBottom: 12 }}>{t('新画布')}</div>
         <div className="stack">
           <div><label className="label">{t('名称')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名画布')} /></div>
-          <div><label className="label">{t('关联项目（可空）')}</label><Select value={pid} options={[['', '不关联'], ...(projects ?? []).map((p) => [p.id, p.title] as [string, string])]} onChange={setPid} /></div>
-          <button className="btn primary" onClick={async () => { const c = await db.create('canvases', { title: title.trim() || t('未命名画布'), project_id: pid || null }); setCreating(false); nav(`/canvas/${c.id}`); }}>{t('创建')}</button>
+          {!project && <div><label className="label">{t('关联项目（可空）')}</label><Select value={pid} options={[['', '不关联'], ...(projects ?? []).map((p) => [p.id, p.title] as [string, string])]} onChange={setPid} /></div>}
+          <button className="btn primary" onClick={async () => { const c = await db.create('canvases', { title: title.trim() || t('未命名画布'), project_id: project?.id ?? (pid || null) }); setCreating(false); open(c.id); }}>{t('创建')}</button>
         </div>
       </Sheet>
     </div>

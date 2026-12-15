@@ -2,41 +2,68 @@ import { t, tn } from '../i18n';
 import { CaptureButton } from './QuickCapture';
 import { useRef, useState } from 'react';
 import { useDraft } from '../drafts';
-import { db, fileUrl, q, run, uploadFile, useQuery } from '../api';
+import { db, fileUrl, invalidate, q, run, uploadFile, useQuery } from '../api';
 import { nav, setQuery, useRoute } from '../router';
-import { AutoText, Icon, MoreButton, showMenu, timeAgo } from '../ui';
+import { AutoText, Icon, MoreButton, Select, showMenu, timeAgo } from '../ui';
 import { DownloadButton } from '../DownloadButton';
 import { MusePotLoader } from '../MusePot';
 import { ASSET_KINDS } from '../../shared/labels';
-import type { Asset, FileRow, Project, Shot } from '../../shared/model';
+import type { Asset, FileRow, Idea, Project, Shot } from '../../shared/model';
+
+const formats = [['', '全部'], ['ideas', '灵感'], ['image', '图片'], ['video', '视频'], ['audio', '声音'], ['settings', '设定']] as const;
+
+export function LibraryTabs({ active }: { active: string }) {
+  return <div className="tabs asset-tabs">
+    {formats.map(([key, label]) => <button key={key} aria-pressed={active === key} className={active === key ? 'on' : ''}
+      onClick={() => nav(key === 'ideas' ? '/ideas' : '/library' + (key ? '?format=' + key : ''))}>{t(label)}</button>)}
+  </div>;
+}
 
 export function Library() {
   const { query } = useRoute();
-  const kind = query.get('kind') ?? 'character';
+  const kind = query.get('kind') ?? '';
+  const format = query.get('format') ?? '';
   const sel = query.get('sel');
   const { data: assets } = useQuery<Asset[]>(q('assets'));
   const [s, setS] = useState('');
-  const shown = (assets ?? []).filter((a) => a.kind === kind && (!s || (a.title + a.body + a.tags.join(' ')).toLowerCase().includes(s.toLowerCase()))).sort((a, b) => b.updated_at - a.updated_at);
-  const add = async () => { const a = await db.create('assets', { kind, title: '' }); setQuery({ sel: a.id }, true); };
+  const { data: ideas } = useQuery<Idea[]>(!format && !kind ? q('ideas') : null);
+  const { data: files = [] } = useQuery<FileRow[]>(format && format !== 'settings' ? q('files') : null);
+  const matches = (text: string) => text.toLowerCase().includes(s.trim().toLowerCase());
+  const media = new Set(files.filter(f => f.mime.startsWith(format + '/')).map(f => f.id));
+  const shown = (assets ?? []).filter(a => (!kind || a.kind === kind) &&
+    (!format || (format === 'settings' ? !['reference', 'sound'].includes(a.kind)
+      : (format === 'audio' && a.kind === 'sound') || a.files.some(id => media.has(id)))) &&
+    matches([a.title, a.body, ...a.tags].join(' '))).sort((a, b) => b.updated_at - a.updated_at);
+  const notes = (ideas ?? []).filter(i => !i.scope_project_id && i.status !== '已归档' && matches([i.text, i.category, ...i.tags].join(' ')));
+  const add = async (target: string) => {
+    const a = await db.create('assets', { kind: target, title: '' });
+    setQuery({ kind: target, format: null, sel: a.id }, true);
+  };
   return (
     <div className="page">
-      <div className="between"><h1 className="h1">{t('素材库')}</h1><div className="row page-actions"><CaptureButton /><button className="btn primary" onClick={add}><Icon name="plus" size={18} />{t('新建{kind}', { kind: t(ASSET_KINDS.find(([k])=>k===kind)?.[1] ?? '') })}</button></div></div>
-      <div className="tabs asset-tabs" style={{ position: 'static' }}>
-        {ASSET_KINDS.map(([k, l]) => <button key={k} className={k === kind ? 'on' : ''} onClick={() => setQuery({ kind: k, sel: null })}>{t(l)} <span className="muted">{(assets ?? []).filter((a) => a.kind === k).length || ''}</span></button>)}
+      <div className="between"><h1 className="h1">{t('素材库')}</h1><div className="row page-actions"><CaptureButton /><button className="btn primary" onClick={e => showMenu(e, ASSET_KINDS.map(([k, label]) => ({ label, fn: () => add(k) })))}><Icon name="plus" size={18} />{t('新建素材')}</button></div></div>
+      <LibraryTabs active={format} />
+      <div className="row library-filters">
+        <input className="input library-search" placeholder={t('搜索素材')} value={s} onChange={(e) => setS(e.target.value)} />
+        <Select bare label={t('用途')} value={kind} options={[['', '全部用途'], ...ASSET_KINDS]} onChange={kind => setQuery({kind: kind || null, sel: null})} />
       </div>
-      <input className="input library-search" style={{ marginTop: 12 }} placeholder={t('搜索素材')} value={s} onChange={(e) => setS(e.target.value)} />
       <div className={'split' + (sel ? ' has-detail' : '')} style={{ marginTop: 8 }}>
         <div className="list">
           {shown.map((a) => (
             <div key={a.id} className={'list-item' + (sel === a.id ? ' sel' : '')} onContextMenu={(e) => showMenu(e, [{ label: '删除', icon: 'trash', danger: true, fn: () => { if (sel === a.id) setQuery({ sel: null }); void db.remove('assets', a.id); } }])}>
               <button className="list-open" aria-label={a.title || t('未命名')} onClick={() => setQuery({ sel: a.id }, !sel)}>
-              {a.files[0] ? <Thumb id={a.files[0]} /> : <Icon name={a.kind === 'sound' ? 'sound' : 'library'} />}
+              {a.files[0] ? <Thumb id={a.files.find(id => media.has(id)) ?? a.files[0]} /> : <Icon name={a.kind === 'sound' ? 'sound' : 'library'} />}
               <div className="grow"><div className="ellipsis">{a.title || t('未命名')}</div><div className="muted clamp2">{a.body || timeAgo(a.updated_at)}</div></div>
               </button>
               <MoreButton label={t('管理 {name}', { name: a.title || t('未命名') })} items={() => [{ label: '删除', icon: 'trash', danger: true, fn: () => { if (sel === a.id) setQuery({ sel: null }); void db.remove('assets', a.id); } }]} />
             </div>
           ))}
-          {assets && !shown.length && <div className="empty">{s?<button className="btn line" onClick={()=>setS('')}>{t('清除筛选')}</button>:t('暂无{kind}', { kind: t(ASSET_KINDS.find(([k])=>k===kind)?.[1] ?? '') })}</div>}
+          {notes.map(i => <button key={i.id} className="list-item" onClick={() => nav('/ideas?sel=' + i.id)}>
+            <Icon name="idea" /><span className="grow clamp2">{i.text || t(i.audio ? '（语音）' : '（图片）')}</span>
+            <span className="muted">{t('灵感')}</span>
+          </button>)}
+          {assets && !shown.length && !notes.length && <div className="empty">{s || kind ?
+            <button className="btn line" onClick={() => {setS(''); setQuery({kind:null});}}>{t('清除筛选')}</button> : t('暂无素材')}</div>}
         </div>
         <div className={'detail-pane' + (sel ? ' open' : '')}>{sel && <AssetDetail key={sel} id={sel} onClose={() => setQuery({ sel: null })} />}</div>
       </div>
@@ -69,7 +96,7 @@ function AssetDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <div>
         <div className="between"><span className="label">{t('文件')}</span><button className="btn" onClick={() => fileIn.current?.click()}><Icon name="plus" size={16} />{t('添加')}</button></div>
         <div className="stack" style={{ gap: 8 }}>{a.files.map((f) => <AssetFile key={f} id={f} onRemove={() => db.patch('assets', id, { files: a.files.filter((x) => x !== f) })} />)}</div>
-        <input ref={fileIn} hidden type="file" multiple accept="image/*,audio/*,video/*" onChange={async (e) => { const ids: string[] = []; for (const f of Array.from(e.target.files ?? [])) { const r = await run(uploadFile(f, f.name)); if (r) ids.push(r.id); } e.target.value = ''; await db.patch('assets', id, { files: [...a.files, ...ids] }); }} />
+        <input ref={fileIn} hidden type="file" multiple accept="image/*,audio/*,video/*" onChange={async (e) => { const ids: string[] = []; for (const f of Array.from(e.target.files ?? [])) { const r = await run(uploadFile(f, f.name)); if (r) ids.push(r.id); } e.target.value = ''; invalidate('/api/t/files'); await db.patch('assets', id, { files: [...a.files, ...ids] }); }} />
       </div>
       {a.kind === 'sound' && <div><span className="label">{tn('用于（{n} 个镜头）', usedIn.length)}</span>
         {usedIn.map((s) => { const p = projects?.find((x) => x.id === s.project_id); return <button key={s.id} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav(`/projects/${s.project_id}/script?mode=shots`)}><span className="grow ellipsis">{p?.title} · {s.visual || t('镜头')}</span><span className="muted">{s.sound}</span></button>; })}

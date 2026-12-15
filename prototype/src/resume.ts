@@ -75,7 +75,7 @@ export function useProjectPosition(project: Project | undefined, tab: string, qu
   const at = query.get('at');
   const resume = query.has('resume');
   useLayoutEffect(() => {
-    if (!id || !project || project.deleted_at) return;
+    if (!id || !project || project.deleted_at || tab === 'home' || tab === 'canvases') return;
     const main = document.querySelector('main')!;
     const previous = resume ? position(id, project.resume) : undefined;
     let point: Omit<ResumePoint, 'time'> = previous?.tab === mode ? { ...previous } : { tab: mode, scene };
@@ -113,6 +113,8 @@ export function useProjectPosition(project: Project | undefined, tab: string, qu
       const area = main.querySelector('.focus-mode') ?? main;
       area.scrollTop = point.scroll ?? 0;
       if (field) {
+        const advanced = field.closest('details');
+        if (advanced) advanced.open = true;
         field.focus({ preventScroll: true });
         field.setSelectionRange(point.start ?? 0, point.end ?? point.start ?? 0);
         revealCaret(field);

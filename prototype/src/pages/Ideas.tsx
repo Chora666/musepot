@@ -7,6 +7,7 @@ import { AutoText, Icon, MoreButton, Select, Sheet, showMenu, timeAgo, useLocal,
 import { openAi } from '../ai';
 import { pickIdea, pickProject, toCanvas } from '../pickers';
 import { CaptureButton, addIdeaToProject } from './QuickCapture';
+import { LibraryTabs } from './Library';
 import { MusePotLoader } from '../MusePot';
 import { toast } from '../ui-store';
 import { IDEA_STATUSES, PROJECT_TYPES } from '../../shared/labels';
@@ -60,18 +61,20 @@ export function Ideas() {
   ];
   const pickedIds = [...(picked ?? [])];
   if (ideas?.length === 0 && !sel) return <div className="page">
-    <h1 className="h1">{t('灵感库')}</h1>
+    <h1 className="h1">{t('素材库')}</h1>
+    <LibraryTabs active="ideas" />
     <div className="empty"><button className="btn line" onClick={()=>window.dispatchEvent(new Event('studio:capture'))}><Icon name="edit" />{t('记灵感')}</button></div>
   </div>;
 
   return (
     <div className="page">
-      <div className="between"><h1 className="h1">{t('灵感库')}</h1>
+      <div className="between"><h1 className="h1">{t('素材库')}</h1>
         <div className="row page-actions"><CaptureButton />
           <div className="seg"><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-label={t('列表')}><Icon name="list" size={18} /></button><button className={view === 'card' ? 'on' : ''} onClick={() => setView('card')} aria-label={t('卡片')}><Icon name="grid" size={18} /></button></div>
           <button className={'btn' + (picked ? ' line' : '')} onClick={() => setPicked(picked ? null : new Set())}>{t(picked ? '完成' : '选择')}</button>
         </div>
       </div>
+      <LibraryTabs active="ideas" />
       <div className="row library-search" style={{ marginTop: 14 }}>
         <div className="row grow" style={{ background: 'var(--edit)', borderRadius: 'var(--r)', padding: '0 10px' }}>
           <Icon name="search" size={18} /><input ref={searchRef} className="plain" style={{ padding: '10px 0' }} placeholder={t('搜索灵感、标签')} value={search} onChange={(e) => setSearch(e.target.value)} />

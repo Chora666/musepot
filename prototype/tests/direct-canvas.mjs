@@ -74,7 +74,7 @@ for(const width of [1280,900])test('J4 折叠侧栏进出画布图标不跳位 '
     const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y,r.width,r.height];
   }));
   const before=await geometry();
-  assert.ok(before.length>=6&&before.every(([cx,,,h])=>Math.abs(cx-32)<1&&h>=18));
+  assert.ok(before.length>=4&&before.every(([cx,,,h])=>Math.abs(cx-32)<1&&h>=18));
   await p.goto(root+'/#/canvas/'+c);
   await p.locator('.canvas-wrap').waitFor();
   assert.deepEqual(await geometry(),before);

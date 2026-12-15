@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 
 const suites = [
+  ['project-export.mjs','--test'],
   ['editing.mjs','--test'],
   ['tokens.mjs', '--test'], ['links.mjs'], ['v2.mjs'], ['continuity.mjs'], ['canvas-media.mjs'], ['canvas-safety.mjs'],
   ['pipeline.mjs', '--test'], ['canvas-interactions.mjs', '--test'], ['dual-ui.mjs', '--test'],

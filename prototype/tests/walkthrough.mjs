@@ -61,7 +61,7 @@ for(const width of [1440,375]){
     await p.locator('.list-open img').nth(1).waitFor();
     await capture('library');
     for(const [tab,title,name] of [['角色','小雨','detail'],['场景','郊区站台','scene'],['道具','旧车票','prop'],['参考','雨夜光色','reference']]){
-      await p.locator('.asset-tabs button').filter({hasText:tab}).click();
+      await p.getByLabel('用途',{exact:true}).selectOption({label:tab});
       await btn(p,title).click();
       const pane=p.locator('.detail-pane.open');
       const files=assets.find(a=>a.title===title).files;
@@ -80,6 +80,7 @@ for(const width of [1440,375]){
     await project.locator('.cover img').waitFor();
     await capture('projects-grid');
     await project.click();
+    await btn(p.locator('.project-home'),'分镜').click();
     await p.locator('.v-shot').first().waitFor();
     await p.goto(root+'/#/projects/train/overview');
     const change=btn(p,'更换');
@@ -120,6 +121,7 @@ for(const width of [1440,375]){
     await btn(p,'列表').click();
     await project.locator('img[src*="'+replaced+'"]').waitFor();
     await project.click();
+    await btn(p.locator('.project-home'),'分镜').click();
     await p.locator('.v-shot').first().waitFor();
     assert.deepEqual(await api('t/assets'),assets);
     assert.deepEqual(await api('t/takes'),takes);
@@ -175,6 +177,135 @@ for(const [engine,width,locale] of [[chromium,1440,'zh-CN'],[chromium,375,'zh-CN
         assert.deepEqual([...new Set(heights)],[width<768?44:36]);
       }
     }
+  });
+}
+
+test('F14 首张画布写入失败时回滚项目',async()=>{
+  const {db}=await import('../server/db.ts');
+  const before=await api('t/projects');
+  db.exec("CREATE TEMP TRIGGER fail_first_board BEFORE INSERT ON canvases BEGIN SELECT RAISE(ABORT,'board unavailable'); END");
+  try{
+    const response=await fetch(root+'/api/projects/quick-create',{method:'POST',body:JSON.stringify({})});
+    assert.ok(!response.ok);
+    assert.deepEqual(await api('t/projects'),before);
+  }finally{db.exec('DROP TRIGGER fail_first_board');}
+});
+
+test('F14 素材库按内容与用途筛选，灵感入口保留',async t=>{
+  const p=await page(t,375,'/library');
+  const tabs=p.locator('.asset-tabs');
+  await btn(tabs,'图片').click();
+  await btn(p,'旧车票').waitFor();
+  await p.getByLabel('用途',{exact:true}).selectOption('reference');
+  await btn(p,'雨夜光色').waitFor();
+  assert.equal(await p.locator('.list-open').count(),1);
+  await btn(tabs,'声音').click();
+  await btn(p,'列车进站').waitFor();
+  await btn(tabs,'灵感').click();
+  await p.getByPlaceholder('搜索灵感、标签').waitFor();
+  await btn(tabs,'全部').click();
+  await p.getByText('一张没有日期的车票，能让人回到错过末班车的那一晚。',{exact:true}).click();
+  await p.locator('.detail-pane.open').waitFor();
+  assert.equal((await api('t/assets')).length,7);
+});
+
+for(const width of [1440,375,320]){
+  const capture=async (p,name)=>{
+    if(process.env.REFERENCE && width!==320)await p.screenshot({path:'../screenshots/'+(width===375?'mobile':'desktop')+'/'+name+'.png',animations:'disabled'});
+  };
+  test('F14 快速创作与项目归属 '+width,async t=>{
+    const p=await page(t,width);
+    const count=()=>Promise.all(['projects','canvases','canvas_nodes','takes'].map(async k=>(await api('t/'+k)).length));
+    const before=await count(),sheet=p.locator('dialog'),title=sheet.getByLabel('项目名');
+    const name=width===1440?'雾中灯塔':width===375?'夜航':'北岸';
+    const number=Number((await import('../server/db.ts')).db.prepare('SELECT value FROM quick_project_counter').get()?.value??0)+1;
+    if(width===1440)await btn(p,'快速创作').click();
+    else await btn(p,'快速创作').evaluate(el=>{el.click();el.click();});
+    await p.locator('.canvas-wrap').waitFor();
+    const id=p.url().split('/canvas/')[1].split('?')[0];
+    const c=await api('t/canvases/'+id);
+    assert.ok(c.project_id);
+    const initial='项目'+number;
+    assert.equal((await api('t/projects/'+c.project_id)).title,initial);
+    assert.equal(c.title,'画布1');
+    assert.equal(await sheet.count(),0);
+    await p.getByLabel('画布名',{exact:true}).waitFor();
+    await capture(p,'quick-create');
+    await p.reload();
+    await btn(p,'返回项目').click();
+    const hub=p.locator('.project-home');
+    await btn(p,'项目菜单').click();
+    await btn(sheet,'重命名').click();
+    assert.equal(await title.inputValue(),initial);
+    await title.fill('  ');
+    assert.ok(await btn(sheet,'保存').isDisabled());
+    await btn(sheet,'取消').click();
+    assert.equal((await api('t/projects/'+c.project_id)).title,initial);
+    await btn(p,'返回项目列表').click();
+    if(width===375)await btn(p,'封面').click();
+    await btn(p,'管理 '+initial).click();
+    await btn(p,'重命名').click();
+    await title.fill('  '+name+'  ');
+    await btn(sheet,'保存').click();
+    await btn(p,name).waitFor();
+    await p.reload();
+    await btn(p,name).click();
+    assert.equal((await api('t/projects/'+c.project_id)).title,name);
+    assert.equal((await api('t/canvases/'+id)).title,c.title);
+    await btn(hub,'画布').click();
+    await p.locator('.canvas-wrap').waitFor();
+    assert.ok(p.url().includes('/canvas/'+id));
+    await btn(p,'返回项目').click();
+    await hub.waitFor();
+    await btn(hub,'画布列表').click();
+    await p.locator('.project-boards .list-open').waitFor();
+    assert.equal(await p.locator('.project-boards .list-open').count(),1);
+    await btn(p,'返回项目列表').click();
+    await btn(p,name).click();
+    await btn(hub,'分镜').click();
+    await p.getByRole('tab',{name:'画布',exact:true}).click();
+    await btn(p,'新画布').click();
+    assert.equal(await sheet.locator('select').count(),0);
+    await sheet.locator('input').fill('构图');
+    await btn(sheet,'创建').click();
+    await p.locator('.canvas-wrap').waitFor();
+    assert.equal((await api('t/canvases?project_id='+c.project_id)).length,2);
+    assert.deepEqual(await count(),[before[0]+1,before[1]+2,before[2],before[3]]);
+  });
+  test('F15 镜头基础与高级 '+width,async t=>{
+    const p=await page(t,width,'/projects/train/script?mode=shots&scene=platform');
+    const card=p.locator('[data-row=shot1]');
+    await card.locator('.v-info').click();
+    const advanced=card.locator('.shot-advanced');
+    await card.getByLabel('台词').waitFor();
+    assert.equal(await advanced.getAttribute('open'),null);
+    await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    if(width<768){
+      const fab=await p.locator('.muse-fab').boundingBox(),bar=await p.locator('.bottom-nav').boundingBox();
+      assert.ok(fab.y>=bar.y && fab.y+fab.height<=bar.y+bar.height);
+    }
+    await capture(p,'shot-basic');
+    const move=card.getByLabel('运镜');
+    assert.ok(!await move.isVisible());
+    await advanced.locator('summary').click();
+    const camera=await card.locator('.shot-camera').evaluate(el=>[...el.querySelectorAll('input,select')].map(e=>e.getBoundingClientRect()));
+    assert.equal(camera[0].height,camera[1].height);
+    assert.ok(camera[0].right<camera[1].left && camera[1].right<=width);
+    assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await advanced.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await capture(p,'shot-advanced');
+    const old=await move.inputValue(),changed=old==='缓慢推近'?'轻轻后移':'缓慢推近';
+    const saved=v=>p.waitForFunction(async v=>(await (await fetch('/api/t/shots/shot1')).json()).camera_move===v,v);
+    await move.fill(changed);
+    await advanced.locator('summary').click();
+    await saved(changed);
+    await p.reload();
+    await card.locator('.v-info').waitFor();
+    if(!await advanced.count())await card.locator('.v-info').click();
+    assert.equal(await move.inputValue(),changed);
+    await advanced.locator('summary').click();
+    await move.fill(old);
+    await saved(old);
   });
 }
 
@@ -267,3 +398,14 @@ for(const width of [1440,390]){
     assert.equal((await api('t/takes')).length,takes);
   });
 }
+
+test('F14 并发自动编号跳过占用，改名后不复用编号',async()=>{
+  const {db,insert,get,update}=await import('../server/db.ts');
+  const next=Number(db.prepare('SELECT value FROM quick_project_counter').get()?.value??0)+1;
+  insert('projects',{title:'项目'+next,stage:'归档'});
+  const create=async()=>await (await fetch(root+'/api/projects/quick-create',{method:'POST',body:'{}'})).json();
+  const boards=await Promise.all([create(),create()]);
+  assert.deepEqual(new Set(boards.map(c=>get('projects',c.project_id).title)),new Set(['项目'+(next+1),'项目'+(next+2)]));
+  for (const c of boards)update('projects',c.project_id,{title:'手动命名'+c.id});
+  assert.equal(get('projects',(await create()).project_id).title,'项目'+(next+3));
+});

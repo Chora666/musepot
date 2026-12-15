@@ -1,6 +1,6 @@
-import { t, tn, locale } from '../i18n';
-import { useMemo, useState } from 'react';
-import { db, q, useQuery } from '../api';
+import { t, tn, locale, getLang } from '../i18n';
+import { useMemo, useRef, useState } from 'react';
+import { api, db, invalidate, q, run, useQuery } from '../api';
 import { lastOpened, resumeLabel, resumeLink, useRecentProjects } from '../resume';
 import { nav } from '../router';
 import { Icon, timeAgo } from '../ui';
@@ -17,13 +17,25 @@ export function Home() {
   const { skin, setSkin } = useMusePotTheme();
   const { data: ideas } = useQuery<Idea[]>(q('ideas'));
   const { data: projects } = useQuery<Project[]>(q('projects'));
-  const { data: canvases } = useQuery<Canvas[]>(q('canvases'));
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  async function create() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    const canvas = await run(api<Canvas>('/api/projects/quick-create', { body: { lang: getLang() } }));
+    if (!canvas) {
+      submitting.current = false;
+      setBusy(false);
+      return;
+    }
+    invalidate('/api/t/projects', '/api/t/canvases');
+    nav('/canvas/' + canvas.id + '?back=' + encodeURIComponent('/projects/' + canvas.project_id));
+  }
   const { colorOf } = useCategories();
-  const live = useMemo(() => (ideas ?? []).filter((i) => i.status !== '已归档'), [ideas]);
+  const live = useMemo(() => (ideas ?? []).filter((i) => !i.scope_project_id && i.status !== '已归档'), [ideas]);
   const recentIdeas = [...live].sort((a, b) => b.created_at - a.created_at).slice(0, 5);
   const recentProjects = [...(projects ?? [])].filter((p) => p.stage !== '归档').sort((a, b) => lastOpened(b) - lastOpened(a)).slice(0, 3);
-  const latestCanvas = useMemo(() => [...(canvases ?? [])].sort((a, b) => b.updated_at - a.updated_at)[0] ?? null, [canvases]);
-  const latestProject = recentProjects[0] ?? null;
   const [seed, setSeed] = useState(() => Math.random());
   const random = live.length ? live[Math.floor(seed * live.length) % live.length] : null;
   const today = new Date().toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'long' });
@@ -54,26 +66,26 @@ export function Home() {
         <button
           type="button"
           className="card home-shortcut"
-          onClick={() => nav(latestCanvas ? `/canvas/${latestCanvas.id}` : '/canvas')}
+          onClick={create} disabled={busy} aria-busy={busy}
         >
           <span className="home-shortcut-stage" aria-hidden="true">
             <HomeEntryGlyph kind="canvas" />
           </span>
           <span className="home-shortcut-foot">
-            <strong className="home-shortcut-title">{t('无限画布')}</strong>
+            <strong className="home-shortcut-title">{t('快速创作')}</strong>
             <Icon name="chevron" size={16} />
           </span>
         </button>
         <button
           type="button"
           className="card home-shortcut"
-          onClick={() => nav(latestProject ? `/projects/${latestProject.id}/script?mode=shots` : '/projects')}
+          onClick={() => nav('/projects')}
         >
           <span className="home-shortcut-stage" aria-hidden="true">
             <HomeEntryGlyph kind="storyboard" />
           </span>
           <span className="home-shortcut-foot">
-            <strong className="home-shortcut-title">{t('项目分镜')}</strong>
+            <strong className="home-shortcut-title">{t('我的项目')}</strong>
             <Icon name="chevron" size={16} />
           </span>
         </button>
@@ -96,7 +108,7 @@ export function Home() {
       )}
 
       {recentIdeas.length > 0 && <section className="section">
-        <div className="section-head"><h2 className="h2">{t('最近灵感')}</h2><button className="btn" onClick={() => nav('/ideas')}>{t('灵感库')}</button></div>
+        <div className="section-head"><h2 className="h2">{t('最近灵感')}</h2><button className="btn" onClick={() => nav('/ideas')}>{t('查看全部')}</button></div>
           <div className="list">
             {recentIdeas.map((i) => (
               <button key={i.id} className="list-item" style={{ textAlign: 'left', width: '100%' }} onClick={() => nav(`/ideas?sel=${i.id}`)}>

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.8",
+  "version": "1.0.9",
   "target": "",
   "build": "",
   "effective": false,
@@ -569,6 +569,42 @@
       "dispatchCount": null
     },
     {
+      "id": "F14",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "quickCreateVerified": false,
+      "renameVerified": false,
+      "scopeVerified": false,
+      "libraryVerified": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "F15",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "fieldsVerified": false,
+      "layoutVerified": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "F16",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "alignmentVerified": false,
+      "packageVerified": false,
+      "isolationVerified": false,
+      "dispatchCount": null
+    },
+    {
       "id": "F13",
       "status": "未测",
       "environment": "",
@@ -945,6 +981,14 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/quick-create.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/ideas.png",
       "status": "未测",
       "environment": "",
@@ -970,6 +1014,30 @@
     },
     {
       "id": "desktop/projects-grid.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/project-export.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/project-home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/project-canvases.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -1034,6 +1102,22 @@
     },
     {
       "id": "desktop/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/shot-basic.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/shot-advanced.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -1268,6 +1352,14 @@
       "followUp": "待验证"
     },
     {
+      "id": "mobile/quick-create.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "mobile/ideas.png",
       "status": "未测",
       "environment": "",
@@ -1293,6 +1385,30 @@
     },
     {
       "id": "mobile/projects-grid.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/project-export.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/project-home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/project-canvases.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -1357,6 +1473,22 @@
     },
     {
       "id": "mobile/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/shot-basic.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/shot-advanced.png",
       "status": "未测",
       "environment": "",
       "observed": "",

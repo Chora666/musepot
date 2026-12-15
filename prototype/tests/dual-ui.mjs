@@ -207,7 +207,7 @@ for(const width of [1280,390,320]){
   test('U1 工作台、速记、项目去向 '+width,async t=>{
     const p=await page(t,width);
     const nav=p.locator(width<768?'.bottom-nav':'.sidebar');
-    assert.deepEqual(await nav.locator(width<768?'button':'.item:not(.capture):not(.muse-entry) .label').allTextContents(),['工作台','项目','画布','灵感库','素材库']);
+    assert.deepEqual(await nav.locator(width<768?'button':'.item:not(.capture):not(.muse-entry) .label').allTextContents(),['工作台','项目','素材库']);
     await p.keyboard.press('n');
     assert.ok(await p.locator('.home-capture textarea').evaluate(x=>document.activeElement===x));
     await p.locator('.home-capture textarea').fill('保留草稿');
@@ -223,7 +223,7 @@ for(const width of [1280,390,320]){
     assert.ok((await p.locator('h1').boundingBox()).height<48);
     await check(p,'U1-projects',width);
     await p.locator('.list-open').first().press('Enter');
-    await p.locator('.project-page').waitFor();
+    await btn(p.locator('.project-home'),'分镜').click();
     await p.locator('.v-grid').waitFor();
     assert.match(p.url(),/projects\/[^/?]+\/script\?mode=shots/);
     await p.goto(root+'/#'+shots);await p.locator('.v-shot').first().waitFor();
@@ -302,7 +302,7 @@ for(const width of [1280,390,320]){
   test('U5 项目导航与空状态 '+width,async t=>{
     const p=await page(t,width,shots);
     const tabs=p.getByRole('tab');
-    assert.deepEqual(await tabs.allTextContents(),['分镜','写作','资料']);
+    assert.deepEqual(await tabs.allTextContents(),['分镜','画布','写作','资料']);
     const y=(await tabs.first().boundingBox()).y;
     await p.getByRole('tab',{name:'写作'}).click();
     await p.locator('.script-add').waitFor();
@@ -320,7 +320,7 @@ for(const width of [1280,390,320]){
     if(!await p.locator('dialog textarea').isVisible())await p.locator(width<768?'.mobile-note':'.sidebar .capture').click();
     assert.equal(await p.locator('dialog textarea').inputValue(),'');
     await p.keyboard.press('Escape');
-    await p.locator('.project-heading .grow').click();await p.locator('.project-meta').waitFor();
+    await p.locator('.project-heading .grow').click();await btn(p.locator('.project-home'),'资料').click();await p.locator('.project-meta').waitFor();
     await p.goto(root+'/#/ideas');await p.locator('.page h1').waitFor();
     await p.waitForLoadState('networkidle');
     if(await p.locator('.library-search').count()){
@@ -328,7 +328,7 @@ for(const width of [1280,390,320]){
       await btn(p,'清除筛选').click();
     }else await btn(p.locator('.page'),'记灵感').waitFor();
     await check(p,'U5-ideas',width);
-    await p.goto(root+'/#/library');await btn(p,'新建角色').waitFor();
+    await p.goto(root+'/#/library');await btn(p,'新建素材').waitFor();
     await p.getByPlaceholder('搜索素材').fill('查无此项');await btn(p,'清除筛选').click();
     await check(p,'U5-library',width);
   });
@@ -422,11 +422,12 @@ for (const width of [1680,1280,390,320]) {
     assert.ok(await btn(p,'返回项目列表').isVisible());
   });
 
-  test('P26 项目默认分镜、旧链接与资料折叠 '+width,async t=>{
+  test('P26 项目首页、旧链接与资料折叠 '+width,async t=>{
     const p=await page(t,width,'/projects');
     await btn(p,'晚班列车').click();
+    await btn(p.locator('.project-home'),'分镜').click();
     await p.locator('.v-grid').waitFor();
-    assert.deepEqual(await p.getByRole('tab').allTextContents(),['分镜','写作','资料']);
+    assert.deepEqual(await p.getByRole('tab').allTextContents(),['分镜','画布','写作','资料']);
     await p.getByRole('tab',{name:'资料'}).click();
     await p.locator('.project-meta').waitFor();
     assert.equal(await p.locator('[data-field=logline]').count(),1);
@@ -439,6 +440,7 @@ for (const width of [1680,1280,390,320]) {
     await p.getByRole('tab',{name:'大纲',selected:true}).waitFor();
     assert.ok(await p.getByRole('tab',{name:'写作',selected:true}).isVisible());
     await p.goto(root+'/#/projects/train');
+    await btn(p.locator('.project-home'),'资料').click();
     await p.getByRole('tab',{name:'概览',selected:true}).waitFor();
     await btn(p,'返回项目列表').click();
     await p.locator('.resume-btn[title="继续 · 概览"]').first().click();
@@ -504,8 +506,10 @@ for(const width of [1920,1680,1440,1280,768,390,320]){
       if(width>=1680)assert.equal(w,1340);
       if(width<768)assert.equal(w,width-32);
       await check(p,'P18-'+state+'-shots',width);
-      for(const [key,title] of Object.entries({home:'工作台',projects:'项目',canvas:'画布',ideas:'灵感库',library:'素材库'})){
-        await btn(nav,title).click();
+      for(const [key,title] of Object.entries({home:'工作台',projects:'项目',canvas:'画布列表',ideas:'素材库',library:'素材库'})){
+        if(key==='canvas'||key==='ideas')await p.goto(root+'/#/'+key);
+        else await btn(nav,title).click();
+        if(key==='ideas'||key==='library')await p.locator(key==='library'?'.library-filters .library-search':'.row.library-search').waitFor();
         await (key==='home'?p.locator('h1.musepot-home-masthead'):p.getByRole('heading',{name:title,exact:true})).waitFor();
         await p.evaluate(()=>document.querySelector('main').scrollTop=0);
         const head=await box('.page > :first-child');
@@ -520,9 +524,10 @@ for(const width of [1920,1680,1440,1280,768,390,320]){
           assert.deepEqual(head,{x,y,width:w,height},title);
         }
         if(key==='ideas'||key==='library'){
-          await p.locator('.library-search').waitFor();
           const search=await box('.library-search');
-          assert.deepEqual([search.x,search.width],[x,Math.min(w,520)],title);
+          const space=key==='library'?await p.locator('.library-filters').evaluate(el=>el.clientWidth-el.lastElementChild.offsetWidth-parseFloat(getComputedStyle(el).gap)):w;
+          assert.equal(search.x,x);
+          assert.ok(Math.abs(search.width-Math.min(space,520))<=1,title);
         }
         await check(p,'P18-'+state+'-'+key,width);
       }

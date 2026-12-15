@@ -2,7 +2,7 @@ import { t, tn, locale, getLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '../Studio';
 import { DurationInput } from '../DurationInput';
-import { position, shotsLink, useProjectPosition } from '../resume';
+import { position, resumeLink, resumeLabel, shotsLink, useProjectPosition } from '../resume';
 import { useDraft, flushAll } from '../drafts';
 import { api, db, fileUrl, invalidate, q, run, uploadFile, useQuery } from '../api';
 import { nav, useRoute } from '../router';
@@ -11,14 +11,16 @@ import { openAi, type AiApply } from '../ai';
 import { pickIdea, toCanvas } from '../pickers';
 import { CaptureButton, QuickCapture } from './QuickCapture';
 import { DownloadButton } from '../DownloadButton';
-import { MusePotLoader } from '../MusePot';
+import { downloadProject } from '../download';
+import { CanvasList } from './Canvas';
+import { HomeEntryGlyph, MusePotLoader } from '../MusePot';
 import { toast } from '../ui-store';
 import { BIBLE_SECTIONS, OVERVIEW_FIELDS, PROJECT_STAGES, PROJECT_TYPES, SCRIPT_KINDS, SHOT_SIZES } from '../../shared/labels';
-import type { Asset, BibleEntry, Idea, OutlineNode, Project, ProjectIdea, ScriptElement, Series, Shot } from '../../shared/model';
+import type { Asset, Canvas, BibleEntry, Idea, OutlineNode, Project, ProjectIdea, ScriptElement, Series, Shot } from '../../shared/model';
 
 const WRITING = [['script', '剧本'], ['story', '故事'], ['outline', '大纲']] as const;
 const MATERIALS = [['overview', '概览'], ['board', '灵感板'], ['bible', '设定']] as const;
-const TABS = [['shots', '分镜'], ['script', '写作'], ['overview', '资料']] as const;
+const TABS = [['shots', '分镜'], ['canvases', '画布'], ['script', '写作'], ['overview', '资料']] as const;
 
 /** 把 AI 结构化候选追加为大纲/分镜/剧本行 */
 async function appendStructured(projectId: string, r: AiApply, scene?: string) {
@@ -30,15 +32,74 @@ async function appendStructured(projectId: string, r: AiApply, scene?: string) {
   nav(`/projects/${projectId}/${r.kind === 'outline' ? 'outline' : 'script'}${r.kind === 'shots' ? '?mode=shots' + (scene ? '&scene=' + encodeURIComponent(scene) : '') : ''}`);
 }
 
+function ProjectHome({ p }: { p: Project }) {
+  const base = '/projects/' + p.id;
+  const { data: boards } = useQuery<Canvas[]>(q('canvases', { project_id: p.id }));
+  const { data: shots } = useQuery<Shot[]>(q('shots', { project_id: p.id }));
+  const entries = [
+    ['storyboard', '分镜', shots?.length, shotsLink(p.id, localStorage.getItem('scene:' + p.id) || '')],
+    ['canvas', '画布', boards?.length, boards?.length === 1 ? '/canvas/' + boards[0].id + '?back=' + encodeURIComponent(base) : base + '/canvases'],
+  ] as const;
+  return <section className="project-home">
+    <div className="row project-intro">
+      {p.cover && <img src={fileUrl(p.cover)} alt="" />}
+      <div className="grow">
+        <div className="muted">{t(p.type)} · {t(p.stage)}</div>
+        {p.overview?.logline && <div className="clamp2">{p.overview.logline}</div>}
+      </div>
+    </div>
+    <div className="project-entries">
+      {entries.map(([kind, label, count, route]) => <button key={kind} className="card home-shortcut" aria-label={t(label)} onClick={() => nav(route)}>
+        <span className="home-shortcut-stage" aria-hidden="true"><HomeEntryGlyph kind={kind} /></span>
+        <span className="home-shortcut-foot"><strong className="home-shortcut-title">{t(label)}</strong>
+          <span className="muted">{count}</span><Icon name="chevron" size={16} /></span>
+      </button>)}
+      <button className="btn line" onClick={() => nav(base + '/script')}><Icon name="edit" />{t('写作')}</button>
+      <button className="btn line" onClick={() => nav(base + '/overview')}><Icon name="library" />{t('资料')}</button>
+    </div>
+    <button className="btn" onClick={() => nav(base + '/canvases')}><Icon name="canvas" size={16}/>{t('画布列表')}</button>
+    {position(p.id, p.resume) && <button className="list-item" onClick={() => nav(resumeLink(p))}>
+      <Icon name="play" size={16} />{t('继续创作')}<span className="muted ellipsis">{resumeLabel(p)}</span>
+    </button>}
+  </section>;
+}
+
+export function RenameProject({ project, close }: { project: Project; close: () => void }) {
+  const [name, setName] = useState(project.title);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const title = name.trim();
+    if (!title || busy) return;
+    if (title === project.title) return close();
+    setBusy(true);
+    try {
+      if (!await flushAll()) return toast('还有未同步的草稿，请先处理保存失败', 'err');
+      if (await run(db.patch('projects', project.id, { title }, { base: { title: project.title } }))) close();
+    } finally { setBusy(false); }
+  }
+  return <Sheet open onClose={() => { if (!busy) close(); }}>
+    <form className="stack" onSubmit={e => { e.preventDefault(); void save(); }}>
+      <div className="h2">{t('重命名')}</div>
+      <input className="input" autoFocus aria-label={t('项目名')} value={name} onFocus={e => e.target.select()} onChange={e => setName(e.target.value)} disabled={busy} />
+      <div className="between">
+        <button type="button" className="btn" disabled={busy} onClick={close}>{t('取消')}</button>
+        <button className="btn primary" disabled={!name.trim() || busy}>{t('保存')}</button>
+      </div>
+    </form>
+  </Sheet>;
+}
+
 export function ProjectPage({ id, tab }: { id: string; tab: string }) {
   const { data: original, error } = useQuery<Project>(`/api/t/projects/${id}`);
   const [p, edit] = useDraft('projects', original);
   const { query, backToCanvas } = useRoute();
   const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState<Project | null>(null);
   useProjectPosition(original, tab, query);
   const shotsMode = tab === 'script' && query.get('mode') === 'shots';
-  const sections = shotsMode ? null : WRITING.some(([key]) => key === tab) ? WRITING : MATERIALS;
-  const active = sections ? sections[0][0] : 'shots';
+  const home = tab === 'home';
+  const sections = shotsMode || home || tab === 'canvases' ? null : WRITING.some(([key]) => key === tab) ? WRITING : MATERIALS;
+  const active = sections ? sections[0][0] : shotsMode ? 'shots' : tab;
   const resume = query.has('resume') && original ? position(id, original.resume) : undefined;
   if (!p && error) return <div className="page empty">{error}</div>;
   if (p?.deleted_at) return <div className="page empty">{t('项目已移到回收站')}</div>;
@@ -49,22 +110,26 @@ export function ProjectPage({ id, tab }: { id: string; tab: string }) {
     <div className="page project-page">
       <div className="row project-heading">
         <button className="icon-btn" onClick={() => nav('/projects')} aria-label={t('返回项目列表')}><Icon name="back" /></button>
-        {tab==='overview' ?
+        {home ? <h1 className="h2 grow ellipsis">{p.title}</h1> : tab==='overview' ?
           <input className="plain grow" value={p.title} onChange={(e) => edit({ title: e.target.value })} onBlur={() => { if (!p.title.trim()) edit({ title: t('未命名项目') }); }} aria-label={t('项目名')} /> :
-          <button className="ellipsis grow" title={t('项目概览')} onClick={()=>nav('/projects/'+id,true)}>{p.title}</button>}
+          <button className="ellipsis grow" title={t('项目首页')} onClick={()=>nav('/projects/'+id,true)}>{p.title}</button>}
         <CaptureButton />
-        {!shotsMode &&
+        {!shotsMode && !home && tab !== 'canvases' &&
           <button className="icon-btn" aria-label={t('上画布')} title={t('上画布')} onClick={() => toCanvas({ source: 'project', id })}><Icon name="canvas" /></button>}
         <button className="icon-btn" aria-label={t('项目菜单')} onClick={()=>setMenu(true)}><Icon name="more" /></button>
       </div>
+      {renaming && <RenameProject project={renaming} close={() => setRenaming(null)} />}
       <Sheet open={menu} onClose={()=>setMenu(false)}>
         <div className="stack project-menu">
           <div className="between"><strong className="ellipsis">{p.title}</strong><button className="icon-btn" aria-label={t('关闭')} onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
+          <button className="btn" onClick={()=>{setMenu(false);setRenaming(p);}}><Icon name="edit" size={16}/>{t('重命名')}</button>
+          <button className="btn" onClick={()=>{setMenu(false);void downloadProject(p);}}><Icon name="download" size={16}/>{t('导出项目包')}</button>
           <DownloadButton url={`/api/projects/${id}/export.md${getLang() === 'en' ? '?lang=en' : ''}`} name={`${p.title}.md`} label={t('导出 Markdown')} />
           <button className="btn" onClick={()=>{setMenu(false);void patch({stage:p.stage==='归档'?'修改':'归档'});}}><Icon name="archive"/>{t(p.stage==='归档'?'取消归档':'归档')}</button>
           <button className="btn danger" onClick={()=>{setMenu(false);void db.remove('projects',id);nav('/projects');}}><Icon name="trash"/>{t('删除项目')}</button>
         </div>
       </Sheet>
+      {home ? <ProjectHome p={p} /> : <>
       <div className="project-nav">
         <div className="tabs" role="tablist" aria-label={t('项目')}>
           {TABS.map(([k, l]) => <button key={k} role="tab" data-tab={k==='shots'?k:undefined}
@@ -81,6 +146,7 @@ export function ProjectPage({ id, tab }: { id: string; tab: string }) {
           className={tab===key?'on':''} onClick={() => nav(`/projects/${id}/${key}`, true)}>{t(label)}</button>)}
       </div>}
       <div className="project-content">
+        {tab === 'canvases' && <CanvasList project={p} />}
         {tab === 'overview' && <div className="row wrap project-meta">
           <Select bare label={t('阶段')} value={p.stage} options={PROJECT_STAGES} onChange={(v) => patch({ stage: v })} />
           <Select bare label={t('类型')} value={p.type} options={PROJECT_TYPES} onChange={(v) => patch({ type: v })} />
@@ -92,6 +158,7 @@ export function ProjectPage({ id, tab }: { id: string; tab: string }) {
         {tab === 'script' && <ScriptTab p={p} expanded={resume?.tab === 'shots' ? resume.row : undefined} />}
         {tab === 'bible' && <BibleTab p={p} />}
       </div>
+      </>}
     </div>
   );
 }
@@ -406,13 +473,14 @@ function ShotFields({ s, scenes }: { s: Shot; scenes: OutlineNode[] }) {
     <div className="shot-fields">
       <SceneLink scenes={scenes} project={s.project_id} id={v.outline_id} change={id => setV({ outline_id: id })} />
       {v.review_token && <button className="btn line" onClick={() => setV({review_token:null})}>{t('场景已修改 · 确认复核')}</button>}
-      {fld('dialogue', '台词')}{fld('sound', '声音', 'sound-field')}
-      <>
-        <div className="row wrap" style={{ gap: 12, marginTop: 8 }}>
-          <div style={{ flex: 1, minWidth: 120 }}><label className="label">{t('景别')}</label><Select value={v.shot_size} options={[['', '—'], ...SHOT_SIZES.map((x) => [x, x] as [string, string])]} onChange={(x) => setV({ shot_size: x })} /></div>
-          <div style={{ flex: 1, minWidth: 120 }}><label className="label">{t('运镜')}</label><input className="input" data-field="camera_move" value={v.camera_move} onChange={(e) => setV({ camera_move: e.target.value })} placeholder={t('推/拉/摇/移/跟…')} /></div>
+      {fld('dialogue', '台词')}
+      <details className="shot-advanced">
+        <summary>{t('高级选项')}<Icon name="down" size={16} /></summary>
+        <div className="shot-camera">
+          <div><label className="label">{t('景别')}</label><Select label={t('景别')} value={v.shot_size} options={[['', '—'], ...SHOT_SIZES.map((x) => [x, x] as [string, string])]} onChange={(x) => setV({ shot_size: x })} /></div>
+          <div><label className="label" htmlFor={'move-' + s.id}>{t('运镜')}</label><input id={'move-' + s.id} className="input" data-field="camera_move" value={v.camera_move} onChange={(e) => setV({ camera_move: e.target.value })} placeholder={t('慢推')} /></div>
         </div>
-        {fld('action', '动作')}{fld('music', '音乐', 'sound-field')}{fld('transition', '转场')}
+        {fld('action', '动作')}{fld('sound', '声音', 'sound-field')}{fld('music', '音乐', 'sound-field')}{fld('transition', '转场')}
         <div className="field">
           <div className="between" style={{ marginBottom: 4 }}>
             <label className="label" style={{ marginBottom: 0 }}>{t('自定义提示词')}</label>
@@ -438,7 +506,7 @@ function ShotFields({ s, scenes }: { s: Shot; scenes: OutlineNode[] }) {
             {sounds && !sounds.length && <span className="muted">{t('素材库里还没有声音素材')}</span>}
           </div>
         </div>
-      </>
+      </details>
     </div>
   );
 }

@@ -261,7 +261,10 @@ for(const width of [1280,390,320]){
     const c=await board(),a=await make(c,'镜头','generate',0,0,{mode:'t2v',params:{duration:1}}),
       b=await make(c,'下游','generate',430,0,{mode:'t2v',prompt:'继续'});
     await link(c,a,b);
-    const p=await page(t,width,'/canvas/'+c+'?focus='+a.id);
+    const p=await page(t,width,'/library?format=video');
+    await p.locator('.asset-tabs').waitFor();
+    await p.waitForLoadState('networkidle');
+    await p.goto(root+'/#/canvas/'+c+'?focus='+a.id);
     const card=p.locator('.node.sel');
     await btn(p,'参数').click();
     await btn(card,'上传视频').waitFor();
@@ -309,6 +312,11 @@ for(const width of [1280,390,320]){
     await versions.last().click();
     await btn(preview,'存入素材库').waitFor();
     await check(p,'H2-history',width);
+    await p.goto(root+'/#/library?format=video&kind=reference');
+    const saved=(await api('t/assets')).find(a=>a.files.includes(first.file));
+    await p.locator('.list-open').filter({hasText:saved.title}).first().waitFor();
+    const videos=new Set((await api('t/files')).filter(f=>f.mime.startsWith('video/')).map(f=>f.id));
+    assert.equal(await p.locator('.list-open').count(),(await api('t/assets')).filter(a=>a.kind==='reference'&&a.files.some(id=>videos.has(id))).length);
   });
   test('H3 新图原位显示并传给已连接的空图片卡 '+width,async t=>{
     const c=await board(),a=await make(c,'雨夜','generate',0,0,{mode:'t2i',prompt:'光影'}),

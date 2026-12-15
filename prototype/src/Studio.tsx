@@ -189,7 +189,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
       <MoreButton label={t('{shot} 更多', { shot: tParts(spec.label) })} items={()=>[
         {label:'分镜改名',icon:'edit',fn:()=>show('name')},
         ...(!open ? [
-        {label:'展开全部字段',icon:'edit',fn:()=>{toggle();expand(true);}},
+        {label:'镜头参数',icon:'edit',fn:()=>{toggle();expand(true);}},
         'sep' as const] : []),
         {label:'上移',icon:'up',fn:()=>move(-1)},{label:'下移',icon:'down',fn:()=>move(1)},
         {label:'删除镜头',danger:true,icon:'trash',fn:()=>db.remove('shots',s.id)}
@@ -213,7 +213,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
       {open?<AutoText aria-label={t('画面')} data-field="visual" minRows={2} placeholder={t('写下这一镜的画面…')} value={s.visual} onChange={e=>patch({visual:e.target.value})}/>:
         <button className="v-brief" onClick={toggle}>{s.visual||t('写下这一镜的画面…')}</button>}
       <button className="v-info" aria-expanded={open&&extra} onClick={()=>{if(!open)toggle();expand(!open||!extra);}}>
-        {[s.shot_size&&t(s.shot_size),s.camera_move,s.review_token?t('待复核'):null].filter(Boolean).join(' · ')||t('镜头参数')}<Icon size={14} name={open&&extra?'up':'down'}/></button>
+        <span className="ellipsis">{t('镜头参数')}{s.review_token && ' · ' + t('待复核')}</span><Icon size={14} name={open&&extra?'up':'down'}/></button>
       {open&&extra&&details(s)}
     </div>
     {open&&<div className="v-extra">

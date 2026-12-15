@@ -5,18 +5,21 @@ import { db, fileUrl, q, useQuery } from '../api';
 import { lastOpened, resumeLabel, resumeLink, shotsLink, useRecentProjects } from '../resume';
 import { nav } from '../router';
 import { Icon, MoreButton, Select, Sheet, showMenu, timeAgo, useLocal, type MenuItem } from '../ui';
-import { BibleEditor } from './Project';
+import { BibleEditor, RenameProject } from './Project';
+import { downloadProject } from '../download';
 import { PROJECT_STAGES, PROJECT_TYPES } from '../../shared/labels';
-import type { Project, Series } from '../../shared/model';
+import type { Canvas, Project, Series } from '../../shared/model';
 
 export function Projects() {
   useRecentProjects();
   const { data: projects } = useQuery<Project[]>(q('projects'));
+  const { data: loose } = useQuery<Canvas[]>(q('canvases', { project_id: null }));
   const { data: series } = useQuery<Series[]>(q('series'));
   const [view, setView] = useLocal<'list' | 'cover'>('project-view', 'list');
   const [type, setType] = useLocal('project-type', '');
   const [stage, setStage] = useLocal('project-stage', '');
   const [creating, setCreating] = useState<null | { series_id: string }>(null);
+  const [renaming, setRenaming] = useState<Project | null>(null);
   const [seriesEdit, setSeriesEdit] = useState<Series | 'new' | null>(null);
   const [seriesBible, setSeriesBible] = useState<Series | null>(null);
 
@@ -26,6 +29,8 @@ export function Projects() {
     { s: null, items: shown.filter((p) => !p.series_id || !(series ?? []).some((s) => s.id === p.series_id)) },
   ];
   const menu = (p: Project): MenuItem[] => [
+    { label: '重命名', icon: 'edit', fn: () => setRenaming(p) },
+    { label: '导出项目包', icon: 'download', fn: () => downloadProject(p) },
     { label: p.stage === '归档' ? '取消归档' : '归档', icon: 'archive', fn: () => db.patch('projects', p.id, { stage: p.stage === '归档' ? '修改' : '归档' }) },
     { label: '删除', icon: 'trash', danger: true, fn: () => db.remove('projects', p.id) },
   ];
@@ -34,7 +39,7 @@ export function Projects() {
     const target = resumeLink(p);
     return <>
       {target !== shotsLink(p.id) &&
-        <button className="btn resume-btn" title={t('继续') + ' · ' + resumeLabel(p)} onClick={() => nav(target)}><span className="ellipsis">{resumeLabel(p, true)}</span><Icon name="play" size={14} /></button>}
+        <button className="btn resume-btn" aria-label={t('继续') + ' · ' + resumeLabel(p)} title={t('继续') + ' · ' + resumeLabel(p)} onClick={() => nav(target)}><span className="ellipsis">{resumeLabel(p, true)}</span><Icon name="play" size={14} /></button>}
       <MoreButton label={t('管理 {name}', { name: p.title })} items={() => menu(p)} />
     </>;
   };
@@ -53,6 +58,7 @@ export function Projects() {
         <Select bare label={t('阶段')} value={stage} options={[['', '进行中'], ...PROJECT_STAGES.map((t) => [t, t] as [string, string])]} onChange={setStage} />
         <div className="seg" style={{ marginLeft: 'auto' }}><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-pressed={view === 'list'} aria-label={t('列表')}><Icon name="list" size={18} /></button><button className={view === 'cover' ? 'on' : ''} onClick={() => setView('cover')} aria-pressed={view === 'cover'} aria-label={t('封面')}><Icon name="grid" size={18} /></button></div>
       </div>
+      {!!loose?.length && <button className="btn" onClick={() => nav('/canvas')}><Icon name="canvas" size={16} />{t('画布列表')}</button>}
       {groups.map(({ s, items }) => (s || items.length) ? (
         <section key={s?.id ?? 'solo'} className="section" style={{ marginTop: 24 }}>
           <div className="section-head">
@@ -66,9 +72,9 @@ export function Projects() {
             <div className="list">
               {items.map((p) => (
                 <div key={p.id} className="list-item" onContextMenu={(e) => showMenu(e, menu(p))}>
-                  <button className="list-open" aria-label={p.title} onClick={() => nav(shotsLink(p.id))}>
-                  {p.cover && <img src={fileUrl(p.cover)} alt="" style={{ width: 64, height: 40, objectFit: 'cover', borderRadius: 'var(--r)' }} />}
-                  <div className="grow"><div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted">{t(p.type)} · {t(p.stage)} · {timeAgo(p.updated_at)}</div></div>
+                  <button className="list-open" aria-label={p.title} onClick={() => nav('/projects/' + p.id)}>
+                  <span className="project-thumb" aria-hidden="true">{p.cover && <img key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
+                  <div className="grow"><div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted ellipsis">{t(p.type)} · {t(p.stage)} · {timeAgo(p.updated_at)}</div></div>
                   </button>
                   {actions(p)}
                 </div>
@@ -78,8 +84,8 @@ export function Projects() {
             <div className="cards">
               {items.map((p) => (
                 <div key={p.id} className="card" onContextMenu={(e) => showMenu(e, menu(p))}>
-                  <button className="list-open" aria-label={p.title} onClick={() => nav(shotsLink(p.id))}>
-                  <div className="cover">{p.cover ? <img src={fileUrl(p.cover)} alt="" /> : <div style={{ padding: 14, color: 'var(--fg3)', fontSize: 13 }} className="clamp4">{p.overview?.logline}</div>}</div>
+                  <button className="list-open" aria-label={p.title} onClick={() => nav('/projects/' + p.id)}>
+                  <div className="cover project-thumb">{p.cover && <img key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</div>
                   <div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted">{t(p.type)} · {t(p.stage)}</div>
                   </button>
                   <div className="row">{actions(p)}</div>
@@ -92,6 +98,7 @@ export function Projects() {
       ) : null)}
       {projects && !projects.length && <div className="empty">{t('还没有项目。可以新建，或从灵感「转为项目」。')}</div>}
 
+      {renaming && <RenameProject project={renaming} close={() => setRenaming(null)} />}
       <NewProjectSheet state={creating} onClose={() => setCreating(null)} series={series ?? []} />
       <SeriesSheet s={seriesEdit} onClose={() => setSeriesEdit(null)} />
       <Sheet open={!!seriesBible} onClose={() => setSeriesBible(null)} wide>
@@ -115,7 +122,7 @@ function NewProjectSheet({ state, onClose, series }: { state: { series_id: strin
         <div><label className="label">{t('名称')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名项目')} /></div>
         <div><label className="label">{t('类型')}</label><Select value={type} options={PROJECT_TYPES} onChange={setType} /></div>
         {series.length > 0 && <div><label className="label">{t('系列（可空）')}</label><Select value={sid} options={[['', '无（独立作品）'], ...series.map((s) => [s.id, s.title] as [string, string])]} onChange={setSid} /></div>}
-        <button className="btn primary" onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: sid || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav(resumeLink(p)); }}>{t('创建')}</button>
+        <button className="btn primary" onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: sid || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav('/projects/' + p.id); }}>{t('创建')}</button>
       </div>
     </Sheet>
   );

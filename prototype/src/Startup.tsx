@@ -11,7 +11,7 @@ function firstReads(page: string, id?: string) {
     case 'library': return [q('assets')];
     case 'projects': return [q('projects')+(id ? '/'+id : '')];
     case 'ideas': return [q('ideas')+(id ? '/'+id : '')];
-    default: return [q('projects'), q('ideas'), q('canvases')];
+    default: return [q('projects'), q('ideas')];
   }
 }
 

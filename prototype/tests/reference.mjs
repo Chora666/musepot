@@ -18,7 +18,7 @@ try {
   if(!linksOnly&&!mediaOnly)for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
     const p=await emptyBrowser.newPage({viewport:{width,height},locale:'zh-CN',isMobile:width<600,hasTouch:width<600});
     await p.goto(root+'/#/library');
-    await p.getByText('暂无角色',{exact:true}).waitFor();
+    await p.getByText('暂无素材',{exact:true}).waitFor();
     await p.screenshot({path:'../screenshots/'+dir+'/library-empty.png',animations:'disabled'});
   }
 }finally{await emptyBrowser.close();}
@@ -40,7 +40,7 @@ try {
       const go=async route=>{await p.goto(root+'/#'+route);await p.waitForLoadState('networkidle');};
       const dialog=p.locator('.v-dialog');
       const shots='/projects/train/script?mode=shots&scene=platform';
-      for(const [name,route] of Object.entries({home:'/',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,
+      for(const [name,route] of Object.entries({home:'/','project-home':'/projects/train','project-canvases':'/projects/train/canvases',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,
         ...Object.fromEntries(['board','story','outline','script','bible'].map(k=>[k,'/projects/train/'+k])),
         canvases:'/canvas',shots})){
         if((linksOnly||mediaOnly)&&name!=='shots')continue;

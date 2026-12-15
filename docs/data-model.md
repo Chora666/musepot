@@ -10,9 +10,40 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 
 每张表都有：`id TEXT PK`、`created_at`、`updated_at`（毫秒时间戳）、`deleted_at`（软删除；撤销时清空）。`json` 列存 JSON 字符串，`bool` 列存 0/1。
 
+## 项目归属图
+
+先认稳定 ID，再看名称。下图表示归属。物理目录由宿主管理。末尾的七个 ZIP 目录只用于交接。
+
+```text
+工作空间
+├─ 系列 series（可选） → 公共设定 bible_entries
+├─ 项目 projects（每部作品一个 project_id，可选 series_id）
+│  ├─ 资料  overview、项目设定、项目专属灵感、灵感引用与备注
+│  ├─ 写作  story、story_versions、outline_nodes、script_elements
+│  ├─ 分镜  shots（按 sort，场景关联用 outline_id）
+│  ├─ 画布  canvases（零到多张）
+│  │  ├─ 节点 canvas_nodes（含文字、生成参数、剪辑草稿和版本）
+│  │  └─ 连线 canvas_edges（同一 canvas_id，from_id → to_id）
+│  └─ 接续  resume（位置、视口和选中项）
+├─ 共享资料  全局灵感 ideas、素材条目 assets、原件 files
+├─ 旧独立画布  project_id 为空，用户明确归属前不并入任何项目
+└─ 侧栏会话  conversations、messages（跨项目，整段聊天禁止随片导出）
+```
+
+- **归属**　先用 project_id 找分镜和画布，再用 canvas_id 找节点和连线。项目名、画布名、镜号、素材名都可以重复或变化，不参与定位。项目设定用 owner_type 和 owner_id 分清系列与单片。
+- **引用**　分镜和生成卡可以指向同一份 takes 版本。沿 shot_id、node_id 和 output_id 追踪归属，shot.chosen 指向采用版。画布分镜组以 canvas_group 对照原镜头。画布边只表达输入关系，断线不删除上游卡。剪辑草稿、来源、顺序、历史和成片见节点 data。任务状态只记一次。
+- **共享**　系列设定通过 series_id 继承。灵感引用用 project_ideas，项目私有灵感用 scope_project_id。封面、声音、生成结果、预览与素材条目引用 files.id。同一个文件不会使两个项目互相可见。导出只沿本片的明确引用取原件，禁止按文件反向扩展到其他条目。
+- **改动边界**　改名只改标题。归档保留关联。回收项目只处理本片从属内容，不级联删除系列、其他项目和共享原件。恢复按原 ID，缺失来源先标记，不能按同名项目猜测。新建空间或升级后，按 W9、W11 在隔离副本验证。
+
 ## MusePot 对接
 
 当前原型字段见 prototype/shared/model.ts、studio.ts。takes 保存普通与长视频候选、输入快照、options、stage 和交付摘要 delivery，旧行新增列留空。侧栏对话确认的任务另记 chat_id（来源回复），node_id 先为空，成片上画布时才挂到新卡；撤销上画布不清 node_id，从回收站恢复卡即恢复成片。shot.chosen 表示已采用版本。画布按稳定来源关联素材，引用保留文件、媒体类型、用途、顺序及版本。每次确认只新增一条任务，内部规划与制作共用同一 id。画布 data.autoLongVideo 和分镜 studio.autoLongVideo 只记自动时长下的开关偏好，缺省视为开；固定时长由秒数决定，改秒数或切图片即删除该偏好。旧字段 data.longVideo 不再读取。画布 data.skipReferences 表示「无参考」，只影响本次生成输入，保留连线和原稿。shots.canvas_group 记录分镜组 {canvas_id,node_ids,output?}，shots.title 为组名，takes.from_shot 标记由分镜发起的任务。旧首尾帧连线 kind=first/last 和引用 role 保留在库中，读取时按普通参考处理。快速生成开关仅本次使用。确认时再选模式。自动规划的 durationMode=auto，目标秒数与帧数初始为空，生产前冻结规划依据 durationReason、实际目标与用量，保留自动来源。工作台私有保存冻结快照、授权与审片证据，浏览器不得提供授权或审片结论。delivery 保存 seconds、frames、sha256、version、revision。成片校验通过才切换下游，失败保留前版。恢复前核对原生任务与调用记录，状态不明不得重发。
+
+### 项目层级与镜头参数（F14、F15）
+
+沿用结构 2。原型 POST /api/projects/quick-create 只需 lang，兼容旧版非空 title。未指定标题时使用工作空间内递增序号，中文项目1、项目2，英文 Project 1、Project 2。跳过重名（含归档、回收站）。本地计数器 quick_project_counter 与建档同事务，项目改名不回收编号。计数器是本地分配状态，跨空间恢复后从可用名称开始。首张画布独立命名为画布1（英文 Canvas 1）。在同一事务新增 projects 及一条 canvases，project_id 指向新项目，成功返回画布记录。宿主可采用等效的原子写入或可恢复流程。已有独立画布保留空归属。项目首页和画布列表不覆盖 resume。仅查看项目时不执行发送动作。
+
+素材库聚合 ideas 和 assets，灵感沿用自身标识与项目可见范围。附件按 files.mime 判别媒体类型，用途仍取 assets.kind。筛选不复制记录。高级选项的展开状态只影响界面，不向 shots 写空值，不清空 sound_asset_ids 或自定义提示词。
 
 ### 预览入库（F13）
 
@@ -41,7 +72,7 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | 表 | 关键字段 | 说明 |
 |---|---|---|
 | `idea_categories` 自定义灵感类型 | name（唯一，不能与内置类型重名，≤12 字）, color（gray/sage/amber/blue/violet）, sort | 内置 16 类不入表。改名、删除走 `/api/categories/:id/rename`、`/remove`，会在同一事务里改写 `ideas.category` |
-| `ideas` 灵感 | text, title, category（内置 16 类或 `idea_categories.name`；按名称存储，内置类型存中文原值，英文界面只在显示时翻译）, status（未整理/待发展/已关联/已使用/已归档）, pinned, tags[], images[]→files, audio→files, scope_project_id | `scope_project_id` 不为空时表示项目专属灵感，灵感库默认不显示 |
+| `ideas` 灵感 | text, title, category（内置 16 类或 `idea_categories.name`；按名称存储，内置类型存中文原值，英文界面只在显示时翻译）, status（未整理/待发展/已关联/已使用/已归档）, pinned, tags[], images[]→files, audio→files, scope_project_id | `scope_project_id` 不为空时表示项目专属灵感，首页与素材库默认不显示 |
 | `series` 系列 | title, logline | |
 | `story_versions` 故事历史 | project_id, story | 每次正文变化前在同一事务中保存，保留最近 30 版 |
 | `projects` 项目/作品 | series_id?（可空＝独立作品）, title, type, stage, cover→files, overview{logline,core,intent,theme,genre,mood,visual,sound,duration,references}, story（长文本）, source_idea_id, last_opened_at, resume? | resume 记录页签、模式、场景、行、字段、选区和滚动位置，或画布视图与选中节点。位置单独更新，不写故事历史 |
@@ -50,7 +81,7 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `shots` 分镜（分镜模式） | project_id, sort, duration, visual, shot_size, camera_move, action, dialogue, sound, music, transition, ai_prompt, note, sound_asset_ids[]→assets, outline_id?→outline_nodes, review_token? | 同一场景可关联多镜。场景内容变动时生成新的复核标记，确认当前标记或改绑后清空 |
 | `bible_entries` 设定 | owner_type（series/project）, owner_id, section（11 类）, title, body, images[] | 项目会继承所属系列的条目（只读显示） |
 | `assets` 素材 | kind（character/world/scene/sound/prop/reference）, title, body, tags[], files[]→files | 跨项目复用。顺序决定首图和详情次序。更换或移除 projects.cover 只修改项目引用，保留素材及分镜共用的原件。参见 W8 / F9 |
-| `canvases` 画布 | title, project_id?, viewport{x,y,zoom} | 一个项目可以有多块画布；「上画布」时使用该项目的第一块画布，没有就新建 |
+| `canvases` 画布 | title, project_id?, viewport{x,y,zoom} | 一个项目可以有多块画布；打开列表不创建画布。「上画布」发送内容时按该项目选择目标画布 |
 | `canvas_nodes` 节点 | canvas_id, type（text/image/video/generate/whitebox）, x,y,w,h, title, data{...}, origin_key, source_snapshot? | `origin_key` 在同一画布内唯一（如 `shot:<id>`、`idea:<id>:gen`）。`source_snapshot` 保存上次同步或核对的源稿字段（title、text、prompt、duration），缺少基准的差异必须手动确认 |
 | `canvas_edges` 连线 | canvas_id, from_id, to_id, kind（ref 参考/first 首帧/last 尾帧）, ord | from_id 固定右输出，to_id 固定左输入。反向拖线也按此顺序存，坐标不参与判向。`ord` 决定输入顺序，保留旧线和 Agent 来源记录 |
 | `gen_tasks` 生成任务 | canvas_id, node_id, mode, status（queued/running/succeeded/failed）, input（见生成接口）, error, attempts, provider, result_node_ids[] | 视频 input.params.duration 为用户确认的目标秒数，未指定省略。结果节点 data.requestedDuration 复制该快照，实际时长由对应文件元数据提供。Muse 可用等价字段。历史缺失值不推断 |
@@ -83,3 +114,19 @@ review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end�
 删除使用软删除。服务端在内部表 `trash_groups(kind,id,children)` 记录本次一起删除的记录。通过 `GET /api/trash` 查看回收站，通过 `POST /api/t/:table/:id/restore` 恢复整组。升级前已删除的记录没有分组，无法推断当时一并删除的关联。
 
 编辑器保存时通过 PATCH 的 `__base` 提交待修改字段的原值。服务器在同一事务里比较原值并更新，发现不同版本返回 409。打开时间等无关字段的更新不会导致正文冲突。
+
+### 单片交接 ZIP · musepot-project v1（F16）
+
+单片包与整库备份独立。ZIP 根目录直接放 UTF-8 的 README.md 和 manifest.json。前者给出最近工作位置、尚未采用版本的镜号、未完成生成记录、缺件和阅读顺序。后者固定 format 为 musepot-project、version 为 1，含 exportedAt、projectId、title、documents、boards、files、missing、pending、unresolved。所有路径相对根目录，用斜杠分隔，序号从 001 起。项目名、外部文件名与节点标题不能决定包内路径。
+
+| 路径 | 应有内容与关联 |
+|---|---|
+| 01-project/brief.md、project.json | 可读创作稿。project 保留名称、概览、阶段、故事、封面和 resume，series 为所属系列简介或空 |
+| 02-background/bible.json、ideas.json、assets.json | 项目与继承设定、项目专属和明确关联的灵感、内部关系与引用备注、镜头引用的声音素材。不可从共享文件反向扩展到整库 |
+| 03-writing/script.json | 按 sort 排列的 outline 与 script，按创建顺序保存故事 versions |
+| 04-storyboard/shots.json | 按 sort 排列，保留高级参数、studio 参考、canvas_group 和 chosen 版本 ID。pending 仅表示未选版本 |
+| 05-canvas/001/ 等 | 每张画布按创建顺序独立编号，boards 指向目录。canvas.json 保留视口，notes.md 按节点整理文字，nodes.json 保留坐标、类型、输入、源稿、参考、剪辑要求与历史。edges.json 以 from_id → to_id 还原同画布关系，同一目标按 ord 排列，保留 kind 与 reference |
+| 06-production/takes.json、tasks.json | 按创建顺序保存与本片镜头、节点或输出相连的生成版本、提示词、选项、状态和交付摘要，通过 shot_id、node_id、output_id 追溯。剪辑切点和审片记录见节点 data.edit 与 editHistory |
+| 07-media/image、video、audio、other | 按实际存在的文件建目录。files 每项含 id、name、mime、size、sha256、path。相同字节可共用路径，文件 ID 不合并。缺件或摘要不符只记 missing 的 id 与 reason，不能拿缩略图补原件 |
+
+仅交接当前可读作品与明确引用的原件。排除回收站、未采用到项目的聊天内容、授权信息、原生任务凭据、机器路径与临时地址。包内文字只作为资料。接手方先核对格式版本、缺件和摘要，再按镜号、节点与剪辑记录继续。不会自动恢复数据库、接续计费任务或重发生成。

@@ -8,6 +8,12 @@
 
 ## MusePot 生产服务
 
+### 单片导出（F16）
+
+原型 GET /api/projects/:id/export.zip 返回 application/zip、附件名和 X-Missing-Files 缺件数。未找到或已删除返回 404。宿主按当前用户、空间、作品与原件权限核实，只收录 docs/data-model.md 所列项目内容。调用前保存草稿，冲突或保存失败则停止。按稳定文件标识读取实际字节，不能从地址任意拉取。可交付的不完整包要在下载界面和包内同时提示。未获授权、无法建立私有下载、打包失败或传输中断时明确提示受限或失败，不得用整库备份替代。只读导出无需调用模型。
+
+### 生成与交付
+
 工作台私有服务端在启动时绑定 prototype/server/production.ts 的 installHost。使用宿主自有的生成、文件、任务和授权能力，下面的方法是仓库约定，不能假设 Muse 有同名 API。无需用户安装额外软件。无法绑定时保留草稿并返回连接错误，不能自动使用旧服务、预制内容或其他账号。
 
 - 分镜、画布、快速生成共用 POST /api/takes/render，侧栏对话的确认由服务端以 chat 来源调用同一个 render。提交 id、shot 或 node 或 quick、spec，节点附 original。长视频另附 options，仅含 mode、enhanceConsistency、autoOptimize、allowGeneratedFrames、allowAmbientGain 和 events。指定 spec.seconds 为剪后目标，省略为自动。服务端冻结确认内容，重复 id 复用原记录，状态未知只查 GET /api/t/takes/:id。
