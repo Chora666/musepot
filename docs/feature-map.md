@@ -8,6 +8,9 @@
 
 ## 后台复验索引
 
+轻量验证包仅附本表和自检表供查编号。下文涉及原型、截图、工具、Skill 和其他设计稿的路径均指同版完整仓库。单独复验时从 [验证入口](../verification/README.md) 开始。
+B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP。其余场景绑定同轮动作回执。交付检查须从私有附件重新计算，只有汇总表时不能认定通过。
+
 按 [B01–B11](../verification/scenarios/cases.json) 的 features 字段反查关联功能。执行 `node tools/muse-check.mjs --feature MP-050` 可见对应 B08、B09。场景共用本表现有编号，不改变产品范围。镜头、节点和文件计数从宿主回读，不能从界面推断。具体执行边界见 [验证套件](../verification/README.md)。
 
 ## 空间、数据与首屏

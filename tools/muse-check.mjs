@@ -1,7 +1,7 @@
 // Standalone handoff tools. No application dependencies or network access.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { skillFiles, verifyBundle } from './video-workbench.mjs';
 import { compare as compareBackend } from '../verification/scripts/verify.mjs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL
 docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 const editor='skills/musepot-editor/SKILL.md';
 docs.push('verification/README.md','verification/fixtures/input.json','verification/scenarios/cases.json',
-  'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/reports/README.md',
+  'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/scripts/transport.py','verification/host-adapter/ASK-MUSE.md','verification/reports/README.md',
   'docs/feature-map.md','docs/agent-skill-index.json',editor,'skills/manifest.json');
 const parts = docs.map(read);
 if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
@@ -194,7 +194,10 @@ function check(report, resume = false) {
   if (backend?.plan && backend?.report) {
     if (filled(backend.blocked) || backend.plan?.build!==report.build) problems.push('后台验证记录冲突或构建不符');
     if (backend.plan?.target===report.target) problems.push('验收副本与正式目标相同');
-    const audit=compareBackend(backend.plan,backend.report);
+    const folder=join(dirname(process.argv[resume?3:2]),'receipts');
+    const audit=compareBackend(backend.plan,backend.report,'muse-isolated',folder);
+    if (audit.release.blocked) pending.push('正式版动作清单未核对');
+    else if (audit.release.target!==report.target) problems.push('正式版动作清单与交付目标不同');
     if (audit.applicationDispatchCount===null) pending.push('工作台派发次数未知');
     for (const row of audit.results) {
       if (row.status==='失败') problems.push('后台验证失败 '+row.id+' '+row.differences.join(', '));

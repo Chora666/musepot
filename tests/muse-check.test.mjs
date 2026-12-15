@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { plan, template as backendTemplate } from '../verification/scripts/verify.mjs';
+import { backendFixture } from './backend-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
@@ -75,12 +75,8 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'synthetic.json');
   const fixture = { ...JSON.parse(template), target: 'fixture', build: 'fixture', private: true, effective: true };
-  const p = plan('fixture-copy',fixture.build);
-  const report=backendTemplate(p);
-  Object.assign(report.guard,{target:p.target,build:p.build,private:true,isolated:true,empty:true,dispatchDisabled:true,evidence:'test/guard'});
-  const answers=JSON.parse(readFileSync(join(root,'verification/expected/results.json')));
-  for(const row of report.results) Object.assign(row,{observed:answers[row.id],evidence:'test/'+row.id});
-  fixture.backend={plan:p,report:{...report,dispatchCount:0,dispatchEvidence:'test/count'}};
+  const {p,collect}=backendFixture(dir);
+  fixture.backend={plan:p,report:collect()};
   for (const row of fixture.features) Object.assign(row,{implementation:'fixture/'+row.id,readback:'result/'+row.id});
   for (const r of fixture.rounds) Object.assign(r, { build: 'fixture', records: '0 → 0', evidence: 'round/' + r.round, next: 'fixture', repoSync: '按原规格' });
   fixture.progress = ['0', '1.1', '1.2', '1.3', '2', '3.1', '3.2', '3.3', '3.4', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
@@ -136,14 +132,23 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  const receipts=join(dir,'receipts');
+  renameSync(receipts,join(dir,'detached'));
+  verify(1);
+  renameSync(join(dir,'detached'),receipts);
+  const formal=join(receipts,'formal.json'),bytes=readFileSync(formal);
+  writeFileSync(formal,JSON.stringify({...JSON.parse(bytes),blocked:'未授权核对正式版'}));
+  verify(2,r=>{r.backend.report=collect();});
+  writeFileSync(formal,bytes);
+  verify(1,r=>{r.target='unrelated';});
   verify(1,r=>{delete r.backend;});
   verify(2,r=>{r.backend={blocked:'未提供隔离副本'};});
   verify(1,r=>{r.target=r.backend.plan.target;});
-  verify(2,r=>{r.backend.report.dispatchCount=null;});
+  verify(1,r=>{r.backend.report.dispatchCount=null;});
   verify(1,r=>{r.backend.report.environment='reference';});
   verify(1,r=>{r.backend.report.results[7].observed.results=2;});
   verify(1,r=>{r.backend.report.dispatchCount=1;});
-  verify(2,r=>{Object.assign(r.backend.report.results[9],{blocked:'无法单独调用帧校验',observed:null});});
+  verify(1,r=>{Object.assign(r.backend.report.results[9],{blocked:'无法单独调用帧校验',observed:null});});
   verify(1,r=>r.features.pop());
   verify(1,r=>r.features.push(r.features[0]));
   verify(1,r=>{r.features[0].step='2';});

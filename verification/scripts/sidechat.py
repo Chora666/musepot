@@ -1,25 +1,20 @@
 """Private side-chat utility. Reads local attachments, never connects to a space."""
 import base64
-import hashlib
 import json
 import sys
 import zipfile
+from datetime import datetime
+from io import BytesIO
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from transport import check_acks, check_import, download, rehearse, require, sha, split, suite_hash, upload
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def load(path):
     return json.loads(path.read_bytes())
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 def prepare(plan, folder, meta):
@@ -31,12 +26,12 @@ def prepare(plan, folder, meta):
     def write(name, data):
         (folder / name).write_text(json.dumps({**meta, **data}, ensure_ascii=False), encoding='utf-8')
 
-    write('tables.json', {'tables': sample['tables'], 'format': sample['format'], 'version': sample['version']})
-    for i, file in enumerate(sample['files']):
-        encoded = file['base64']
-        chunks = [encoded[j:j+32768] for j in range(0, len(encoded), 32768)]
-        for j, chunk in enumerate(chunks):
-            write(f'file-{i+1}-{j+1}.json', {'id': file['id'], 'index': j+1, 'total': len(chunks), 'base64': chunk})
+    tables, files, index, digest = upload(sample)
+    (folder/'tables.json').write_bytes(tables)
+    write('begin.json', dict(manifest=index, manifestSha256=digest))
+    for i, (key, data) in enumerate(files.items(), 1):
+        for part in split(data, key, {'manifestSha256': digest}):
+            write(f'file-{i}-{part["index"]}.json', part)
     # Never send the expected answers, code, or any local secrets to the space.
     schema = {key: list(fields) for key, fields in load(ROOT/'verification/expected/results.json').items()
               if key not in ('B01','B07')}
@@ -47,14 +42,17 @@ def baseline(snapshot):
     tables = snapshot['tables']
     shots = sorted(tables['shots'], key=lambda row: row['sort'])
     versions = {row['shot_id']: row for row in tables['takes']}
-    files = {f['id']: sha(base64.b64decode(f['base64'], validate=True)) for f in snapshot['files']}
+    files = {f['id']: base64.b64decode(f['base64'], validate=True) for f in snapshot['files']}
     require(len(files) == len(tables['files']) == len(snapshot['files']), '文件表与回读原件不符')
     require(set(files) == {f['id'] for f in tables['files']}, '原件与记录标识不符')
+    for f in tables['files']:
+        require(sha(files[f['id']]) == f['sha256'] and len(files[f['id']]) == f['size'],
+                '文件表大小或摘要不符')
     require([s['sort'] for s in shots] == list(range(1,7)), '镜头序号缺失或重复')
     return dict(projects=len(tables['projects']), scenes=len(tables['outline_nodes']), assets=len(tables['assets']),
                 files=len(files), versions=len(tables['takes']), seconds=[s['duration'] for s in shots],
                 chosen=[s['sort'] for s in shots if s.get('chosen') == versions[s['id']]['id']],
-                hashes=[files[versions[s['id']]['file']] for s in shots])
+                hashes=[sha(files[versions[s['id']]['file']]) for s in shots])
 
 
 def archive(path, project_id, marker):
@@ -82,54 +80,150 @@ def archive(path, project_id, marker):
                 foreignContent=any(marker.encode() in data for data in entries.values()))
 
 
-def collect(plan, folder, meta):
+def collect(plan, folder, meta, mode):
     def receipt(name):
-        record = load(folder / (name+'.json'))
+        path = folder / (name+'.json')
+        require(not path.is_symlink() and path.is_file() and path.stat().st_size <= 1024*1024,
+                name+' 缺少原始回执或超限')
+        data = path.read_bytes()
+        record = json.loads(data)
         require(all(record.get(k) == v for k,v in meta.items()), name+' 回执版本、目标、样本或运行编号不符')
-        return record
+        return record, sha(data)
 
-    g = receipt('guard')
-    guard = {k:g[k] for k in ('target','build','private','isolated','empty','dispatchDisabled','evidence')}
-    audit = receipt('audit')
-    require(audit['dispatchDisabled'] is True, '结束时未禁用派发')
+    def actions(profile):
+        rows = profile['actions']
+        require(rows and all(isinstance(a['name'], str) and a['name'].strip() and
+                             isinstance(a['schema'], dict) and a['schema'] for a in rows), '动作缺少名称或 schema')
+        require(len(set(a['name'] for a in rows)) == len(rows), '动作名重复')
+        return {a['name']: a['role'] for a in rows}
+
+    platform, inventory = receipt('platform')
+    roles = actions(platform)
+    required = {'business','inspect','begin','putChunk','commit','read','export','audit'}
+    require(required <= set(roles.values()) <= required | {'inject'}, '动作职责不完整或有未分类入口')
+    require(platform['kind'] == 'fullstack' and platform['shared'] is False and
+            platform['slugAlias'] == meta['target'] and platform['connectors'] == [] and
+            platform['publicWebRead'] is False and platform['externalDispatch'] is False,
+            '副本可见性、标识或外部能力异常')
+    require(all(isinstance(platform[k], str) and platform[k].strip() for k in
+                ('storageAlias','buildSource','isolationEvidence','createdAt')), '缺少隔离和构建来源')
+    require(datetime.fromisoformat(platform['createdAt'].replace('Z','+00:00')) <=
+            datetime.fromisoformat(plan['createdAt'].replace('Z','+00:00')), '副本创建时间晚于计划')
+    sample = load(ROOT / 'docs/reference-data.json')
+    sequence = 0
+
+    def event(name, allowed):
+        nonlocal sequence
+        row, digest = receipt(name)
+        require(row['inventorySha256'] == inventory and type(row['seq']) is int and row['seq'] > sequence
+                and roles.get(row['action']) in allowed and isinstance(row['log'], str) and row['log'].strip(),
+                name+' 动作、日志、顺序或清单绑定错误')
+        sequence = row['seq']
+        proof = {k: row[k] for k in ('action','seq','log')}
+        return row, dict(**proof, receiptSha256=digest)
+
+    g, evidence = event('guard', {'inspect'})
+    require(g['storageAlias'] == platform['storageAlias'] and
+            all(g[k] is True for k in ('private','isolated','empty','dispatchDisabled')) and
+            set(sample['tables']) <= set(g['counts']) and
+            all(type(value) is int and value == 0 for value in g['counts'].values()),
+            '未核实隔离、空库或禁止派发')
+    guard = {k:g[k] for k in ('target','build','private','isolated','empty','dispatchDisabled')}
+    guard.update(evidence=evidence, inventorySha256=inventory)
+    if mode == 'preflight':
+        return guard
+    if mode == 'pending':
+        progress, _ = event('progress', {'putChunk','read'})
+        missing = check_acks(progress, sample)
+        return dict(runId=meta['runId'], complete=not missing, missing=missing)
+
     results = []
+    project = None
     for case in plan['cases']:
         key = case['id']
-        r = receipt(key)
+        r, proof = event(key, {'export'} if key == 'B07' else {'read'})
         blocked = r.get('blocked','')
         observed = r.get('observed')
-        if not blocked:
+        if blocked:
+            require(isinstance(blocked, str) and observed is None and 'artifact' not in r, '受限回执含实测')
+        elif key in ('B01','B07'):
+            data = download(key, r['artifact'], lambda name: receipt(name)[0])
+            proof['artifactSha256'] = sha(data)
             if key == 'B01':
-                observed = baseline(r['snapshot'])
-            if key == 'B07':
-                observed = archive(folder/'project.zip', r['projectId'], plan['input']['marker'])
-        results.append(dict(id=key, runId=r['runId'], evidence=r['evidence'], blocked=blocked, observed=observed))
+                require(r['readSession'] != r['writeSession'] and all(isinstance(r[k], str) and r[k].strip()
+                        for k in ('readSession','writeSession')),
+                        '需要新会话独立回读')
+                imports, digest = receipt('import')
+                require(imports['inventorySha256'] == inventory and roles.get(imports['action']) == 'commit'
+                        and type(imports['seq']) is int and g['seq'] < imports['seq'] < r['seq']
+                        and isinstance(imports['log'], str) and imports['log'].strip(), '导入回执错位')
+                snapshot = json.loads(data)
+                project = check_import(imports, sample, snapshot)
+                proof['importSha256'] = digest
+                observed = baseline(snapshot)
+            else:
+                require(project and r['projectId'] == project, '导出项目与 B01 不同')
+                observed = archive(BytesIO(data), project, plan['input']['marker'])
+        elif key in ('B08','B09'):
+            require(roles.get(r['injectionAction']) == 'inject', '未声明隔离注入动作')
+        results.append(dict(id=key, runId=r['runId'], evidence=proof, blocked=blocked, observed=observed))
+
+    audit, audit_proof = event('audit', {'audit'})
+    count = audit['dispatchCount']
+    require(audit['dispatchDisabled'] is True and (count is None or
+            (type(count) is int and count == 0 and audit['counter'] == 'durable-before-dispatch')),
+            '派发计数异常或派发边界不明')
+    formal, digest = receipt('formal')
+    if formal.get('blocked'):
+        release = dict(blocked=formal['blocked'], receiptSha256=digest)
+    else:
+        business = [a for a in platform['actions'] if a['role'] == 'business']
+        by_name = lambda rows: sorted(rows, key=lambda a:a['name'])
+        require(all(isinstance(formal[k], str) and formal[k].strip() for k in ('slugAlias','storageAlias','buildSource'))
+                and formal['slugAlias'] != meta['target'] and formal['storageAlias'] != platform['storageAlias']
+                and set(actions(formal).values()) == {'business'}
+                and by_name(formal['actions']) == by_name(business), '正式版目标、存储、业务动作或临时入口异常')
+        release = dict(target=formal['slugAlias'], receiptSha256=digest)
     return dict(**meta, environment='muse-isolated', guard=guard, dispatchScope='application',
-                dispatchCount=audit['dispatchCount'], platformDispatchCount=None, dispatchEvidence=audit['evidence'],
-                results=results)
+                dispatchCount=count, platformDispatchCount=None, dispatchEvidence=audit_proof,
+                release=release, results=results)
 
 
-if __name__ == '__main__':
-    if sys.argv[1:] == ['selftest']:
+def main():
+    if sys.argv[1:] in (['selftest'], ['rehearse']):
         sample = ROOT/'docs/reference-data.json'
         config = load(ROOT/'verification/fixtures/input.json')
         expected = load(ROOT/'verification/expected/results.json')
         require(sha(sample.read_bytes()) == config['sha256'], '样本文件摘要不符')
         observed = baseline(load(sample))
         require(observed == expected['B01'], '固定样本与 B01 标准不符')
-        print(json.dumps(dict(source='sample-only', shots=len(observed['seconds']),
+        if sys.argv[1] == 'rehearse':
+            print(json.dumps(rehearse(load(sample))))
+            return
+        print(json.dumps(dict(source='sample-only', suite=suite_hash(), shots=len(observed['seconds']),
                               seconds=sum(observed['seconds']), chosen=observed['chosen'],
                               files=observed['files'], sha256=config['sha256'])))
         sys.exit(0)
-    if len(sys.argv) != 4 or sys.argv[1] not in ('prepare','collect'):
-        sys.exit('用法 python3 verification/scripts/sidechat.py selftest 或 prepare|collect 计划.json 目录')
-    plan = load(Path(sys.argv[2]))
-    require(plan['environment']=='muse-isolated' and plan['revision']==load(ROOT/'version.json')['revision']
+    if len(sys.argv) != 4 or sys.argv[1] not in ('prepare','collect','preflight','pending'):
+        sys.exit('用法 python3 verification/scripts/sidechat.py selftest|rehearse 或 prepare|preflight|pending|collect 计划.json 目录')
+    plan = json.load(sys.stdin) if sys.argv[2]=='-' else load(Path(sys.argv[2]))
+    require(plan['suite']==suite_hash() and plan['environment']=='muse-isolated' and plan['revision']==load(ROOT/'version.json')['revision']
             and plan['input']==load(ROOT/'verification/fixtures/input.json')
             and plan['cases']==load(ROOT/'verification/scenarios/cases.json'), '计划不是当前版本的隔离验证计划')
+    require(sha((ROOT/'docs/reference-data.json').read_bytes()) == plan['input']['sha256'], '样本文件摘要不符')
     meta = {k:plan[k] for k in ('revision','suite','target','build','runId')}
     meta['sampleSha256'] = plan['input']['sha256']
     if sys.argv[1]=='prepare':
         prepare(plan, Path(sys.argv[3]), meta)
     else:
-        print(json.dumps(collect(plan, Path(sys.argv[3]), meta), ensure_ascii=False, indent=2))
+        result = collect(plan, Path(sys.argv[3]), meta, sys.argv[1])
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if sys.argv[1] == 'pending' and not result['complete']:
+            sys.exit(2)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile) as error:
+        sys.exit('附件核验失败 ' + str(error))

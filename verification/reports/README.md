@@ -1,26 +1,50 @@
-# 后台回执格式
+# 后台回执协议 · 1.0.12
 
-只传脱敏别名。每份 JSON 顶层均带本轮 operations.json 中的 revision、suite、target、build、runId、sampleSha256。先在动作内核对目标和构建，再回传实际值。每份回执 evidence 均须能定位本轮私有动作日志、原始文件或独立查询。不要附真实作品、令牌、私有地址。旁聊保存原件，报告只填脱敏引用。
+文件均在本轮私有 receipts/ 内。执行电脑保留原始脱敏 JSON 和动作日志。禁止写入真实作品、账号、链接、路径、密钥或平台内部标识。所有摘要均用小写十六进制 SHA-256。只读平台资料来自宿主实际清单。空间业务结果须由真实动作产生。若平台不返回完整元信息，可由执行电脑在保存时加上已核实的运行标识和日志引用，保留原始来源，禁止改动业务结果。
 
-例如 B03.json 的构造方式如下，变量均取自本轮实际动作。生成文件要存为 JSON。operations.json 的 observedKeys 只列字段名，标准答案不发送给工作台。
+## 共同字段
+
+每个回执及回读分片都含 input/operations.json 的 revision、suite、target、build、runId、sampleSha256，六项必须完全一致。target 始终为副本别名，build 是同源产品构建号。环境为 muse-isolated，与运行脚本的电脑无关。
+
+guard、progress、import、B01 至 B11、audit 还带四个字段。以下用 JavaScript 对象表示字段组合，存盘时用 JSON，不含注释。
 
 ```js
-const receipt = {
-  revision, suite, target, build, runId, sampleSha256,
-  evidence: conflictLogAlias,
-  observed: {
-    staleRejected: conflictResult.rejectedAsStale,
-    story: reopenedProject.story,
-    history: savedVersions.length
-  }
+const event = {
+  ...meta,                    // 六个共同字段
+  inventorySha256,            // 本轮 platform.json 文件原始字节的摘要
+  action,                     // 本次实际调用名
+  seq,                        // 本轮递增正整数，可跳号
+  log                         // 可回查的私有日志别名
 }
 ```
 
-- guard.json 填 private、isolated、empty、dispatchDisabled 四个实际布尔值和 evidence。检查前置，不做业务写入。只有四项均为 true 且授权已核对才能执行。
-- audit.json 填 dispatchDisabled、dispatchCount 和 evidence。dispatchCount 只统计工作台本轮实际外发次数，缺计数器填 null。dispatchDisabled 结束时仍须为 true。
-- B01.json 填 snapshot，内容为重开后独立导出的 tables 和 files，结构参照 docs/reference-data.json。必须使用回读文件的实际字节或可还原字节的 Base64，不能复制输入。缺原件标受限。
-- B07.json 填 projectId，即副本内 A 的实际 ID。原始小样本单片 ZIP 放同目录 project.zip，按导出规范逐项校验。检查脚本只在内存读取，限定 256 项、解压后共 16 MiB，此限制只针对固定验证样本。
-- 其余场景填 observed。下表规定实际数据字段，精确比较类型、数组顺序和全部字段。状态名称按表规范化。无法执行时保留同编号文件，填具体 blocked 及 evidence，observed 保持 null，不写预测值。依赖缺失的后续项同样标受限，仍可做独立的纯逻辑检查。
+收集器按文件原始字节计算 receiptSha256，连同 action、seq、log 生成结构化 evidence。不得自行填写汇总证据。先按下列顺序完成只读预检，写入时持续检查清单、能力及授权有无变化。
+
+## 平台与预检
+
+- platform.json 含共同字段、kind 为 fullstack、slugAlias 等于 target、createdAt 为平台创建时间（含时区且不晚于计划）、buildSource 为构建依据、storageAlias 为独立存储别名、isolationEvidence 为可查的隔离证据。shared、publicWebRead、externalDispatch 均为 false，connectors 为空数组。未知不能填 false。保存后固定字节，将文件摘要交给后续动作绑定。
+- actions 是完整动作数组，每项含实际 name、非空参数 schema 对象与 role。业务动作记为 business，副本另有 inspect、begin、putChunk、commit、read、export、audit，可选 inject。名称唯一，职责可有多条。实际平台参数和角色映射须可复核。禁止隐藏额外动作或把注入标作业务。业务层和正式版共用，临时封装只存在于副本。
+- guard.json 为 inspect 事件，storageAlias 与平台一致，private、isolated、empty、dispatchDisabled 均为 true。counts 为样本 tables 每个表名对应的实际整数计数，含空表，全部为零。运行与审计元数据不计业务表。客户端声明、回显摘要或布尔值都不足以独立证明隔离，须复核平台来源和存储边界。
+
+## 会话导入
+
+1. begin 绑定六个共同字段和 manifestSha256。当清单或目标变化时拒绝沿用会话。input/begin.json 含 manifest，按 UTF-8、键递归排序、无空白分隔符序列化后计算摘要。manifest.tablesSha256 对应 input/tables.json 原始字节，按文件参数传输，不要重新格式化。manifest.files 按文件 ID 给出 size、sha256、chunks。先校验表摘要，再分片暂存，提交前不写业务库。
+2. putChunk 收到每份 file-*.json，核对本轮、清单、id、从 1 开始的 index、total、base64 解码后 sha256 和清单对应摘要。每片 24576 字节，末片可短。相同片重复成功且不增加记录，同位置内容冲突必须拒绝并停测。顺序可乱，每次返回确认对象，字段恰为 id、index、sha256、duplicate 布尔值、missing（该文件尚缺的序号升序数组）。断线先查询会话拿回完整确认历史，只补缺片。在提交前保存 progress.json，使用 putChunk 或 read 事件，加 manifestSha256、接收方实际计算的 tablesSha256 和 acks 确认历史。运行 pending 检查后再决定是否提交。未知是否已写入时不得直接重发提交。
+3. commit 必须在所有文件大小、总摘要、分片和表引用校验通过后原子提交。唯一键为会话加 importRound。相同轮次重试只返回原回执。主动再导入同样本用第 2 轮，两轮都要走产品导入逻辑。收集两次真实提交日志并按顺序记录到 import.json，事件指向第二次 commit，含 manifestSha256、tablesSha256、按发生顺序排列的 acks 数组、commits 数组。每项含 importRound（依次为 1、2）、committed 为 true 和 idMap。idMap 结构为表名 → 源 ID → 实际 ID，每张非空表必须完整，未换 ID 也列出。两次映射一致，所有引用转换为实际 ID。新会话独立回读后核对表计数、ID 集合和关联。
+
+## 回读与导出
+
+B01.json 至 B11.json 依次记录最后的独立 read 事件，B07 用 export。B01 与 B07 均先取原始字节的 artifact 清单，再逐片取回。artifact 含整数 size、总 sha256 和按顺序排列的每片摘要字符串数组 chunks。每个分片按下列结构保存为 B01-1.json、B01-2.json 等，B07 同理。
+
+```js
+const part = { ...meta, id, index, total, sha256, base64 }
+```
+
+id 为 B01 或 B07。按解码字节计算摘要，片长与导入相同，末片可短。文件缺失只重取原编号，冲突或总摘要不符停止。若宿主动作无法承载当前片长，先记受限并报告实测大小。固定验证样本单个回读对象最多 16 MiB，单份 JSON 回执最多 1 MiB。
+
+- B01 另填 writeSession 和 readSession 两个不同的会话别名。对象为重新打开后独立导出的 UTF-8 JSON，含 tables 与 files，每个原件含 id、base64，结构见 docs/reference-data.json。只读查询新会话不能证明 UI 重开。另记实际 UI 操作证据。
+- B07 另填实际 projectId，与 B01 映射一致。对象为产品单片导出的原始 ZIP 字节，禁止重打包。检查器在内存中还原 ZIP，核对清单、原件、镜头、节点方向与 B 项目标记。固定样本限 256 项、解压后共 16 MiB。
+- 其余场景填 observed，按下表精确比较类型、数组顺序和全部字段。B08、B09 实测须另带 injectionAction 指向清单的 inject。无注入能力或依赖缺失时仍保留同编号的独立核查回执，填写 blocked 说明和 observed 为 null，不能附实测值。缺乏安全的核查入口则停止，整轮填 backend.blocked。拒绝必须给出真实业务原因，网络错误和权限拒绝不能当业务校验通过。
 
 | 场景 | 回读内容 |
 |---|---|
@@ -34,4 +58,8 @@ const receipt = {
 | B10 | frames 为半开区间 end 减 start 再扣与下一段重叠的总帧数，按整数帧核算。rejected 依次为首段 end 改为 25、只留第二段而仍要求两源且目标改为 24 帧、原单目标改为 45 帧的拒绝结果 |
 | B11 | eligible 为 seconds 数组每项能否开启智能长视频的布尔值。本项只核时长门槛，自动规划与固定时长委托另验 LV20 |
 
-脚本按文件名收集场景，禁止调换回执。拒绝必须有对应业务原因，网络错误、无权限和动作不存在不能当作业务校验通过。直接提供等效标准化回执时可用 `node verification/scripts/verify.mjs --template 计划.json` 生成空表，仍须以独立读取和原始证据为准。脚本核对记录与差异，无法替人证明宿主证据的真实性。
+## 最终审计
+
+- audit.json 为最后的只读 audit 事件。dispatchDisabled 必须仍为 true。应用派发计数 dispatchCount 须为实际整数 0，对应 counter 为 durable-before-dispatch，记录来自外发前独立持久化计数器。无法统计时填 null 并解释，应用项受限。不能仅统计任务表。平台派发计数保持 null。
+- formal.json 含共同字段和实际正式版 slugAlias、storageAlias、buildSource、actions。正式版与副本共用业务构建，两者平台构建记录分别保留。两个别名均须与副本对应别名不同。按动作名对照完整正式清单与副本 business 子集，名称、角色、参数 schema 均须一致。禁止临时入口、验证样本和外部联调残留。无权访问正式版时只交共同字段和 blocked 原因，不授予额外权限。
+- 同一轮的观测报告旁必须有 receipts/，保留平台快照和授权依据供人工回查。任何附件丢失、摘要错位或改写观测都不能判通过。若无法完整复核，按验证入口报告未测项与实际限制。

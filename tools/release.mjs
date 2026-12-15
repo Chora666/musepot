@@ -25,9 +25,13 @@ const bundle = join(out, name + '.md');
 git('archive', '--format=zip', '-o', zip, tag);
 // The side chat needs only the offline verifier and the fictional sample.
 const backend = name + '-Backend.zip';
-git('archive', '--format=zip', '-o', join(out,backend), tag, 'version.json', 'LICENSE',
+const start = `# MusePot V1.0 · 后台验证 ${version}
+
+请先读 [验证入口](verification/README.md)，执行第 1 步的离线样本自检和分片演练，按[能力核对稿](verification/host-adapter/ASK-MUSE.md)返回脱敏 Markdown。只收到这个包时不创建空间、不安装、不写入工作台、不生成。后续空间验证须另获相应授权。
+`;
+git('archive', '--format=zip', '-o', join(out,backend), '--add-virtual-file=README.md:'+start, tag, 'version.json', 'LICENSE',
   'docs/reference-data.json', 'docs/feature-map.md', 'ACCEPTANCE.md',
-  'verification/README.md', 'verification/fixtures', 'verification/scenarios',
+  'verification/README.md', 'verification/host-adapter/ASK-MUSE.md', 'verification/fixtures', 'verification/scenarios',
   'verification/expected', 'verification/scripts', 'verification/reports');
 writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root }));
 
