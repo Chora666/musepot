@@ -63,7 +63,9 @@ html[data-musepot="paper"] .v-shot { background: #EBE4CD; border: 1px solid #B5B
 .btn.primary:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ps-hard); }
 ```
 
-不得加入：四角取景框或角标、齿孔或侧边竖线条、撕纸锯齿边、指针光晕、画布暗角、漂浮微尘、画布角落的标语和吉祥物印章。
+右上角的画布导航器以带矩形的取景框作功能图标，展开后缩略图与四个操作共用一块面板，详见 HANDOFF 的 MP-081。
+
+不得加入：装饰性四角取景框或角标、齿孔或侧边竖线条、撕纸锯齿边、指针光晕、画布暗角、漂浮微尘、画布角落的标语和吉祥物印章。
 
 ---
 
@@ -78,7 +80,8 @@ html[data-musepot="paper"] .v-shot { background: #EBE4CD; border: 1px solid #B5B
 
 @media (min-width: 768px) and (pointer: fine) {
   .canvas-frame .canvas-tools :is(.icon-btn, .canvas-action),
-  .canvas-frame .canvas-zoom :is(.icon-btn, .canvas-fit) { height: 36px; min-height: 36px; }
+  .canvas-frame .canvas-context .link-guide .btn,
+  .canvas-frame .canvas-zoom :is(.icon-btn, .nav-controls button) { height: 36px; min-height: 36px; }
   .canvas-frame .canvas-tools .icon-btn, .canvas-frame .canvas-zoom .icon-btn { width: 36px; }
 }
 ```

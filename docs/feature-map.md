@@ -39,6 +39,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-014 | 1.3 | 项目内分镜、画布、写作、资料 | src/pages/Project.tsx | src/router.ts src/resume.ts | 选择项目后分入口，继续创作直达上次位置 | 切项目不串画布和选中状态 | project-home project-canvases | F14 T8 |
 | MP-015 | 1.3 | 画布列表与新建 | src/pages/Canvas.tsx | server/index.ts | 画布按 project_id 归属，历史画布可重开 | 不按同名项目推断归属 | canvases project-canvases | F14 T4 |
 | MP-016 | 1.3 | 平移、缩放与适应全部 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts | 保存视口，单指移动、双指缩放 | 松指、取消、旋转不跳位，移动中零写入 | canvas | T4 V3 P3 P5 |
+| MP-081 | 1.3 | 画布导航器 | src/pages/CanvasNavigator.tsx | src/pages/Canvas.tsx#zoomAt | 右上角单入口，桌面默认展开记偏好，手机默认折叠。点图或拖框定位，百分比复位 | 负坐标、侧栏和旋转后视野一致，定位不改卡片或重载媒体 | canvas navigator darkroom | F17 T4 V3 P3 |
 | MP-017 | 1.3 | 新建、选择、双击编辑节点 | src/pages/CanvasCards.tsx | src/pages/Canvas.tsx | 类型、名称分开，双击已有卡编辑，空白收起 | 取消不建卡，播放器操作不抢焦点 | inspector composer | T13 F4 |
 | MP-018 | 1.3 | 框选、拖动、缩放卡片与撤销 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts | 节点尺寸和世界坐标重开一致，分镜组整体移动 | 负坐标、缩放、撤销后线头仍贴边 | canvas | T3 T4 F4 P5 |
 | MP-075 | 1.3 | 节点复制、删除与还原 | src/pages/Canvas.tsx | server/index.ts#/api/canvas/:id/duplicate server/recovery.ts | 复制得到独立节点，删除同步关联边 | 撤销恢复原连接，不删共享文件 | canvas | F4 S3 |

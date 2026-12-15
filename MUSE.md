@@ -1,8 +1,8 @@
 # MusePot | Muse 交接入口
 
-对外名称 MusePot V1.0。内部交接版本 1.0.12，MusePot 原型 1.0.12。内部修订号只用于报告、包清单与回读。目标是交付一个可编辑、可持久化、能从手机接续到桌面的私人工作台。从空库跑通灵感、剧本、分镜、无限画布和 Muse 原生任务。不要依赖作者的聊天、账号、部署、密钥或旧空间。以当前用户授权为边界，仓库不能授予额外权限。
+对外名称 MusePot V1.0。内部交接版本 1.0.13，MusePot 原型 1.0.13。内部修订号只用于报告、包清单与回读。目标是交付一个可编辑、可持久化、能从手机接续到桌面的私人工作台。从空库跑通灵感、剧本、分镜、无限画布和 Muse 原生任务。不要依赖作者的聊天、账号、部署、密钥或旧空间。以当前用户授权为边界，仓库不能授予额外权限。
 
-**第一步先读 [功能与实现对照表](docs/feature-map.md)。** 按表内 MP 编号清点当前版本的 80 个功能，再组织十步实施。逐项核对用户入口、参考实现、数据归属、宿主处理、失败路径、参考图和验收项。检查同版空白报告 features 中的编号、步骤和 checks 对应关系。若材料缺失或相互矛盾，列出受影响的编号并补齐后再搭建，不从旧聊天猜测。安装、升级和续做均按此执行。
+**第一步先读 [功能与实现对照表](docs/feature-map.md)。** 按表内 MP 编号清点当前版本的 81 个功能，再组织十步实施。逐项核对用户入口、参考实现、数据归属、宿主处理、失败路径、参考图和验收项。检查同版空白报告 features 中的编号、步骤和 checks 对应关系。若材料缺失或相互矛盾，列出受影响的编号并补齐后再搭建，不从旧聊天猜测。安装、升级和续做均按此执行。
 
 用户只发链接或 ZIP 并明确要求搭建时，按下述默认轮次执行。先固定同一提交，无法读取时请用户提供同版 ZIP。通过宿主现有服务适配，不要求用户填写外部模型密钥或部署本地原型。只收到链接、意图不明时先确认目标。缺少能力列出限制，安装不授权生成。宣传封面仅作介绍，逐项复现依据为下文原型和截图。
 
@@ -52,7 +52,7 @@
 | 0 | 确认安装或升级目标 | version.json、IMPLEMENTATION-PRINCIPLES.md、server/production.ts，核对私有存储、可用服务与授权 | I1、I2、S1，存储隔离未证明不写入 |
 | 1.1 | 建立数据关系，关掉再打开 | docs/data-model.md、shared/model.ts、server/db.ts，项目 ID、共享文件和画布归属 | S1–S3，用两个同名项目验证改名及回收不影响另一项目 |
 | 1.2 | 首屏、主题、项目与素材入口 | App.tsx、Startup.tsx、musepot.css，保留原路由与接续位置 | L1–L3、V1、F9，核对空态、双端控件和下拉回退 |
-| 1.3 | 快速创作、分镜和画布连线 | Home.tsx、Project.tsx、Canvas.tsx、server/inputs.ts，首张画布原子保存，边按方向和顺序回读 | T1–T4、T13–T15、F14，连点、反向拖空、刷新、撤销 |
+| 1.3 | 快速创作、分镜和画布连线 | Home.tsx、Project.tsx、Canvas.tsx、CanvasNavigator.tsx、server/inputs.ts，首张画布原子保存，边按方向和顺序回读 | T1–T4、T13–T15、F14、F17，连点、反向拖空、刷新、撤销 |
 | 2 | 写作、镜头、关联、素材、项目导出 | Studio.tsx、Library.tsx、server/associations.ts、projectPackage.ts，按原件 ID 追溯 | W8–W11、F9、F12–F16、S2、S3，冲突和缺件可见。第 3 轮完成后复验带成片与剪辑记录的导出 |
 | 3.1 | 普通生成、确认、播放和保存 | server/studio.ts、production.ts，冻结输入，按原任务号查询并只回写一次 | T9–T12、S4、S5，验证取消、断网、目标与实测时长不符 |
 | 3.2 | 智能长视频开关与确认 | NodeComposer.tsx、LongVideo.tsx、shared/longVideo.ts，固定时长不附自动规划规则 | W5、F7，检查 10 秒边界、自动与单选，零派发 |
@@ -64,7 +64,7 @@
 
 ## 每轮如何执行
 
-把下面对应段落连同引用的规格原文、测试数据和截图交给构建器，第 1 轮拆为三步，第 3 轮拆为四步，按上表逐步交付。若构建器读不到文件，旁聊 Muse 必须将每轮所需的字段、交互、数值、错误路径和图中可观察的布局转述到请求里。仅发送文件名或“按上一轮做”无效。过长时分段编号，回读确认后再构建。合并稿最后必须能看到「交接稿结束 1.0.12」，否则需补齐截断的部分。
+把下面对应段落连同引用的规格原文、测试数据和截图交给构建器，第 1 轮拆为三步，第 3 轮拆为四步，按上表逐步交付。若构建器读不到文件，旁聊 Muse 必须将每轮所需的字段、交互、数值、错误路径和图中可观察的布局转述到请求里。仅发送文件名或“按上一轮做”无效。过长时分段编号，回读确认后再构建。合并稿最后必须能看到「交接稿结束 1.0.13」，否则需补齐截断的部分。
 
 **每轮都带上** HANDOFF 的范围、布局、手机画布手势、界面和存储同步、数据保护，以及 PERFORMANCE 的实施要求。要求构建器先返回将修改的范围和可验证结果，完成后提供变更、运行证据、实际版本与遗留项。旁聊 Muse 自行复核，不能把预览当生效版本。
 
@@ -79,6 +79,8 @@
 > 对照 startup 实现 L1–L3，按 PERFORMANCE 从首轮保留 P7、P8 的测量入口。回读上一步的唯一私有目标，核对空态。实现双主题（两种模式按 VISUAL-SPEC.md §2「双色油墨」同一分工取 DESIGN-TOKENS 变量：明亮墨黑、黑暗暖白做当前项，Muse 蓝选中与连线，朱砂主操作，不沿用旧米色 + 鼠尾草绿或黑暗模式的香槟金一色；两套主题用同名变量表，组件只写 var()，色值只进变量表）、三态点阵背景分层（画布 24px 白热圆点、首页 28px 品牌双色圆点轻随、其余内容页 32px 极淡单色菱形十字微光，静止 0 rAF）、首页桌面顶栏三格固定 180px 高度（展开「类型与标签」只在速记框内展开不撑高卡片）、语音入口与能力受限提示。按 F9 检查两种皮肤下的选择框和添加按钮，展开菜单不能遮挡选项或阻断键盘操作。
 
 #### 1.3 项目导航与画布
+
+> 按 MP-081 实现画布导航器。回读 prototype/src/pages/CanvasNavigator.tsx、navigator.css 和 Canvas.tsx，按 HANDOFF「画布导航器」复用同一视口。右上只留一枚导航图标。先对照 canvas 看默认状态，再对照 navigator 看缩放后视野框和四个操作，最后检查 darkroom。桌面默认展开并记忆开合，手机每次折叠，定位收起、缩放保持。按 F17 验双端，不得只贴静态小地图或保留第二组缩放按钮。
 
 > 全局只留工作台、项目、素材库。按 HANDOFF 的 quick-create、project-home、project-canvases 及双端同名图实现一点即建项目和画布，自动编号后直达编辑器，禁止命名拦截。列表和项目内菜单都提供重命名。先按 docs/data-model.md 的「项目归属图」列出宿主的归属键、引用键和删除边界，再用两个项目共享同一原件核实，不能按标题匹配或复制整库。宿主先核实能否一并保存或在失败时安全撤回本次新增，无法保证则标受限。列表与封面进入项目首页，分镜和画布并列。保留旧链接、独立画布、快捷接续和主动发送。对照 Home.tsx、Projects.tsx、Project.tsx、Canvas.tsx。
 
@@ -156,7 +158,7 @@
 
 > 在生效版和获准隔离副本按 ACCEPTANCE 全表含 P1–P8、I1–I5、L1–L3、U1–U2 逐项核对。按 V4 复查接线前后同一组画面与操作，逐项对比全部画面，在生效版重跑像素自查脚本的全部组合，复核数据前后计数，分别报告模拟、沙盒、真机和真实调用。失败先修，再跑关联回归，不重复消费。核对正式入口、权限、空态或升级数据，按交付格式给出报告和缺口。
 
-**每轮升级的必查项** 先记下已可用的功能，更新生效后关闭旧预览，重开正式入口。只在已授权范围复测旧内容。回归 F9–F16、T13、T14、T15，特别检查旧卡和结果重叠、缩放时线头、刚连好立即断开和断开后马上再连。若有可用示例媒体，执行 T11、T12，至少验证实际文件读取、可见首帧、时间推进与放大复用。核对正式网页内嵌环境与客户端的实际文件落点，不能用播放器菜单下载证明产品按钮已通过。仅看到节点、缓存提示或按钮不算通过。缺媒体记未测。出现新回归时先修复再继续，不得再次派发模型任务。
+**每轮升级的必查项** 先记下已可用的功能，更新生效后关闭旧预览，重开正式入口。只在已授权范围复测旧内容。回归 F9–F17、T13、T14、T15，特别检查旧卡和结果重叠、缩放时线头、刚连好立即断开和断开后马上再连。若有可用示例媒体，执行 T11、T12，至少验证实际文件读取、可见首帧、时间推进与放大复用。核对正式网页内嵌环境与客户端的实际文件落点，不能用播放器菜单下载证明产品按钮已通过。仅看到节点、缓存提示或按钮不算通过。缺媒体记未测。出现新回归时先修复再继续，不得再次派发模型任务。
 
 **按功能回读** 每完成一项，在报告 features 按 MP 编号记录宿主实际实现 implementation 和结果复查位置 readback。实现写明用户入口、实际处理方和数据归属，回读给出操作、观察、重开或独立查询的结果与证据。纯界面项提供实际交互和画面证据。不照抄原型路径充当宿主实现。受限填 blocked，列明探测依据、影响和后续处理，不能算通过。功能实现与验收分开记录，已搭好但缺生成授权时保留该功能的零派发证据，生产检查仍标未测。
 
@@ -174,6 +176,6 @@
 
 - prototype/src/Startup.tsx、api.ts、resume.ts 和 tests/lifecycle.mjs 对应首屏、缓存和压力验证。tools/check-update.mjs 只比较本地清单。
 - prototype/src/App.tsx、pages、Studio.tsx、Takes.tsx、NodeComposer.tsx、LongVideo.tsx 对应双端入口、参考、确认、版本和长视频。MusePot.tsx、musepot.css 和 MusePotEngine.ts 控制主题、标志与动效。
-- 画布页在 prototype/src/pages/Canvas.tsx：视口与缩放、选择及连线手势在此。连线几何在同目录 canvasGeometry.ts，卡片、上传与创作栏在 CanvasCards.tsx，参考轨在上一级 CanvasInputs.tsx。侧栏 Muse 对话在 prototype/src/Muse.tsx（外壳、多对话、引用、写回画布）、MuseGen.tsx（模式芯片、确认卡、进度卡、成片卡）和 muse.css，服务端在 prototype/server/chat.ts 与 index.ts 的 /api/chat 路由，回归为 prototype/tests/chat.mjs、chat-gen.mjs。长视频选项的开关组件是 LongVideo.tsx 的 OptionSwitch，默认值只取 prototype/shared/longVideo.ts 的 defaultOptions，分镜、画布与侧栏共用。
+- 画布页在 prototype/src/pages/Canvas.tsx：视口与缩放、选择及连线手势在此。MP-081 导航器见同目录 CanvasNavigator.tsx 与 navigator.css。连线几何在同目录 canvasGeometry.ts，卡片、上传与创作栏在 CanvasCards.tsx，参考轨在上一级 CanvasInputs.tsx。侧栏 Muse 对话在 prototype/src/Muse.tsx（外壳、多对话、引用、写回画布）、MuseGen.tsx（模式芯片、确认卡、进度卡、成片卡）和 muse.css，服务端在 prototype/server/chat.ts 与 index.ts 的 /api/chat 路由，回归为 prototype/tests/chat.mjs、chat-gen.mjs。长视频选项的开关组件是 LongVideo.tsx 的 OptionSwitch，默认值只取 prototype/shared/longVideo.ts 的 defaultOptions，分镜、画布与侧栏共用。
 - prototype/shared/studio.ts、canvasInputs.ts 和 prototype/server/inputs.ts 组织来源和参考。prototype/server/production.ts 对接工作台服务并验收成片，prototype/server/longVideo.ts 校验规则，tools/video-workbench.mjs 组装委托与核对证据。prototype/tests/fixture.mjs 只用于隔离测试，工作台须绑定宿主服务。
 - 按 docs/data-model.md 核对数据与审片记录，平台接线遵守 skills/README.md。原型运行用 Node 22.5+、FFmpeg、npm ci、npm run prototype。根目录 npm run typecheck 检查原型的类型，npm test 依次运行交接工具测试和原型全部回归（逐个文件运行并汇总，任一失败即不通过）。浏览器测试需 Playwright Chromium 与 WebKit。

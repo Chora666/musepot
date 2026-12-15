@@ -5,7 +5,7 @@
  * 返回并打印一份 JSON 报告。把每次运行的页面、皮肤、宽度和 summary 记进进度账本 progress 的 evidence。
  *
  * 可选参数：再次调用 musepotPixelAudit({toolbar, selected, accent}) 指定自己的选择器。
- *   toolbar  画布顶栏容器，默认 '.canvas-tools'；缩放条默认 '.canvas-zoom'
+ *   toolbar  画布顶栏容器，默认 '.canvas-tools'；导航器默认 '.canvas-zoom'
  *   selected 选中的画布卡，默认 '.node.sel'
  *   accent   选中色，默认读 --ps-select（两种皮肤都是 Muse 蓝，明亮 #006FF0、黑暗 #3B8BFF），没有时读 --accent
  * 规则出处：HANDOFF.md「布局与风格」、visual-spec/VISUAL-SPEC.md §1–§2、ACCEPTANCE.md V1、V4。
@@ -94,7 +94,7 @@
       .filter(b => /明亮|黑暗|明暗|light|dark|theme/i.test((b.getAttribute('aria-label') || '') + (b.getAttribute('title') || ''))).map(name) : [];
     add('R5', '画布顶栏不放明暗切换', themeIn, toolbar ? '' : '未测');
 
-    // R6 顶栏与缩放条图标按钮等高：桌面 36px，触屏 44px
+    // R6 顶栏与导航器图标按钮等高：桌面 36px，触屏 44px
     const coarse = matchMedia('(pointer: coarse)').matches;
     const want = coarse || innerWidth < 768 ? 44 : 36;
     const buttons = [toolbarSel, zoomSel].flatMap(sel => [...document.querySelectorAll(sel + ' button')]).filter(visible).filter(b => b.querySelector('svg'));

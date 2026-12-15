@@ -146,8 +146,6 @@
 .v-compare {display:flex;gap:12px}
 .v-compare figure {margin:0;flex:1;text-align:center}
 .v-compare img {height:auto;border-radius:var(--r);aspect-ratio:16/9}
-.zoom-value {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px}
-.canvas-zoom .canvas-fit {order:2}
 .v-import,.v-origin {display:flex;align-items:center;gap:8px;min-width:0}
 .v-import {width:100%;padding:10px 0;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
 .v-sources {display:flex;align-items:center;gap:10px}
@@ -216,16 +214,11 @@
   .v-controls {gap:3px}
   .v-controls .btn {padding:0 7px}
   .v-roles button {padding-inline:8px}
-  .zoom-value svg {display:none}
 }
 @media(max-width:510px) {
-  .canvas-zoom .canvas-fit span,.node-actions .pick-target {display:none}
-  .canvas-zoom .canvas-fit svg {display:block}
-  .canvas-zoom .canvas-fit {width:44px}
-  .canvas-zoom .zoom-value {display:none}
+  .node-actions .pick-target {display:none}
 }
 @media(max-width:365px) {
-  .canvas-zoom .zoom-out,.canvas-zoom .zoom-in {display:none}
   .canvas-strip {padding-inline:4px}
   .node-actions .btn {padding-inline:4px}
   .node-actions {gap:2px}

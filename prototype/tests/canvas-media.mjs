@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import { once } from 'node:events';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -99,10 +100,10 @@ try {
         assert.equal(await mode.inputValue(),'全能参考');
         assert.equal(await page.getByLabel('提示词',{exact:true}).inputValue(),'让镜头继续向前');
         await button('关闭',inspector).click();
-        await button('适应全部').click();
+        await fitCanvas(page);
         video=await drag(source,-150,272,'视频');
         await card(video).locator('.clip-view').waitFor();
-        await button('适应全部').click();
+        await fitCanvas(page);
         await capture('linked-player');
         await button('播放视频',card(video)).click();
         await card(video).locator('video').evaluate(v=>v.play());
@@ -158,7 +159,7 @@ try {
         assert.equal(await mode.inputValue(),'全能参考');
         await capture('linked-generation');
         await button('关闭',inspector).click();
-        await button('适应全部').click();
+        await fitCanvas(page);
         await card(video).locator('.clip-view').waitFor();
       }
       console.log('PASS linked generation, video, reload',width);

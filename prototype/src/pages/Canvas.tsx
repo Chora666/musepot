@@ -27,6 +27,7 @@ import { dismissHints, pushUndo, toast } from '../ui-store';
 import { GEN_MODES } from '../../shared/labels';
 import type { Canvas, CanvasEdge, CanvasNode, GenInput, GenTask, Project, ResumePoint, Shot, SourceFields, Take, Viewport } from '../../shared/model';
 
+import { CanvasNavigator } from './CanvasNavigator';
 import { type Box, cardMinimum, wire, wirePath, previewPath } from './canvasGeometry';
 import { CanvasAction, CanvasTitle, NodeCaption, TextHeading, TextBody, uploadedData, GenerationFrame, NodeBody, MediaComposer, EdgeInspector, cardType, nextTitle, remixData, isVideoMode, generationUnavailable, NODE_TYPES } from './CanvasCards';
 
@@ -111,6 +112,7 @@ export function CanvasPage({ id }: { id: string }) {
   });
   const [vp, setVpState] = useState<Viewport>(session.viewport??{x:40,y:80,zoom:1});
   // 拖动起点读取最新视口：上一次平移的最后一步可能尚未渲染。
+  const [navigating,setNavigating]=useState(false);
   const liveVp = useRef(vp);
   const setVp = useCallback((next: Viewport | ((v: Viewport) => Viewport)) => {
     liveVp.current = typeof next === 'function' ? next(liveVp.current) : next;
@@ -189,18 +191,18 @@ export function CanvasPage({ id }: { id: string }) {
   const cardInputs=useMemo(()=>new Map(cards.map(n=>[n.id,n.data.refs??[]])),[cards]);
 
   useEffect(() => {
-    if (!ready || !canvas) return;
+    if (!ready || !canvas || navigating) return;
     const view={canvas:id,viewport:vp,selected:[...sel],editing,composing:compose,
       width:wrap.current?.parentElement?.clientWidth,height:wrap.current?.parentElement?.clientHeight};
     if(canvas.project_id)remember(canvas.project_id,{...view,tab:'canvas',label:canvas.title.endsWith(' · 画布')?canvas.title:'画布 · '+canvas.title,back:back??undefined});
     try {sessionStorage.setItem('canvas-view:'+id,JSON.stringify({...view,edge:selEdge}));} catch { /* 仍可同步项目 */ }
-  }, [ready, canvas?.project_id,canvas?.title, vp, sel, selEdge, id,back,editing,compose]);
+  }, [ready, navigating, canvas?.project_id,canvas?.title, vp, sel, selEdge, id,back,editing,compose]);
   useEffect(() => () => { if (canvas?.project_id) flushPosition(canvas.project_id); }, [canvas?.project_id]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || navigating) return;
     const timer = setTimeout(() => { void run(db.patch('canvases', id, { viewport: vp }, { silent: true })); }, 1200);
     return () => clearTimeout(timer);
-  }, [ready, id, vp]);
+  }, [ready, navigating, id, vp]);
 
   const rect = () => wrap.current!.getBoundingClientRect();
   const toWorld = useCallback((cx: number, cy: number) => { const r = rect(); return { x: (cx - r.left - vp.x) / vp.zoom, y: (cy - r.top - vp.y) / vp.zoom }; }, [vp]);
@@ -216,10 +218,21 @@ export function CanvasPage({ id }: { id: string }) {
     });
     const pad = Math.min(reversed?60:r.width < 768 ? 24 : 48, r.height / 6, r.width / 6);
     const head=grouping||(back&&ids&&ids.length>1)?64:0;
-    const W = r.width - pad * 2, H = r.height - pad * 2-head;
+    let W = r.width - pad * 2, H = r.height - pad * 2-head;
     if(W<=0 || H<=0)return;
-    const zoom = Math.min(1.15, W / (maxX - minX || 1), H / (maxY - minY || 1));
-    setVp({ zoom, x: pad + (W - (maxX - minX) * zoom) / 2 - minX * zoom, y: head + pad + (H - (maxY - minY) * zoom) / 2 - minY * zoom });
+    const scale=()=>Math.min(1.15, W / (maxX - minX || 1), H / (maxY - minY || 1));
+    let zoom=scale(), offset=0;
+    // Keep the full scale when the map sits in unused space.
+    const map=el.parentElement?.querySelector('.nav-panel')?.getBoundingClientRect();
+    if(map && !ids?.length && map.width>184 && ns.some(n=>
+      r.left+r.width/2+(n.x+n.w-(minX+maxX)/2)*zoom>map.left-24 &&
+      r.top+r.height/2+(n.y-(minY+maxY)/2)*zoom<map.bottom+40)){
+      const trimX=r.right-map.left, trimY=map.bottom-r.top;
+      if(trimX/W<trimY/H && W>trimX)W-=trimX;
+      else if(H>trimY){offset=trimY;H-=offset;}
+      zoom=scale();
+    }
+    setVp({ zoom, x: pad + (W - (maxX - minX) * zoom) / 2 - minX * zoom, y: offset + head + pad + (H - (maxY - minY) * zoom) / 2 - minY * zoom });
   }, [nodes,back,edges,byId]);
 
   useEffect(() => {
@@ -1323,12 +1336,8 @@ export function CanvasPage({ id }: { id: string }) {
             <button className="btn" aria-label={t('取消连接')} onClick={() => setLinkSource(null)}>{t('取消')}</button>
           </div> : sel.size>1 ? <span>{t('已选')} · {sel.size}</span> : null}
         </div>
-        <div className="canvas-zoom">
-          <button className="icon-btn zoom-out" onClick={() => zoomAt(1 / 1.2)} aria-label={t('缩小')}><Icon name="zout" size={21} /></button>
-          <span className="zoom-value">{vp.zoom<.01?'<1':Math.round(vp.zoom * 100)}%</span>
-          <button className="icon-btn zoom-in" onClick={() => zoomAt(1.2)} aria-label={t('放大')}><Icon name="zin" size={21} /></button>
-          <button className="icon-btn canvas-fit" onClick={fitAll} aria-label={t('适应全部')}><Icon name="fit" size={18} /><span>{t('适应全部')}</span></button>
-        </div>
+        <CanvasNavigator stage={wrap} nodes={nodes} byId={byId} edges={liveEdges} selected={sel} vp={vp}
+          move={setVp} dragging={setNavigating} zoom={zoomAt} fit={fitAll}/>
       </div>
       {listOpen && <Sheet open onClose={closeList}>
         <div className="stack connections" onPointerDown={e => e.stopPropagation()}>

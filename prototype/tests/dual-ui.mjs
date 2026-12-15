@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync} from 'node:fs';
@@ -47,7 +48,7 @@ for(const width of [1280,390,320]){
     const still=(await api('t/takes')).find(t=>t.status==='done'&&!t.spec.video);
     const b=await make(c,'图片 1','image',430,0,{file:still.file,mime:'image/jpeg'});
     const p=await page(t,width,'/canvas/'+c);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const area=await p.locator('.canvas-wrap').boundingBox();
     if(width<768){
       await btn(p,'更多工具').tap();

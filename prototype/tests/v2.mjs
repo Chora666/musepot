@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import { once } from 'node:events';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -152,7 +153,7 @@ try {
       assert.equal(take.spec.seconds,3);
       assert.equal((await rows('shots')).find(s=>s.id==='shot1').chosen,chosen);
       assert(!take.output_id);
-      await button('适应全部').click();
+      await fitCanvas(page);
       await page.locator('[data-node="'+take.node_id+'"] .nh').click();
       await shot('result');
       await button('查看结果',gen).click();

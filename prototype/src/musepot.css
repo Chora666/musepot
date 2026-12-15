@@ -1353,11 +1353,6 @@ html[data-musepot] .canvas-tools input.plain {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-html[data-musepot] .canvas-zoom .zoom-value {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
 html[data-musepot] .capture-box textarea {
   font-size: 15.5px;
   line-height: 1.65;
@@ -1831,7 +1826,8 @@ html[data-musepot] .v-tools .select.bare {
 }
 @media (min-width: 768px) and (pointer: fine) {
   .canvas-frame .canvas-tools :is(.icon-btn, .canvas-action),
-  .canvas-frame .canvas-zoom :is(.icon-btn, .canvas-fit) {
+  .canvas-frame .canvas-context .link-guide .btn,
+  .canvas-frame .canvas-zoom .icon-btn {
     height: 36px;
     min-height: 36px;
   }

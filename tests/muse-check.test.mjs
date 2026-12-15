@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、103 张图与离线报告逐项一致', () => {
+test('交接文档、编号、105 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
@@ -22,7 +22,7 @@ test('交接文档、编号、103 张图与离线报告逐项一致', () => {
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 186);
+  assert.equal(report.checks.length, 189);
   assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
   assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
@@ -43,7 +43,7 @@ test('交接文档、编号、103 张图与离线报告逐项一致', () => {
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 103);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 105);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -52,7 +52,7 @@ test('交接文档、编号、103 张图与离线报告逐项一致', () => {
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
-  assert.equal(byId.size,80);
+  assert.equal(byId.size,81);
   assert.equal(byId.size,report.features.length);
   assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
   const link = JSON.parse(run('--feature','MP-019').stdout);
@@ -61,6 +61,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(link.backendCases,['B05']);
   assert.match(link.failure,/同侧/);
   assert.deepEqual(link.checks,['T14','F4','desktop/connections.png','mobile/connections.png']);
+  assert.ok(byId.get('MP-081').checks.includes('F17'));
   assert.ok(byId.get('MP-045').checks.includes('F16'));
   assert.ok(byId.get('MP-068').checks.includes('F11'));
   assert.equal(run('--feature','MP-000').status,1);
@@ -104,6 +105,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
     if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,nodeFirstVerified:true,inPlaceVerified:true,originalsPreserved:true,generations:0});
     if(row.id==='F14')Object.assign(row,{quickCreateVerified:true,renameVerified:true,scopeVerified:true,libraryVerified:true,dispatchCount:0});
+    if(row.id==='F17')Object.assign(row,{defaultsVerified:true,trackingVerified:true,controlsVerified:true,isolationVerified:true,dispatchCount:0});
     if(row.id==='F16')Object.assign(row,{alignmentVerified:true,packageVerified:true,isolationVerified:true,dispatchCount:0});
     if(row.id==='F15')Object.assign(row,{fieldsVerified:true,layoutVerified:true,dispatchCount:0});
     if(row.id==='F13')Object.assign(row,{previewVerified:true,originalVerified:true,dedupVerified:true,dispatchCount:0});
@@ -180,6 +182,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1,(_,row)=>Object.assign(row('I5'),reminder,{once:false}));
   for(const [id,key,value] of [['L1','interactiveMs',0],['I2','revision','1.0.0'],['F8','dispatchCount',1],
     ['F14','quickCreateVerified',false],['F14','renameVerified',false],['F14','scopeVerified',false],['F14','libraryVerified',false],['F14','dispatchCount',1],
+    ['F17','defaultsVerified',false],['F17','trackingVerified',false],['F17','controlsVerified',false],['F17','isolationVerified',false],['F17','dispatchCount',1],
     ['F16','alignmentVerified',false],['F16','packageVerified',false],['F16','isolationVerified',false],['F16','dispatchCount',1],
     ['F15','fieldsVerified',false],['F15','layoutVerified',false],['F15','dispatchCount',1],
     ['F13','previewVerified',false],['F13','originalVerified',false],['F13','dedupVerified',false],['F13','dispatchCount',1],

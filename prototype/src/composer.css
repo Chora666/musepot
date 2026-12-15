@@ -200,16 +200,14 @@ body:has(.node-composer) .toast button {pointer-events:auto}
   .canvas-frame .canvas-context:empty {display:none}
   .canvas-frame .canvas-buttons {border-left:0;padding-left:0}
   .canvas-frame .canvas-context .canvas-action svg {display:block}
-  .canvas-frame .canvas-action,.canvas-frame .canvas-fit {min-width:44px;width:44px;padding:0;border:none}
-  .canvas-frame :is(.canvas-action,.canvas-fit) span {display:none}
+  .canvas-frame .canvas-action {min-width:44px;width:44px;padding:0;border:none}
+  .canvas-frame .canvas-action span {display:none}
   .canvas-frame :is(.canvas-tools,.canvas-strip) button[aria-label] {position:relative}
   .canvas-frame :is(.canvas-tools,.canvas-strip) button[aria-label]:is(:hover,:focus-visible)::after {
     content:attr(aria-label);position:absolute;z-index:12;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
     padding:4px 9px;border-radius:var(--r);background:var(--ps-tip-bg);color:var(--ps-tip-fg);border:1px solid var(--ps-tip-border);font-size:13px;font-weight:500;
     white-space:nowrap;pointer-events:none;box-shadow:2px 2px 0 var(--ps-hard)
   }
-  .canvas-frame .canvas-zoom .canvas-fit[aria-label]:hover::after {right:0;left:auto;transform:none}
-  .canvas-zoom .zoom-value {display:grid;place-items:center}
   .canvas-strip .link-guide {gap:2px;max-width:230px}
 }
 @media(min-width:1024px) {

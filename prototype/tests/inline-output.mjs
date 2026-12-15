@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync,readFileSync} from 'node:fs';
@@ -328,7 +329,7 @@ for(const width of [1280,390,320]){
     const take=(await api('t/takes')).find(t=>t.node_id===a.id);
     await p.locator('[data-node="'+b.id+'"] img[src*="'+take.file+'"]').waitFor();
     assert.equal(await p.locator('.node').count(),2);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     await check(p,'H3',width);
     await btn(p.locator('[data-node="'+a.id+'"]'),'查看结果').click();
     await btn(p.locator('.v-dialog'),'存入素材库').click();
@@ -392,7 +393,7 @@ for(const width of [1280,390,320]){
     const stage=p.locator('.canvas-wrap'),sidebar=p.locator('.sidebar');
     const card=p.locator('[data-node="'+a.id+'"]');
     const transform=()=>p.locator('.canvas-layer').evaluate(x=>x.style.transform);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const area=await stage.boundingBox();
     if(width>768){
       assert.ok((await sidebar.boundingBox()).width<=68);

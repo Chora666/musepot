@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync} from 'node:fs';
@@ -201,7 +202,7 @@ for(const width of [1280,390,320]){
     }
     await check(p,'J2',width);
     assert.equal(await btn(p,'聚焦卡片').count(),0);
-    await press(btn(p,'适应全部'),width);
+    await fitCanvas(p);
     const r=await card.boundingBox();
     assert.ok(r.width<before.width&&r.x>=0&&r.y>=0&&r.x+r.width<=width);
     assert.equal(await p.locator('.node-composer').count(),0);
@@ -237,7 +238,8 @@ for(const width of [1280,390,320]){
     if(width>600){
       for(const [type,label,side] of [['text','文本',40],['video','视频',area.width-40]]){
         await p.keyboard.press('Escape');
-        const x=area.x+side,y=area.y+75,at=await world(x,y);
+        const x=area.x+side,y=area.y+(type==='video'?210:75),at=await world(x,y);
+        assert.ok(await p.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('.canvas-wrap')!==null,[x,y]));
         if(type==='text')await p.mouse.dblclick(x,y);else await p.mouse.click(x,y,{button:'right'});
         await btn(p,label+'节点').click();
         await assertCenter(type,at);
@@ -384,7 +386,7 @@ for(const width of [1280,390,320]){
     const take=(await api('t/takes')).find(t=>t.canvas_id===c);
     await make(c,'旧输出','video',460,0,{file:take.file,sourceTaskId:take.id});
     await p.reload();await p.waitForLoadState('networkidle');
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     await press(p.locator('.node:has(.clip-view) .nh'),width);
     await check(p,'G4-tap',width);
     await p.locator('.composer-text').fill('从@图片1到@图片2');
@@ -491,7 +493,7 @@ for(const width of [1280,390,320]) {
     await trash.waitFor({state:'detached'});
     await btn(p,'撤销').last().click();
     await card.waitFor();await p.locator('.edge-hit').waitFor({state:'attached'});
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     await p.keyboard.press('Control+a');
     const group=btn(p,'删除所选');
     await group.waitFor();
@@ -527,7 +529,7 @@ test('P21 悬停出现、移开消失、选中 A 后悬停只删除 B',async t=>
   const c=await board(),a=await make(c,'图片 1','image',0),b=await make(c,'视频 1','video',380);
   await link(c,a,b,0);
   const p=await page(t,1280,'/canvas/'+c);
-  await btn(p,'适应全部').click();
+  await fitCanvas(p);
   const first=p.locator('[data-node="'+a.id+'"]'),second=p.locator('[data-node="'+b.id+'"]');
   const away=()=>p.mouse.move(160,160);
   const trash=btn(second,'删除节点');

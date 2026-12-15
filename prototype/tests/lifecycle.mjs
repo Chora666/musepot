@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,readdirSync} from 'node:fs';
@@ -135,7 +136,7 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
     await p.goto(root+'/#/canvas/'+canvas_id);
     const label=p.locator('[data-node="'+card.id+'"]').getByText('上游已更新');
     await label.waitFor();
-    await p.getByRole('button',{name:'适应全部',exact:true}).click();
+    await fitCanvas(p);
     await p.waitForTimeout(380);
     if(process.env.REFERENCE)await p.screenshot({path:'../screenshots/'+(width<500?'mobile':'desktop')+'/upstream.png',animations:'disabled'});
     update('canvas_nodes',source.id,{data:{text:'雨夜'}});
@@ -185,7 +186,7 @@ test('P7/P8 混合画布 50 与 100 节点不自动取原片，平移不逐像�
     });
     await p.goto(root+'/#/canvas/'+canvas_id);
     await p.locator('.node[data-node]').first().waitFor();
-    await p.getByRole('button',{name:'适应全部',exact:true}).click();
+    await fitCanvas(p);
     await p.waitForTimeout(250);
     assert.equal(await p.locator('.node[data-node]').count(),count);
     const coords=()=>p.locator('.node[data-node]').first().boundingBox();

@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -192,7 +193,7 @@ for(const width of [1280,390,320])test('先建剪辑节点、连接、重排、�
 
 test('Agent 选卡快捷操作先落草稿，过期来源事务回滚',async t=>{
   const p=await open(t,1280,true);
-  await p.getByRole('button',{name:'适应全部'}).click();
+  await fitCanvas(p);
   await p.locator('[data-node="'+files[0].node+'"] .node-caption').click();
   await p.locator('.muse-ta').fill(prompt);
   await p.locator('.muse-tools').getByText('新建剪辑节点').click();

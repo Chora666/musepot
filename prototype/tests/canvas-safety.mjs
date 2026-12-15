@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync} from 'node:fs';
@@ -36,7 +37,7 @@ async function open(t,a){
   await p.goto(root+'/#/canvas/'+a.canvas_id+'?focus='+a.id);
   await card(p,a).waitFor();
   await p.waitForLoadState('networkidle');
-  await btn(p,'适应全部').click();
+  await fitCanvas(p);
   return p;
 }
 async function drag(p,el,dx,dy){

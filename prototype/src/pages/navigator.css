@@ -1,0 +1,42 @@
+.canvas-zoom.navigator {position:relative}
+.canvas-frame .navigator .nav-toggle[aria-expanded=true] {color:var(--accent);background:var(--ps-card)}
+.canvas-frame .navigator .nav-toggle[aria-label]::after,
+.canvas-frame .navigator .nav-controls button:last-child::after {right:0;left:auto;transform:none}
+.canvas-frame .navigator .nav-toggle[aria-expanded=true]::after {display:none}
+.nav-panel {
+  position:absolute;right:0;top:calc(100% + 14px);z-index:5;width:220px;
+  background:var(--ps-card);color:var(--fg);border:1px solid var(--ps-border);
+  border-radius:var(--r);box-shadow:2px 2px 0 var(--ps-hard);
+}
+.nav-map {display:block;width:100%;aspect-ratio:2;touch-action:none;user-select:none;cursor:crosshair;
+  background:conic-gradient(at 1px 1px,transparent 75%,var(--line) 0) 0 0 / 10px 10px,var(--bg)}
+.nav-map line,.nav-map rect {vector-effect:non-scaling-stroke}
+.nav-map line {stroke:var(--fg3);stroke-width:1.5}
+.nav-node {fill:var(--fg2)}
+.nav-selected {fill:var(--ps-select);stroke:var(--ps-select)}
+.nav-view {fill:var(--accent);fill-opacity:.09;stroke:var(--accent);stroke-width:2;cursor:grab}
+.nav-map:active {cursor:grabbing}
+.nav-controls {display:grid;grid-template-columns:1fr 1.45fr 1fr 1fr;border-top:1px solid var(--line)}
+.nav-controls button {display:grid;place-items:center;min-width:0;height:44px;padding:0;font-size:13px;font-weight:600}
+.nav-controls button:last-child {border-left:1px solid var(--line)}
+.nav-controls button:hover {background:var(--bg2);color:var(--accent)}
+@media (min-width:768px) and (pointer:fine) {
+  .nav-controls button {height:36px}
+}
+@media (max-width:767px), (pointer:coarse) and (max-height:520px) {
+  .nav-controls {grid-template-columns:44px 1fr 44px 44px}
+  .nav-panel {width:min(184px,calc(100vw - 24px));right:4px;top:calc(100% + 10px);z-index:8}
+}
+@media (max-width:1023px) {
+  .canvas-frame .canvas-tools {padding-right:52px}
+  .canvas-frame .canvas-strip {display:contents}
+  .canvas-frame .navigator {grid-area:tools;align-self:center;justify-self:end;margin-right:4px}
+  .canvas-frame .canvas-context {grid-area:stage;align-self:start;justify-self:start;max-width:100%}
+  .canvas-frame .canvas-context:not(:empty) {
+    z-index:4;padding:2px 6px;background:var(--ps-rail);border:1px solid var(--line);border-radius:var(--r)
+  }
+}
+@media (max-width:767px) {
+  .canvas-frame .canvas-context:not(:empty) {justify-self:center;margin-top:6px;max-width:calc(100% - 16px)}
+  .canvas-context:not(:empty) + .navigator .nav-panel {top:calc(100% + 66px)}
+}

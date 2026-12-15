@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync} from 'node:fs';
@@ -45,7 +46,7 @@ for(const width of [1280,390,320]){
     await make(c,'站台','text',0,0,{text:'雨停了'});
     await make(c,'车票','text',388,0,{text:'上车'});
     const p=await page(t,width,'/canvas/'+c);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const start=async()=>{
       if(width>=768)return;
       await btn(p,'更多工具').click();
@@ -73,7 +74,7 @@ for(const width of [1280,390,320]){
     await p.getByText('已选 · 2').waitFor();
     assert.equal(await btn(p,'退出框选').count(),0);
     assert.equal(await btn(p,'聚焦卡片').count(),0);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     assert.ok(await p.locator('.node.sel').evaluateAll(ns=>ns.length===2&&ns.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)));
   });
   test('F2 输出可见，平移后不抢焦点 '+width,async t=>{

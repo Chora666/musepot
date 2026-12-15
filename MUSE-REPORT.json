@@ -1,5 +1,5 @@
 {
-  "version": "1.0.12",
+  "version": "1.0.13",
   "target": "",
   "build": "",
   "effective": false,
@@ -332,6 +332,28 @@
         "mobile/canvas.png",
         "en/desktop/canvas.png",
         "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-081",
+      "step": "1.3",
+      "name": "画布导航器",
+      "checks": [
+        "F17",
+        "T4",
+        "V3",
+        "P3",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png",
+        "desktop/navigator.png",
+        "mobile/navigator.png",
+        "desktop/darkroom.png",
+        "mobile/darkroom.png"
       ],
       "implementation": "",
       "readback": "",
@@ -1820,6 +1842,19 @@
       "dispatchCount": null
     },
     {
+      "id": "F17",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "defaultsVerified": false,
+      "trackingVerified": false,
+      "controlsVerified": false,
+      "isolationVerified": false,
+      "dispatchCount": null
+    },
+    {
       "id": "F13",
       "status": "未测",
       "environment": "",
@@ -2428,6 +2463,14 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/navigator.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/composer.png",
       "status": "未测",
       "environment": "",
@@ -2792,6 +2835,14 @@
     },
     {
       "id": "mobile/canvas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/navigator.png",
       "status": "未测",
       "environment": "",
       "observed": "",

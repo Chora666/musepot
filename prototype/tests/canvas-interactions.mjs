@@ -1,3 +1,4 @@
+import {fitCanvas,useNavigator} from './navigator.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 import {mkdtempSync,readFileSync} from 'node:fs';
@@ -59,7 +60,7 @@ for(const width of [1366,390]){
   test('P23 左进右出、改接与确认 '+width,async t=>{
     const c=await board(),a=await make(c,'站台','image',620,0,{file}),b=await make(c,'列车','video',0,0,{mode:'t2v',prompt:'向前'}),d=await make(c,'远景','video',0,370);
     const p=await open(t,c,null,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const source=card(p,a),target=card(p,b);
     assert.equal(await source.locator('.port').count(),2);
     const click=el=>width<600?el.tap():el.click();
@@ -69,7 +70,7 @@ for(const width of [1366,390]){
     await click(more);
     await btn(p,'改名').waitFor();
     await p.keyboard.press('Escape');
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     if(!await source.locator('.port-right').isVisible())await click(source);
     await click(source.locator('.port-right'));
     await target.locator('.port-left').waitFor();
@@ -94,7 +95,7 @@ for(const width of [1366,390]){
     await capture(p,'P23-confirm',width);
     await click(btn(dialog,'关闭'));
     await p.keyboard.press('Escape');
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const direction=()=>p.locator('.edge-hit').evaluate(path=>path.getPointAtLength(0).x>path.getPointAtLength(path.getTotalLength()).x);
     assert.ok(await direction());
     const tip=await p.locator('.edge-tip').boundingBox(),to=await card(p,d).boundingBox();
@@ -112,7 +113,7 @@ for(const width of [1366,390]){
   test('P23 向左拖接已有卡，交换位置后来源不变 '+width,async t=>{
     const c=await board(),a=await make(c,'雨夜','image',620,0,{file}),b=await make(c,'街景','video',0,0,{mode:'t2v'});
     const p=await open(t,c,a,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const source=card(p,a),target=card(p,b);
     if(!await target.locator('.port-left').isVisible())await target.click();
     const start=await target.locator('.port-left').boundingBox(),end=await source.boundingBox();
@@ -127,12 +128,12 @@ for(const width of [1366,390]){
     const goesLeft=()=>path.evaluate(p=>p.getPointAtLength(0).x>p.getPointAtLength(p.getTotalLength()).x);
     assert.ok(await goesLeft());
     await checkPorts(p,a,b);
-    await btn(p,'缩小').click();
+    await useNavigator(p,'缩小');
     await checkPorts(p,a,b);
     await api('t/canvas_nodes/'+a.id,{x:-620},200,'PATCH');
     await p.reload();
     await path.waitFor({state:'attached'});
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     assert.equal(await goesLeft(),false);
     await checkPorts(p,a,b);
     assert.deepEqual((await api('t/canvas_edges?canvas_id='+c)).map(e=>[e.from_id,e.to_id]),[[a.id,b.id]]);
@@ -178,7 +179,7 @@ for(const width of [1366,390]){
     const c=await board(),note=await make(c,'要求','text',0,0,{text:'让画面停一下'});
     const cut=await make(c,'剪辑','edit',0,380,{editDraft:{prompt:'',duration:'',optimize:true}});
     const p=await open(t,c,cut,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const click=el=>width<600?el.tap():el.click();
     const input=card(p,cut).locator('.port-left');
     await click(input);
@@ -187,7 +188,7 @@ for(const width of [1366,390]){
     await click(btn(p,'从 要求 连接'));
     await p.locator('.edge-hit').waitFor({state:'attached'});
     await p.keyboard.press('Escape');
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     await checkPorts(p,note,cut);
     const rows=()=>api('t/canvas_edges?canvas_id='+c);
     assert.deepEqual((await rows()).map(e=>[e.from_id,e.to_id]),[[note.id,cut.id]]);
@@ -211,7 +212,7 @@ for(const width of [1366,390]){
     const link=(from,ord)=>api('t/canvas_edges',{canvas_id:c,from_id:from.id,to_id:old.id,kind:'ref',ord});
     const e=await link(a,0),f=await link(b,1);
     const p=await open(t,c,null,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const [x,y]=await p.locator('.edge-hit').first().evaluate(path=>{
       const q=path.getPointAtLength(path.getTotalLength()*.42).matrixTransform(path.getScreenCTM());
       return [q.x,q.y];
@@ -274,7 +275,7 @@ for(const width of [1366,390]){
       d=await make(c,'近景','generate',920),f=await make(c,'远景','generate',460,380);
     for(const [from,to] of [[a,b],[b,d],[a,f]])await api('t/canvas_edges',{canvas_id:c,from_id:from.id,to_id:to.id,kind:'ref',ord:0});
     const p=await open(t,c,null,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     if(width>600)await card(p,b).hover();else await card(p,b).tap();
     assert.equal(await p.locator('.edge-group.related').count(),2);
     assert.equal(await p.locator('.edge-group.muted-edge').count(),1);
@@ -298,7 +299,7 @@ for(const width of [1366,390]){
     const c=await board(),a=await make(c,'站台','image',0,0,{file}),b=await make(c,'远景','generate',540),d=await make(c,'近景','generate',540,360);
     const edge=await api('t/canvas_edges',{canvas_id:c,from_id:a.id,to_id:b.id,kind:'ref',ord:0});
     const p=await open(t,c,null,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const tip=p.locator('.edge-tip');
     await tip.waitFor({state:'attached'});
     const target=await card(p,d).boundingBox(),x=target.x+target.width/2,y=target.y+target.height/2;
@@ -334,7 +335,7 @@ for(const width of [1366,390]){
     const c=await board(),a=await make(c,'雨夜','image',0,0,{file}),b=await make(c,'车站','generate',540);
     const edge=await api('t/canvas_edges',{canvas_id:c,from_id:a.id,to_id:b.id,kind:'ref',ord:0});
     const p=await open(t,c,null,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     const hit=p.locator('.edge-hit');
     const point=()=>hit.evaluate(el=>{
       const pt=el.getPointAtLength(el.getTotalLength()/2).matrixTransform(el.getScreenCTM());
@@ -492,7 +493,7 @@ for(const width of [1366,390]){
     const c=await board(),a=await make(c,'原卡','generate',0);
     const p=await open(t,c,a,width);
     if(width>600)await btn(p,'参数').click();
-    else await btn(p,'缩小').click();
+    else await useNavigator(p,'缩小');
     const buffer=readFileSync('tests/media/0.jpg');
     await p.locator('input[type=file][multiple]').setInputFiles(['甲','乙','丙','丁'].map(name=>({name:name+'.jpg',mimeType:'image/jpeg',buffer})));
     await p.locator('[data-node]').nth(4).waitFor();
@@ -510,7 +511,7 @@ for(const width of [1366,390]){
     const invalid=[await make(c,'文本','text',0,320),await make(c,'旁白','text',0,640)];
     const b=await make(c,'空图片','image',400,320),g=await make(c,'创作','generate',800,320);
     const p=await open(t,c,a,width);
-    await btn(p,'适应全部').click();
+    await fitCanvas(p);
     if(width<600){
       await btn(p,'连接').click();await btn(p,'选目标').click();
     }else await btn(p,'选目标').click();
@@ -541,9 +542,9 @@ for(const width of [1366,390]){
     const c=await board(),a=await make(c,'近景','generate',-1000,-1000);
     const b=await make(c,'远景','generate',20000,9000);
     const p=await open(t,c,a,width);
-    await btn(p,'适应全部').click();await visible(p);
+    await fitCanvas(p);await visible(p);
     await capture(p,'D19',width);
-    await btn(p,'缩小').click();await visible(p);
+    await useNavigator(p,'缩小');await visible(p);
     await btn(p,'聚焦 远景').click();
     assert.ok((await card(p,b).boundingBox()).width>210);
     assert.equal(await p.locator('.node.sel').getAttribute('data-node'),b.id);
@@ -581,5 +582,85 @@ for(const width of [1366,390]){
     await p.reload();await p.waitForLoadState('networkidle');
     assert.equal(await p.locator('.inspector,.node.sel').count(),0);
     assert.equal(await btn(p,'删除所选').count(),0);
+  });
+}
+
+for(const width of [1440,768,375,320]){
+  test('F17 画布导航器 · 视野同步、缩放、定位与折叠 '+width,async t=>{
+    const c=await board(),a=await make(c,'上游','image',-920,-120,{file}),b=await make(c,'下游','video',720,100);
+    await api('t/canvas_edges',{canvas_id:c,from_id:a.id,to_id:b.id,kind:'ref',ord:0});
+    const p=await open(t,c,null,width),phone=width<768;
+    const unexpected=[];
+    p.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(/^\/api\/(files|gen|takes|edit)(\/|$)/.test(path) ||
+        (path.startsWith('/api/t/canvas_nodes')&&req.method()!=='GET'))unexpected.push(path);
+    });
+    const toggle=btn(p,'画布导航器'),map=p.locator('.nav-map'),view=p.locator('.nav-view');
+    const opened=()=>toggle.getAttribute('aria-expanded');
+    const tap=el=>phone?el.tap():el.click();
+    assert.equal(await opened(),String(!phone));
+    if(phone)await tap(toggle);
+    assert.equal((await p.locator('.nav-panel').boundingBox()).width,phone?184:220);
+    if(phone)assert.ok(await p.locator('.nav-controls button').evaluateAll(bs=>
+      bs.length===4&&bs.every(el=>el.offsetWidth>=44&&el.offsetHeight>=44)));
+    assert.equal(await map.locator('line').count(),1);
+    assert.equal(await map.locator('img,video,image').count(),0);
+    const stage=await p.locator('.canvas-wrap').boundingBox();
+    const icon=await toggle.boundingBox();
+    assert.ok(icon.x+icon.width>=stage.x+stage.width-14 && icon.y+icon.height<=stage.y);
+    assert.ok(stage.y<60,'导航器不单独占一行');
+    const transform=()=>p.locator('.canvas-layer').evaluate(el=>{
+      const m=new DOMMatrix(getComputedStyle(el).transform);return {z:m.a,x:m.e,y:m.f};
+    });
+    await tap(btn(p,'适应全部'));
+    const before=await transform();
+    const initial=Number(await view.getAttribute('width'));
+    await tap(btn(p,'放大'));
+    assert.equal(await opened(),'true');
+    assert.ok(Number(await view.getAttribute('width'))<initial);
+    await tap(btn(p,'缩小'));
+    assert.ok(Math.abs((await transform()).z-before.z)<.001);
+    await tap(btn(p,'恢复 100%'));
+    assert.equal((await transform()).z,1);
+    const target=await map.locator('.nav-node').first().boundingBox();
+    const cx=target.x+target.width/2,cy=target.y+target.height/2;
+    if(phone)await p.touchscreen.tap(cx,cy);else await p.mouse.click(cx,cy);
+    const centered=await transform();
+    assert.ok(Math.abs(centered.x+a.x+a.w/2-stage.width/2)<10);
+    assert.equal(await opened(),String(!phone));
+    if(phone)await tap(toggle);
+    const v=await view.boundingBox();
+    const sx=v.x+v.width/2,sy=v.y+v.height/2;
+    const touch=phone?await p.context().newCDPSession(p):null;
+    const finger=(type,x)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:sy}]:[]});
+    if(phone){
+      await finger('touchStart',sx);await finger('touchCancel');
+      assert.equal(await opened(),'true');
+      assert.deepEqual(await transform(),centered);
+      await finger('touchStart',sx);await finger('touchMove',sx+22);
+    }else{
+      await p.mouse.move(sx,sy);await p.mouse.down();
+      await p.mouse.move(sx+22,sy,{steps:6});
+    }
+    assert.ok((await transform()).x<centered.x-20);
+    if(phone)await finger('touchEnd');else await p.mouse.up();
+    assert.equal(await opened(),String(!phone));
+    assert.equal(await p.locator('.node').count(),2);
+    assert.equal(await p.locator('.node.sel').count(),0);
+    const moved=await transform();
+    assert.deepEqual(unexpected,[]);
+    await tap(toggle);
+    await p.reload();await toggle.waitFor();
+    assert.equal(await opened(),'false');
+    assert.deepEqual(await transform(),moved);
+    await tap(toggle);
+    await p.setViewportSize({width:phone?390:1200,height:700});
+    await p.waitForFunction(()=>Math.abs(+document.querySelector('.nav-view').getAttribute('height')-
+      document.querySelector('.canvas-wrap').clientHeight/new DOMMatrix(getComputedStyle(document.querySelector('.canvas-layer')).transform).a)<1);
+    if(phone){
+      await p.touchscreen.tap(stage.x+30,stage.y+200);
+      assert.equal(await opened(),'false');
+    }
   });
 }

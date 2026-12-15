@@ -539,10 +539,7 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 .canvas-context, .link-guide, .canvas-zoom { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .canvas-context { overflow-x: auto; }
 .canvas-zoom { flex: none; gap: 0; font-variant-numeric: tabular-nums; }
-.zoom-value { font-size: 14px; font-weight: 600; color: var(--fg); min-width: 44px; min-height: 44px; }
-.zoom-value:hover { color: var(--accent); }
 .canvas-zoom .icon-btn { width: 44px; height: 44px; }
-.canvas-zoom .canvas-fit { width: auto; padding: 0 8px; gap: 6px; }
 .canvas-tools :focus-visible, .canvas-strip :focus-visible { outline-offset: -2px; }
 /* 快速生成与卡下编辑区同属浮动创作栏（VISUAL-SPEC 3.4）：浮层底、提示词凹槽在上，参数平铺并以竖线分隔，主提交键与参数同高 */
 .quick-gen { grid-area: compose; flex-wrap: wrap; gap: 0 4px; row-gap: 8px; padding: 10px 12px 12px; font-size: 14px;
@@ -576,17 +573,11 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
   .canvas-buttons { display: none; }
   body:has(.canvas-frame) .menu button { min-height: 44px; }
   .canvas-frame .icon-btn { width: 44px; height: 44px; }
-  .canvas-fit svg { display: none; }
-  .canvas-frame .canvas-fit { width: auto; padding: 0 4px; }
   .canvas-tools .canvas-action svg { display: block; }
   .canvas-tools .btn { padding-inline: 6px; }
   .canvas-strip { font-size: 14px; }
   .canvas-frame .canvas-action { padding-inline: 4px; }
-  .canvas-zoom .zoom-value { font-size: 14px; }
   @media (max-width: 359px) {
-    .canvas-fit span { display: none; }
-    .canvas-fit svg { display: block; }
-    .canvas-frame .canvas-fit { width: 44px; }
     .canvas-tools .canvas-action { min-width: 44px; padding: 0 4px; }
   }
   .link-guide { gap: 4px; }

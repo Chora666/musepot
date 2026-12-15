@@ -1,3 +1,4 @@
+import {fitCanvas} from './navigator.mjs';
 // Run from prototype/ after build. Only uses seeded, fictional rows and local clips.
 import {once} from 'node:events';
 import {mkdtempSync} from 'node:fs';
@@ -11,11 +12,12 @@ const {server}=await import('../server/index.ts');
 if(!server.listening)await once(server,'listening');
 const root='http://127.0.0.1:'+server.address().port;
 // W8 拍摄已填充的素材库和封面，在创建共享示例前先留存空库。
+const navOnly=process.argv.includes('--navigator');
 const linksOnly=process.argv.includes('--links');
 const mediaOnly=process.argv.includes('--media');
 const emptyBrowser=await chromium.launch();
 try {
-  if(!linksOnly&&!mediaOnly)for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
+  if(!navOnly&&!linksOnly&&!mediaOnly)for(const [width,height,dir] of [[375,812,'mobile'],[1440,900,'desktop']]){
     const p=await emptyBrowser.newPage({viewport:{width,height},locale:'zh-CN',isMobile:width<600,hasTouch:width<600});
     await p.goto(root+'/#/library');
     await p.getByText('暂无素材',{exact:true}).waitFor();
@@ -31,6 +33,7 @@ try {
       p.setDefaultTimeout(6500);
       const btn=(name,scope=p)=>scope.getByRole('button',{name,exact:true});
       const capture=async (name,folder=dir)=>{
+        if(navOnly&&!['canvas','navigator','darkroom','composer','inspector','extend','connections','video','video-preview','source','adopt'].includes(name))return;
         if(mediaOnly&&!['video-preview','library-saved'].includes(name))return;
         await p.waitForTimeout(350);
         await p.screenshot({path:'../screenshots/'+folder+'/'+name+'.png',animations:'disabled'});
@@ -43,7 +46,7 @@ try {
       for(const [name,route] of Object.entries({home:'/','project-home':'/projects/train','project-canvases':'/projects/train/canvases',ideas:'/ideas','idea-detail':'/ideas?sel='+idea.id,
         ...Object.fromEntries(['board','story','outline','script','bible'].map(k=>[k,'/projects/train/'+k])),
         canvases:'/canvas',shots})){
-        if((linksOnly||mediaOnly)&&name!=='shots')continue;
+        if((navOnly||linksOnly||mediaOnly)&&name!=='shots')continue;
         await go(route);
         await capture(name);
       }
@@ -68,9 +71,14 @@ try {
       await capture('confirm');await p.keyboard.press('Escape');
       if(linksOnly)continue;
       await go(path);
-      await btn('适应全部').click();await capture('canvas');
+      await fitCanvas(p);await capture('canvas');
+      if(width<600)await btn('画布导航器').click();
+      for(let i=0;i<3;i++)await btn('放大').click();
+      await p.mouse.move(10,10);
+      await capture('navigator');
+      await fitCanvas(p);
       await btn('管理连线').click();await capture('connections');await p.keyboard.press('Escape');
-      await p.reload();await btn('适应全部').click();await p.waitForTimeout(400);
+      await p.reload();await fitCanvas(p);await p.waitForTimeout(400);
       if(width<600){
         await p.goto('about:blank');await go(path+'?focus='+a.id);
       }
@@ -104,7 +112,7 @@ try {
         await btn('替换镜 02 成片').waitFor();await capture('adopt','interactions');
       }
       await p.evaluate(()=>localStorage.setItem('musepot-skin','"darkroom"'));
-      await go(path);await p.reload();await btn('适应全部').click();await capture('darkroom');
+      await go(path);await p.reload();await fitCanvas(p);await capture('darkroom');
     }finally{await browser.close();}
   }
 }finally{server.close();}
