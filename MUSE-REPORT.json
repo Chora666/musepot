@@ -1,9 +1,14 @@
 {
-  "version": "1.0.10",
+  "version": "1.0.11",
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
+  "backend": {
+    "plan": null,
+    "report": null,
+    "blocked": ""
+  },
   "rounds": [
     {
       "round": 0,

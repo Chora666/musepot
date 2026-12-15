@@ -23,10 +23,16 @@ const name = 'MusePot-Muse-V' + version.split('.').slice(0,2).join('.');
 const zip = join(out, name + '.zip');
 const bundle = join(out, name + '.md');
 git('archive', '--format=zip', '-o', zip, tag);
+// The side chat needs only the offline verifier and the fictional sample.
+const backend = name + '-Backend.zip';
+git('archive', '--format=zip', '-o', join(out,backend), tag, 'version.json', 'LICENSE',
+  'docs/reference-data.json', 'docs/feature-map.md', 'ACCEPTANCE.md',
+  'verification/README.md', 'verification/fixtures', 'verification/scenarios',
+  'verification/expected', 'verification/scripts', 'verification/reports');
 writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root }));
 
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 console.log(`${tag} ${tagged.slice(0, 7)}`);
-const checksums = ['.zip','.md'].map(ext => sha(join(out,name+ext))+'  '+name+ext).join('\n')+'\n';
+const checksums = [name+'.zip',name+'.md',backend].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
 writeFileSync(join(out,name+'-SHA256.txt'),checksums);
 console.log(checksums);

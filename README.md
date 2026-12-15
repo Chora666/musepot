@@ -57,6 +57,12 @@ Start with the [implementation principles](IMPLEMENTATION-PRINCIPLES.md). Muse c
 
 See [release metadata](version.json), [changes](CHANGELOG.md) and [upgrade steps](UPGRADE.md). Read-only daily checks and one follow-up are optional, require consent and can be disabled. Every upgrade needs separate confirmation and a verified recovery path. For manual checks, run `node tools/check-update.mjs installed.json candidate.json` against two local manifests. No network request is made. [Desktop launch](screenshots/desktop/startup.png) · [Mobile launch](screenshots/mobile/startup.png).
 
+### Backend verification
+
+For a sample-only check, extract `MusePot-Muse-V1.0-Backend.zip` and run `python3 verification/scripts/sidechat.py selftest`. This does not access a workspace.
+
+Use the [11 backend scenarios](verification/README.md) in a separately authorized, isolated copy. The side chat checks files exported by declared workspace actions using Node.js and Python. Local results are labeled separately. An unknown platform dispatch count stays unknown.
+
 ### Standalone Handoff Tools
 
 Maintainers can run the zero-dependency handoff CLI from the repository root with Node 22+:
@@ -98,7 +104,8 @@ npm run prototype                     # Build and start http://127.0.0.1:5196/
 npm run demo                          # Reference demo with sample data & mock generation on http://127.0.0.1:5197/
 npx playwright install chromium webkit
 npm run typecheck
-npm test                              # Handoff CLI tests (26) + all prototype regressions (21 suites)
+npm run verify:reference              # Disposable local database only
+npm test                              # Requires Python 3.10+, runs handoff and prototype tests
 ```
 
 `npm run prototype` stores its SQLite database (`musepot.db`) and attachments (`files/`) under `prototype/data/`. Stop the server and back up that directory before upgrading. Legacy `onset.db` databases and browser drafts are migrated automatically on first boot.
@@ -122,6 +129,7 @@ visual-spec/                 Dual-skin design tokens, pixel-grid rules, motion s
 screenshots/                 Desktop, mobile, interaction & English reference screenshots
 skills/                      Built-in studio long-video rule pack (1.12.0, loaded server-side only)
 chat-skills/                 Optional standalone English main-chat skill (musepot-canvas-workflow, core rules + addons + Python/FFmpeg audit scripts)
+verification/                Backend scenarios, fixed inputs, expected results and file checks
 tools/                       Zero-dependency handoff CLI (muse-check, video-workbench, pixel-audit) & tests/
 docs/                        Data model, generation API, migration, simulation guide, agent skill index & ZH/EN covers
 ```

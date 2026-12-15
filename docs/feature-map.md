@@ -6,6 +6,10 @@
 - **图**列写 screenshots/ 内文件名，省略扩展名。普通名称覆盖 desktop、mobile 和已有英文同名图。interactions/ 为单张过程图。无独立画面的功能标为「无」，用实测记录验证。看图步骤见 [操作剧本](simulation.md)。
 - **验收**列对应 [操作用例](../HANDOFF.md)、[自检表](../ACCEPTANCE.md) 和 [长视频规则](../skills/README.md)。按编号记录当前版本的操作、结果和证据。复用检查时分别说明关联功能，不能用一张截图证明数据已保存或任务已执行。数据归属查 [数据模型](data-model.md)，委托与返回查 [生产服务](generation-api.md)。
 
+## 后台复验索引
+
+按 [B01–B11](../verification/scenarios/cases.json) 的 features 字段反查关联功能。执行 `node tools/muse-check.mjs --feature MP-050` 可见对应 B08、B09。场景共用本表现有编号，不改变产品范围。镜头、节点和文件计数从宿主回读，不能从界面推断。具体执行边界见 [验证套件](../verification/README.md)。
+
 ## 空间、数据与首屏
 
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |

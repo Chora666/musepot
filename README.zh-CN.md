@@ -49,6 +49,10 @@
 
 链接需固定到同一版本，不能读取时改传 ZIP。不能解包时先传根目录 MUSE、IMPLEMENTATION-PRINCIPLES、HANDOFF、PERFORMANCE、ACCEPTANCE、UPGRADE、CHANGELOG 及 version.json、docs/data-model.md、[生成接口的生产服务章节](docs/generation-api.md)、visual-spec 的规范和像素矩阵及完整的长视频规则包，或用同版单文件交接稿。截图按轮次补齐。不同渠道使用同一份自检表。无需提交个人备份、密钥或部署本地服务。生成能力以当前账号实测为准。
 
+轻量包 `MusePot-Muse-V1.0-Backend.zip` 解压后先读 `verification/README.md`，可先做不接触工作台的样本自检。
+
+[后台验证套件](verification/README.md) 包含 11 个可复测场景。旁聊电脑用 Node.js 与 Python 标准库比对隔离副本回传的快照、项目 ZIP 与动作记录。需要先核实副本授权、隔离及导入导出能力。平台计数未知时单列，不能拿参考原型报告代替实际结果。
+
 维护者按[仓库同步规则](AGENTS.md)逐项核对。初次安装按原规格复现即可，不要求获得仓库写权限。
 
 维护者可在仓库根目录用 Node 22 直接运行以下命令，交接工具不需要安装应用依赖。
@@ -101,8 +105,9 @@ npm ci
 npm run prototype                     # 构建并启动 http://127.0.0.1:5196/
 npm run demo                          # 参考原型：载入样本，模拟生成，http://127.0.0.1:5197/
 npx playwright install chromium webkit
+npm run verify:reference              # 仅验证本地后台，需 FFmpeg
 npm run typecheck
-npm test                              # 交接工具测试和 prototype/tests 的全部回归，最后汇总
+npm test                              # 需 Python 3.10+，交接工具测试和 prototype/tests 的全部回归，最后汇总
 ```
 
 `npm run prototype` 把数据存在 `prototype/data/`，其中 `musepot.db` 是 SQLite 数据库，`files/` 存放附件。升级前停止服务，复制整个目录留底。早期版本的 `onset.db` 和浏览器里的旧草稿会在首次启动时自动改用新名称。
@@ -126,6 +131,7 @@ visual-spec/                 双皮肤视觉与动效规范
 screenshots/                 桌面与手机基准截图
 skills/                      工作台内置长视频规则包（仅工作台服务端加载）
 chat-skills/                 可选英文主聊天 Skill（musepot-canvas-workflow，核心层 references/ 是内置规则 skills/ 1.12.0 的完整英文译本，含共同执行规则与 LV7–LV20，逐节对照原文、不删减，仅载入条件按聊天场景调整；中文原文为准；插件层 addons/ 含 LV7–LV20 瘦身索引与轻/严两档、六段式镜头提示词模板、续拍静默分流与零依赖 Python+FFmpeg 抽帧/拼片审片脚本）
+verification/                后台验证、固定输入、标准答案和旁聊脚本
 tools/                       交接工具（muse-check、video-workbench、pixel-audit 像素自查），tests/ 为其测试
 docs/                        数据模型、生成接口、迁移说明、模拟使用参考与样本、Agent 按需标签索引（docs/agent-skill-index.json）、中英文明暗封面（docs/covers/）
 ```

@@ -1,0 +1,40 @@
+{
+  "sample": "docs/reference-data.json",
+  "sha256": "ca506bd489ce0dd0337f1d5dc00d2c00c6bd9baad37ff2da21824b2afc1a4b06",
+  "marker": "MP-B-ONLY",
+  "newStory": "MP-B-ONLY 新稿",
+  "staleStory": "过期稿",
+  "textX": 900,
+  "saveShot": 2,
+  "receiptShot": 1,
+  "attempt": 2,
+  "edit": {
+    "fps": 24,
+    "frames": {
+      "A": 24,
+      "B": 24
+    },
+    "cuts": [
+      {
+        "node": "A",
+        "start": 0,
+        "end": 24,
+        "overlap": 4
+      },
+      {
+        "node": "B",
+        "start": 0,
+        "end": 24,
+        "overlap": 0
+      }
+    ],
+    "targetFrames": 44
+  },
+  "seconds": [
+    null,
+    8,
+    10,
+    11,
+    25
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "B01": {
+    "projects": 1,
+    "scenes": 2,
+    "assets": 7,
+    "files": 6,
+    "versions": 6,
+    "seconds": [
+      3,
+      2,
+      3,
+      2,
+      4,
+      3
+    ],
+    "chosen": [
+      1,
+      2,
+      3
+    ],
+    "hashes": [
+      "cb819b1875ca058c8df5c437d0d30ef2a9e3b316ad88bfeb063cb1768ecc3df6",
+      "33158ccfee4bd0d3b38d5121f034f3ae7d738c4f471c0f2e81af362c506941f8",
+      "0dd7f0957343697ae07ed606cd6c79ea444bd5bd7ec8f0521e3dca42df3a5916",
+      "7f476f2cf6e754613d87b8db762d5cb94be758a11c6fc007011a1fc47d3e9de1",
+      "68171ccabb7461cf437ac0baabf1e2179ef7acc43cf3a0a545e80bcd263024ce",
+      "a11fd9c325fa6a10cae0e5d70983fde49ddd5501842eb789140818e3b75034b4"
+    ]
+  },
+  "B02": {
+    "distinct": true,
+    "visibleDuring": 1,
+    "keptA": true,
+    "cover": "cb819b1875ca058c8df5c437d0d30ef2a9e3b316ad88bfeb063cb1768ecc3df6",
+    "restored": 2,
+    "shared": true
+  },
+  "B03": {
+    "staleRejected": true,
+    "story": "MP-B-ONLY 新稿",
+    "history": 1
+  },
+  "B04": {
+    "foreignRejected": true,
+    "scenePreserved": true,
+    "shots": 6
+  },
+  "B05": {
+    "movedRight": true,
+    "rejected": [
+      true,
+      true,
+      true
+    ],
+    "edges": [
+      [
+        "text",
+        "video"
+      ]
+    ]
+  },
+  "B06": {
+    "assets": 8,
+    "files": 6,
+    "references": 1,
+    "sameAsset": true,
+    "original": "33158ccfee4bd0d3b38d5121f034f3ae7d738c4f471c0f2e81af362c506941f8"
+  },
+  "B07": {
+    "format": "musepot-project",
+    "version": 1,
+    "projectMatches": true,
+    "shots": 6,
+    "nodes": 2,
+    "edges": 1,
+    "directions": [["text", "video"]],
+    "originalsMatch": true,
+    "pending": [
+      "004",
+      "005",
+      "006"
+    ],
+    "files": 6,
+    "invalidFiles": 0,
+    "missing": 0,
+    "foreignContent": false
+  },
+  "B08": {
+    "beforeSuccess": 0,
+    "results": 1,
+    "edges": 1,
+    "status": "succeeded",
+    "original": "cb819b1875ca058c8df5c437d0d30ef2a9e3b316ad88bfeb063cb1768ecc3df6"
+  },
+  "B09": {
+    "afterDisconnect": "running",
+    "queries": 2,
+    "sameTask": true,
+    "versionsAdded": 1,
+    "status": "done",
+    "original": "cb819b1875ca058c8df5c437d0d30ef2a9e3b316ad88bfeb063cb1768ecc3df6"
+  },
+  "B10": {
+    "frames": 44,
+    "rejected": [
+      true,
+      true,
+      true
+    ]
+  },
+  "B11": {
+    "eligible": [
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  }
+}

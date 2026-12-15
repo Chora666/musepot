@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { skillFiles, verifyBundle } from './video-workbench.mjs';
+import { compare as compareBackend } from '../verification/scripts/verify.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -12,7 +13,9 @@ for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL
   docs.push('visual-spec/' + name);
 docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 const editor='skills/musepot-editor/SKILL.md';
-docs.push('docs/feature-map.md','docs/agent-skill-index.json',editor,'skills/manifest.json');
+docs.push('verification/README.md','verification/fixtures/input.json','verification/scenarios/cases.json',
+  'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/reports/README.md',
+  'docs/feature-map.md','docs/agent-skill-index.json',editor,'skills/manifest.json');
 const parts = docs.map(read);
 if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
 const manifest = JSON.parse(parts.at(-1));
@@ -96,6 +99,11 @@ if (missing.length || steps.some(step => ![...features.values()].some(f => f.ste
   throw Error('功能对照表未覆盖所有步骤或验收项 '+missing.join(' '));
 const featureRows = [...features.values()].map(({id,step,name,checks}) =>
   ({id,step,name,checks,implementation:'',readback:'',blocked:''}));
+const backendCases=JSON.parse(read('verification/scenarios/cases.json'));
+for(const c of backendCases) for(const id of c.features) {
+  if(!features.has(id)) throw Error(c.id+' 未知后台功能 '+id);
+  (features.get(id).backendCases ??= []).push(c.id);
+}
 
 const phoneChecks = new Set(['P1', 'P2', 'P3', 'P6', 'V3','P7','P8','L1','L2']);
 const evidenceChecks = ['LV7', 'LV8', 'LV9', 'LV10', 'LV11', 'LV12', 'LV13', 'LV14', 'LV15', 'LV16', 'LV17', 'LV18', 'LV19', 'LV20'];
@@ -182,6 +190,19 @@ function check(report, resume = false) {
   if (Array.isArray(report.progress)) for (const e of report.progress)
     if (e?.item === '阶段结论') conclusions.set(e.step,e.result);
   if (conclusions.has('4')) resume = false;
+  const backend=report.backend;
+  if (backend?.plan && backend?.report) {
+    if (filled(backend.blocked) || backend.plan?.build!==report.build) problems.push('后台验证记录冲突或构建不符');
+    if (backend.plan?.target===report.target) problems.push('验收副本与正式目标相同');
+    const audit=compareBackend(backend.plan,backend.report);
+    if (audit.applicationDispatchCount===null) pending.push('工作台派发次数未知');
+    for (const row of audit.results) {
+      if (row.status==='失败') problems.push('后台验证失败 '+row.id+' '+row.differences.join(', '));
+      if (row.status==='受限') pending.push(row.id);
+    }
+  } else if (backend?.report || (backend?.plan && !resume)) problems.push('后台计划与实测须成对提交');
+  else if (filled(backend?.blocked)) pending.push('后台未验证');
+  else if (!resume) problems.push('缺少后台验证计划、实测或受限原因');
   const receipts = new Map();
   for (const row of report.features ?? []) {
     const f = features.get(row?.id);
@@ -336,7 +357,8 @@ function check(report, resume = false) {
 }
 
 const arg = process.argv[2];
-const template = { version, target: '', build: '', effective: false, private: false, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
+const template = { version, target: '', build: '', effective: false, private: false,
+  backend:{plan:null,report:null,blocked:''}, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
 if (arg === '--bundle') {
   console.log(docs.map((file, i) => '--- ' + file + ' ---\n\n' + parts[i]).join('\n\n'));
   console.log('\n--- MUSE-REPORT.json ---\n\n'+JSON.stringify(template,null,2));
