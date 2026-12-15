@@ -161,7 +161,11 @@ for(const width of [1280,390,320]){
     assert.equal((await api('t/canvas_nodes/'+id)).data.prompt,'保留，夜景');
     await check(p,'I3',width);
     if(width>768)await panel.locator('.rail-item').hover();
-    await panel.locator('.rail-remove').click();
+    if(await panel.locator('.rail-remove').isVisible())await panel.locator('.rail-remove').click();
+    else{
+      await panel.locator('.rail-options').click();
+      await p.locator('.menu').getByText('移除',{exact:true}).click();
+    }
     await panel.locator('.rail-item').waitFor({state:'detached'});
     assert.equal(await panel.getByLabel('参考方式').innerText(),'无参考');
     await card.locator('img').waitFor();

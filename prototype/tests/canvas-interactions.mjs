@@ -335,7 +335,11 @@ for(const width of [1366,390]){
     await imageRow.hover();
     assert.equal(await imageRow.evaluate(r=>r.scrollWidth<=r.clientWidth),true);
     await capture(p,'D44',width);
-    await imageRow.locator('.rail-remove').click();
+    if(await imageRow.locator('.rail-remove').isVisible())await imageRow.locator('.rail-remove').click();
+    else{
+      await imageRow.locator('.rail-options').click();
+      await p.locator('.menu').getByText('移除',{exact:true}).click();
+    }
     await rows.nth(1).waitFor({state:'detached'});
     assert.deepEqual((await api('t/canvas_edges?canvas_id='+c)).map(e=>e.from_id),[b.id]);
     await btn(p,'撤销').last().click();await rows.nth(1).waitFor();

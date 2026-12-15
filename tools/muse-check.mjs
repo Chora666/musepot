@@ -11,9 +11,8 @@ for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL
   docs.push('visual-spec/' + name);
 docs.push('tools/pixel-audit.js');
 docs.push('skills/manifest.json');
-const [production, legacy] = read('docs/generation-api.md').split('## 本机 Webhook 接口');
-if (!legacy || !production.includes('### 交互与后台对照')) throw Error('生成接口交接章节不完整');
-const parts = docs.map(file => file === 'docs/generation-api.md' ? production.trim() : read(file));
+const parts = docs.map(read);
+if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
 const manifest = JSON.parse(parts.at(-1));
 const skillParts = await verifyBundle(manifest, Object.fromEntries(skillFiles.map(file => [file, read('skills/' + file)])));
 docs.push(...skillFiles.map(file => 'skills/' + file));
@@ -22,6 +21,11 @@ const longVideo = [...skillParts[0].matchAll(/^\| (LV\d+) \|/gm)].map(m => m[1])
 if (longVideo.join() !== 'LV1,LV2,LV3,LV4,LV5,LV6,LV7,LV8,LV9,LV10,LV11,LV12,LV13,LV14,LV15,LV16,LV17,LV18,LV19,LV20') throw Error('长视频验收项缺失');
 const version = parts[0].match(/交接版本 ([\d.]+)/)[1];
 if (!parts.slice(1, 4).every(text => text.split('\n')[0].endsWith(' ' + version))) throw Error('交接文档版本不一致');
+if(JSON.parse(read('package.json')).version!==version||JSON.parse(read('prototype/package.json')).version!==version)
+  throw Error('原型与交接修订号不一致');
+for(const doc of [parts[0],parts[1],parts[3],parts[5],read('docs/architecture.md')]){
+  if(/「智能长视频」，缺省关闭|超过 10 秒至 60 秒|开关默认关闭/.test(doc))throw Error('长视频开关或时长规则冲突');
+}
 const checklist = parts[3];
 const names = label => checklist.split(label + '：')[1].split('\n')[0].split(' ');
 const images = ['desktop', 'mobile', 'interactions'].flatMap(dir =>
@@ -61,6 +65,8 @@ function blank(id) {
   if (id === 'T16') Object.assign(item, { authorized:false, nativeTask:false, singleConfirmation:false,
     reviewVerified:false, mediaVerified:false, writebackVerified:false, segments:null, targetFrames:null, actualFrames:null });
   if (id === 'T15') Object.assign(item, { workspaceName: '', productCopyVerified: false });
+  if (id === 'S4') Object.assign(item,{limitsVerified:false,rollbackVerified:false,recoveryVerified:false});
+  if (id.endsWith('/muse-gen.png')) Object.assign(item,{modeVisible:false,durationVisible:false,confirmationVisible:false});
   if (id === 'T17') Object.assign(item, { dispatchCount: null, queueVerified: false, snapshotVerified: false, applyVerified: false, checkVerified: false });
   if (id === 'T18') Object.assign(item, { confirmCount: null, dispatchCount: null, rulesVerified: false, cancelVerified: false, repeatVerified: false, filmApplyVerified: false });
   if (id.startsWith('T10-')) Object.assign(item, { authorized: false, dispatchCount: null, mediaVerified: false, nativeTask: false });
@@ -132,6 +138,10 @@ function check(report) {
     if (id === 'F7' && (row.dispatchCount > 0 || (status === '通过' &&
         (row.dispatchCount !== 0 || ![row.storyboard, row.canvas, row.quick, row.modesVerified].every(v => v === true)))))
       problems.push('未验证三个入口、双模式或零派发 ' + id);
+    if(status==='通过'&&id==='S4'&&![row.limitsVerified,row.rollbackVerified,row.recoveryVerified].every(v=>v===true))
+      problems.push('未核实用量、拒绝后零写入或中断恢复 '+id);
+    if(status==='通过'&&id.endsWith('/muse-gen.png')&&![row.modeVisible,row.durationVisible,row.confirmationVisible].every(v=>v===true))
+      problems.push('未核实侧栏拍摄模式、成片秒数或确认卡 '+id);
     if (id === 'T17' && (row.dispatchCount > 0 || (status === '通过' &&
         (row.dispatchCount !== 0 || ![row.queueVerified, row.snapshotVerified, row.applyVerified, row.checkVerified].every(v => v === true)))))
       problems.push('未核实侧栏对话排队、快照、上画布、核对或零派发 ' + id);

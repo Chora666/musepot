@@ -1,8 +1,8 @@
 import { t, tn, tParts } from './i18n';
-import { LongSwitch, LongVideo } from './LongVideo';
+import { LongSwitch, LongVideo, usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
 import { VideoDuration } from './DurationInput';
-import { defaultOptions, longFor, type Options } from '../shared/longVideo';
+import { defaultOptions, longFor, type Quote, type Options } from '../shared/longVideo';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, db, ApiError, fileUrl, invalidate, q, useQuery } from './api';
@@ -28,7 +28,7 @@ export function useTakes() {
     if (previous.current && !busy) invalidate('/api/t/canvas_nodes','/api/t/canvas_edges');
     previous.current=busy;
     if (!busy) return;
-    const timer=setInterval(()=>invalidate('/api/t/takes','/api/t/canvas_nodes','/api/t/canvas_edges'),800);
+    const timer=setInterval(()=>{if(!document.hidden)invalidate('/api/t/takes');},800);
     return ()=>clearInterval(timer);
   },[busy]);
   return data;
@@ -116,12 +116,13 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
     fail('');
   }
   const long=spec.video&&longFor(spec.seconds,enabled)&&!unknown&&!retryOf&&!spec.whitebox;
+  const usage=useQuery<Quote>(unknown||edit?null:'/api/usage/'+(long?'long':spec.video?'video':'image'));
   const warning=issue(spec,long);
   function removeRef(item:Ref){
     set(reviseSpec(spec,spec.refs.filter(r=>r!==item)));
   }
   async function submit() {
-    if (submitting.current || (!unknown && (warning || (long&&!options.mode)))) return;
+    if (submitting.current || (!unknown && (!usage.data || warning || (long&&!options.mode)))) return;
     submitting.current=true;
     busy(true);
     let dispatched=false;
@@ -133,7 +134,7 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
       } else {
         try { localStorage.setItem(receipt,key); } catch { unsaved(true); }
         dispatched=true;
-        task=await api<Take>('/api/takes/render',{body:{id:key,shot,node,quick,destination,spec,original:node?input:undefined,retryOf,options:long?options:undefined},signal:AbortSignal.timeout(10000)});
+        task=await api<Take>('/api/takes/render',{body:{id:key,quote:usage.data,shot,node,quick,destination,spec,original:node?input:undefined,retryOf,options:long?options:undefined},signal:AbortSignal.timeout(10000)});
       }
       forget();
       invalidate('/api/t/takes','/api/t/canvas_nodes','/api/t/canvas_edges');
@@ -145,7 +146,7 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
     } catch (e) {
       if(unknown&&e instanceof ApiError&&e.status===404){forget();check(false);fail('未找到任务，可重新确认');}
       else if(unknown || (dispatched&&(!(e instanceof ApiError)||e.status>=500))){check(true);fail('提交状态未知');}
-      else {if(dispatched)forget();fail(e instanceof ApiError&&e.status===404?'生成服务版本已更新，请刷新页面':(e as Error).message);}
+      else {if(dispatched){forget();invalidate('/api/usage/');}fail(e instanceof ApiError&&e.status===404?'生成服务版本已更新，请刷新页面':(e as Error).message);}
     } finally {
       if(shot&&spec.video)invalidate('/api/t/shots','/api/t/canvases','/api/t/canvas_nodes','/api/canvas/');
       submitting.current=false;busy(false);
@@ -187,10 +188,11 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
       {!edit&&long&&<fieldset style={{border:0,padding:0,margin:0,minWidth:0}} disabled={sending}>
         <LongVideo value={options} change={v=>{configure(v);fail('');}}/>
       </fieldset>}
+      {!edit&&!unknown&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
       {(warning||error||volatile)&&<div role="alert">{t(warning||error||'草稿仅在当前页面')}</div>}
     </section>
     <footer><button className="btn line" disabled={sending} onClick={()=>canEdit&&!edit&&!unknown?editing(true):close()}>{t(unknown?'关闭':canEdit&&!edit?'返回修改':'取消')}</button>
-      <button className="btn primary" disabled={sending||(!unknown&&(!!warning||(!edit&&long&&!options.mode)))} onClick={()=>edit?editing(false):submit()}>{t(sending?'处理中…':unknown?'核对状态':edit?'核对参数':'确认生成')}</button></footer>
+      <button className="btn primary" disabled={sending||(!unknown&&(!!warning||(!edit&&(!usage.data||(long&&!options.mode)))))} onClick={()=>edit?editing(false):submit()}>{t(sending?'处理中…':unknown?'核对状态':edit?'核对参数':'确认生成')}</button></footer>
   </Dialog>;
 }
 

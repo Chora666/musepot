@@ -10,7 +10,7 @@
 
 # MusePot
 
-Hand this repository to your Muse to spin up your own private AI film studio inside your personal space — covering ideas, scripts, storyboards, a built-in infinite canvas, and smart long-video workflows that break past Muse's 10-second single-generation limit. Current release corresponds to Handoff Spec **1.0.0**.
+Hand this repository to your Muse to spin up your own private AI film studio inside your personal space — covering ideas, scripts, storyboards, a built-in infinite canvas, and smart long-video workflows that break past Muse's 10-second single-generation limit. **MusePot V1.0** uses the internal handoff revision recorded in `MUSE-REPORT.json`.
 
 > Cover artworks for both English and Chinese (`2560×1280`, 2:1, dark & light themes, `< 1 MB` each) live in `docs/covers/` and switch automatically with your GitHub theme.
 
@@ -31,7 +31,7 @@ This release bundles the built-in [long-video rule pack](skills/README.md) (`1.1
 - **Smart Director**: Audits character identity and wardrobe on every shot, re-entry continuity, both sides of every reworked splice, action causality, and full trajectories of key props before delivery. Any unverified or failing cut is kept only as a rough take with issues listed.
 - **Production binding**: Installation binds the [studio server API](docs/generation-api.md) and validates `T16` independently on the active build.
 
-Attach the release ZIP (`MusePot-Muse-v1.0.0.zip`) or this pinned repository link (`https://github.com/Chora666/musepot/tree/v1.0.0`) in your Muse side chat and send:
+Attach the release ZIP (`MusePot-Muse-V1.0.zip`) or a link pinned to the same commit in your Muse side chat and send:
 
 > Please work strictly from the MusePot repository and my explicit authorization without relying on past chats. Read `MUSE.md` first and report Round 0 checks, follow the prototype reproduction order in `HANDOFF.md` with screenshots and control-by-control verification, reproduce the UI/interactions before binding native capabilities, and verify against `V4`. Build a private "MusePot" space visible only to me in rounds. Load both bundled long-video rule sets on the studio server and complete the `LV1–LV20` zero-dispatch audit. Keep product copy separate from self-check logs — no drill switches or engineering labels in the UI. Start from a clean production database while preserving my other spaces (fictional sample testing is permitted only in an isolated builder copy). Installation authorization does not include generation, quota spend, or public sharing; bind production generation services and run `T16` only after separate per-round quota approval. Maintain a private working copy of `MUSE-REPORT.json` per the progress ledger in `MUSE.md`, use `npm run demo` with `docs/simulation.md` when available, self-check each round before advancing, and execute `ACCEPTANCE.md` item by item with evidence and untested items clearly marked. Report missing files immediately and stop if isolation cannot be guaranteed.
 
@@ -44,7 +44,7 @@ Attach the release ZIP (`MusePot-Muse-v1.0.0.zip`) or this pinned repository lin
 Maintainers can run the zero-dependency handoff CLI from the repository root with Node 22+:
 
 ```sh
-node tools/muse-check.mjs --bundle > ../MusePot-Muse-1.0.0.md
+node tools/muse-check.mjs --bundle > ../MusePot-Muse-V1.0.md
 node tools/muse-check.mjs --template > ../my-report.json
 # After filling in observed evidence in your copy:
 node tools/muse-check.mjs ../my-report.json
@@ -59,7 +59,7 @@ node tools/muse-check.mjs ../my-report.json
   - **Mac client**: Once ready, click `Save Video → Open System Menu → Copy`, open Finder in the destination folder, and press **⌘V** (or choose *Save As* / *Save to Downloads* if offered).
   - **Web browser**: Open your studio in Chrome signed into the same Muse account and click **Save Video** (or player `⋮ → Download`). Enable Chrome's *Ask where to save each file before downloading* if you want a folder picker every time.
   - **Mobile**: Tap a [video card](screenshots/mobile/video.png) to play and tap **Edit** to inspect properties. In [fullscreen preview](screenshots/mobile/video-preview.png), use the top bar to close or save (*Save Video* in the system share sheet saves to Photos).
-- **Standalone Webhook mode**: Without Muse, connect your own generation backend via the [Local Webhook API](docs/generation-api.md) (does not use Muse account quota). Reference UI: [Mobile Composer](screenshots/en/mobile/composer.png) · [Mobile Confirm](screenshots/mobile/confirm.png) · [Desktop Confirm](screenshots/desktop/confirm.png).
+- **Generation** requires the [private host integration](docs/generation-api.md). Check limits and costs before confirming. Interrupted jobs are checked by their original ID. If the measured duration differs by more than 0.1s, the card shows both values. On touchscreens use the menu below a reference to remove it. See [Mobile Composer](screenshots/en/mobile/composer.png) · [Mobile Confirm](screenshots/mobile/confirm.png) · [Desktop Confirm](screenshots/desktop/confirm.png).
 
 ## Local Development & Testing
 
@@ -84,11 +84,6 @@ All automated tests run against loopback addresses, temporary databases, and syn
 |---|---|
 | `API_PORT` | Server port (`npm run prototype` defaults to `5196`) |
 | `DATA_DIR` | Data directory (`npm run prototype` uses `prototype/data/`) |
-| `PUBLIC_BASE_URL` | External URL used by generation backends to fetch reference images and post callbacks (default `http://localhost:$API_PORT`) |
-| `GEN_WEBHOOK_URL` | External generation webhook endpoint; when unset, generation honestly reports "Generation service not configured" |
-| `GEN_WEBHOOK_TOKEN` | Sent to the generation backend via `Authorization: Bearer` |
-| `GEN_CALLBACK_SECRET` | When set, callbacks must include a matching `x-callback-secret` header |
-| `ANTHROPIC_API_KEY` | Claude credential for the local writing assistant (or authenticate via `ant auth login`) |
 
 ## Directory Structure
 
@@ -107,7 +102,7 @@ docs/                        Data model, generation API, migration, simulation g
 ## Documentation
 
 - [docs/data-model.md](docs/data-model.md) — Data schema & relation tables
-- [docs/generation-api.md](docs/generation-api.md) — Generation task API (inputs, reference ordering, async callbacks, retries)
+- [docs/generation-api.md](docs/generation-api.md) — Generation task API (inputs, reference ordering, usage limits, task lookup and verified delivery)
 - [docs/migration.md](docs/migration.md) — Importing existing ideas and projects
 - [docs/simulation.md](docs/simulation.md) — Reference demo, fixture pack, screenshot capture, and walkthrough scripts
 - [chat-skills/musepot-canvas-workflow/README.md](chat-skills/musepot-canvas-workflow/README.md) — Optional standalone English Muse chat workflow skill

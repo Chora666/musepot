@@ -219,6 +219,7 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
     {refs.map((r,i)=>{
       const key=keys[i];
       const items=options(r,key);
+      const menu=[...items,{label:'移除',icon:'close',danger:true,fn:()=>remove(key)}];
       const mark=drag?.from===i?' dragging':drag?.to===i?(drag.from>i?' before':' after'):'';
       return <div key={typeof key+key} className={'rail-cell'+mark}>
         <button type="button" className={'rail-item'+(r.missing?' missing':'')}
@@ -261,8 +262,8 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
           {r.poster?<img src={fileUrl(r.poster)} draggable={false} alt=""/>:<Icon name={r.media??'text'} size={21}/>}
           <span>{r.mention||r.name}</span>
         </button>
-        {!!items.length&&<button className="rail-options" title={r.name+' · '+t(r.use)} aria-label={t('设置 {name}', { name: r.name })}
-          disabled={pending} onClick={e=>show(e,items)}><Icon name="more" size={16}/></button>}
+        <button className={'rail-options'+(!items.length?' touch-only':'')} title={r.name+' · '+t(r.use)} aria-label={t('设置 {name}', { name: r.name })}
+          disabled={pending} onClick={e=>show(e,menu)}><Icon name="more" size={16}/></button>
         <button className="rail-remove" title={t('移除 {name}', { name: r.name })} aria-label={t('移除参考 {name}', { name: r.mention||r.name })}
           disabled={pending} onClick={()=>remove(key)}><Icon name="close" size={15}/></button>
       </div>;

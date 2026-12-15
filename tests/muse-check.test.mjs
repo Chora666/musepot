@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = arg => spawnSync(process.execPath, ['tools/muse-check.mjs', arg], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、61 张图与离线报告逐项一致', () => {
+test('交接文档、编号、65 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
@@ -54,6 +54,8 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T13') Object.assign(row, { editVerified: true, typesVerified: true });
     if (row.id === 'T14') Object.assign(row, { cancelVerified: true, extendVerified: true, undoVerified: true });
     if (row.id === 'T15') Object.assign(row, { workspaceName: 'MusePot', productCopyVerified: true });
+    if (row.id === 'S4') Object.assign(row,{limitsVerified:true,rollbackVerified:true,recoveryVerified:true});
+    if (row.id.endsWith('/muse-gen.png')) Object.assign(row,{modeVisible:true,durationVisible:true,confirmationVisible:true});
     if (row.id === 'T17') Object.assign(row, { dispatchCount: 0, queueVerified: true, snapshotVerified: true, applyVerified: true, checkVerified: true });
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
@@ -77,6 +79,10 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   for (const field of ['dispatchCount','queueVerified','snapshotVerified','applyVerified','checkVerified'])
     verify(1, (_, row) => { delete row('T17')[field]; });
   verify(1, (_, row) => { row('T17').dispatchCount = 1; });
+  for (const field of ['limitsVerified','rollbackVerified','recoveryVerified'])
+    verify(1, (_, row) => { delete row('S4')[field]; });
+  for (const field of ['modeVisible','durationVisible','confirmationVisible'])
+    verify(1, (_, row) => { delete row('mobile/muse-gen.png')[field]; });
   for (const field of ['confirmCount','dispatchCount','rulesVerified','cancelVerified','repeatVerified','filmApplyVerified'])
     verify(1, (_, row) => { delete row('T18')[field]; });
   verify(1, (_, row) => { row('T18').dispatchCount = 3; });

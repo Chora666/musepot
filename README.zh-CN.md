@@ -10,13 +10,13 @@
 
 # MusePot
 
-把这个仓库交给自己的 Muse，在私人空间搭建属于你的私人影视创作台——涵盖灵感、剧本、分镜、内置无限画布与突破 10 秒上限的智能长视频工作流。当前版本对应交接规格 **1.0.0**。
+把这个仓库交给自己的 Muse，在私人空间搭建属于你的私人影视创作台——涵盖灵感、剧本、分镜、内置无限画布与突破 10 秒上限的智能长视频工作流。对外版本 **V1.0**，内部修订号见 `MUSE-REPORT.json`。
 
 > 中英文双主题封面同步存放在 [docs/covers/](docs/covers/)（`musepot-cover-{zh,en}-{dark,light}.png`，`2560×1280` 2:1、单张 `< 1 MB`，自动随 GitHub 明暗主题切换，也可直接用于 GitHub Social Preview）。
 
 ## 先试网页原型
 
-在仓库根目录用 Node 22.5+、FFmpeg 执行 `npm ci` 和 `npm run prototype`。打开 [MusePot](http://127.0.0.1:5196/)。当前主原型是 [prototype/](prototype/README.md)，首次启动写入独立的 `prototype/data`，保留上次作品。根目录的自托管程序保留给旧项目，两者不要共用数据目录。
+在仓库根目录用 Node 22.5+、FFmpeg 执行 `npm ci` 和 `npm run prototype`。打开 [MusePot](http://127.0.0.1:5196/)。当前主原型是 [prototype/](prototype/README.md)，首次启动写入独立的 `prototype/data`，保留上次作品。
 
 1. 在[画布视频卡底栏](screenshots/mobile/composer.png)、快速生成的视频参数或[分镜](screenshots/desktop/shots.png)的本次目标时长里，填超过 10 秒至 30 秒的时长，开关自动打开；或留空自动，开关默认开，可手动关闭。10 秒及以下为普通视频。
 2. 打开智能长视频，点生成，在[确认窗](screenshots/mobile/long-video.png)单选一镜到底或[智能导演](screenshots/mobile/long-director.png)，按需开启自动审片优化。核对素材与用量，点「确认生成」。[自动时长](screenshots/mobile/long-auto.png)由 Muse 按剧情设计。
@@ -40,7 +40,7 @@
 维护者可在仓库根目录用 Node 22 直接运行以下命令，交接工具不需要安装应用依赖。
 
 ```sh
-node tools/muse-check.mjs --bundle > ../MusePot-Muse-1.0.0.md
+node tools/muse-check.mjs --bundle > ../MusePot-Muse-V1.0.md
 node tools/muse-check.mjs --template > ../my-report.json
 # 用本轮实测结果填写副本后核查
 node tools/muse-check.mjs ../my-report.json
@@ -60,7 +60,7 @@ node tools/muse-check.mjs ../my-report.json
 
 **手机视频**　点[视频卡片](screenshots/mobile/video.png)播放，点「编辑」才打开属性。点[放大](screenshots/mobile/video-preview.png)后，顶部可关闭或保存。卡片内的进度表示正在从空间取回视频。进度完成后再点同一按钮调出系统菜单。当前画布复用已加载的文件，刷新、退出或缓存被清理后可能重新读取。支持文件分享时，在系统菜单里选「存储视频」后到「照片」查看。若用下载，请在「文件」里确认。客户端拦截下载时，可请 Muse 将已有文件作为私有附件发回当前旁聊，无需重新生成。
 
-**独立运行**　不接 Muse 时，可用[本机 Webhook 接口](docs/generation-api.md)对接自有生成服务，不能使用 Muse 账号额度。参考图 [手机创作栏](screenshots/mobile/composer.png) · [手机确认页](screenshots/mobile/confirm.png) · [桌面确认页](screenshots/desktop/confirm.png)。
+**生成与恢复**　实际生成须接通[工作台服务](docs/generation-api.md)。确认前核对用量和费用，补拍计入总数。中断后只查原任务，实测与目标相差超过 0.1 秒时并列显示。手机点参考图下的「⋯」可移除并撤销。参考图 [手机创作栏](screenshots/mobile/composer.png) · [手机确认页](screenshots/mobile/confirm.png) · [桌面确认页](screenshots/desktop/confirm.png)。
 
 已在一个账号中验证 0.5 ZIP 可由旁聊解包并转述给空间构建器。在该私有验收空间迭代后，实测文生图直接返回图片，文生视频经后台任务回写 MP4，两个任务各提交一次。Mac 端放大图片正常，约 8 MB 的视频经分块读取后完整播到 10 秒，旧版首次加载约一分钟。换成自适应取片后，同一 Mac 重开工作台两次，从点保存到观察到视频已备好分别约 32 秒、22 秒，手机真机耗时待测。在同一页面切换预览时已实测读取和播放进度延续。在 Chrome 正式网页中，卡片、放大层和播放器菜单各下载一份，三份文件的 SHA-256 一致。同一 Mac 客户端从卡片与放大预览分别通过系统菜单拷贝、粘贴到两个空目录，每次各得一份 MP4，两份均完整解码，校验值与网页下载相同。直接选址未获支持。手机相册保存尚未在真机验证。同一旁聊已从 0.7.0 ZIP 独立解包，核对清单和样例数值。0.7.1 依据演练补入升级回归与证据规则。尚未用全新账号从本包或仓库链接独立复现。
 
@@ -87,11 +87,6 @@ npm test                              # 交接工具测试和 prototype/tests �
 |---|---|
 | `API_PORT` | 服务端口，`npm run prototype` 使用 5196 |
 | `DATA_DIR` | 数据目录，`npm run prototype` 使用 `prototype/data/` |
-| `PUBLIC_BASE_URL` | 生成后端回调本服务、下载参考图时用的外部地址，默认 `http://localhost:$API_PORT` |
-| `GEN_WEBHOOK_URL` | 生成后端地址。不设置时，视频 / 图片生成会如实报错「未配置生成服务」 |
-| `GEN_WEBHOOK_TOKEN` | 以 `Authorization: Bearer` 头发给生成后端 |
-| `GEN_CALLBACK_SECRET` | 设置后，回调必须带上 `x-callback-secret` 头 |
-| `ANTHROPIC_API_KEY` | AI 助手使用的 Claude 凭据；也可以先运行 `ant auth login` 再启动服务 |
 
 ## 目录
 
@@ -110,7 +105,7 @@ docs/                        数据模型、生成接口、迁移说明、模拟
 ## 文档
 
 - [docs/data-model.md](docs/data-model.md) —— 数据模型与关联表
-- [docs/generation-api.md](docs/generation-api.md) —— 生成任务接口（入参、参考图顺序、异步回调、失败重试）
+- [docs/generation-api.md](docs/generation-api.md) —— 生成任务接口（入参、参考图顺序、用量核对、原任务查询与交付校验）
 - [docs/migration.md](docs/migration.md) —— 把现有灵感、项目导入进来
 - [docs/simulation.md](docs/simulation.md) —— 模拟使用参考：参考原型、样本、截图拍法和使用剧本
 

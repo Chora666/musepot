@@ -72,9 +72,9 @@ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=160x90:r=24:
 const clip=readFileSync(path);
 const sha256=createHash('sha256').update(clip).digest('hex');
 const log=[];
-const grant={authorizationId:'bound',limits:{videos:4,images:1,retakes:1,maxClipSeconds:10}};
+const grant={authorizationId:'bound',limits:{videos:4,images:0,retakes:1,maxClipSeconds:10}};
 const service={
-  accept:()=>grant,
+  accept:({plan})=>plan?grant:{...grant,limits:{videos:1,images:0,retakes:0,maxClipSeconds:10}},
   async plan(id,d){
     log.push(d);
     return {durationReason:'雨停后停留，再离开',seconds:20,targetFrames:480};
@@ -105,12 +105,17 @@ async function wait(id){
 test('服务与授权缺失时无任务，固定与自动制作共用一次确认，终片与审片不符拒收',async()=>{
   const body={id:crypto.randomUUID(),shot:'shot5',spec:{...spec,label:'镜头',frame:1,seconds:20},options:{...options,events:'',mode:'director'}};
   const before=await api('t/takes');
+  const graph=()=>Promise.all(['canvases','canvas_nodes','shots'].map(t=>api('t/'+t)));
+  const initial=await graph();
   installHost(undefined);
   await submit(body,409);
   await submit({...body,options:undefined,spec:{...body.spec,seconds:5}},409);
   await api('ai',{action:'write',text:'写一段'},409);
   installHost({...service,accept:()=>null});
   await submit({...body,authorizationId:'forged',limits:grant.limits},409);
+  installHost({...service,accept:()=>({...grant,limits:{...grant.limits,videos:9}})});
+  await submit(body,409);
+  assert.deepEqual(await graph(),initial);
   assert.deepEqual(await api('t/takes'),before);
   installHost(service);
   const [a,b]=await Promise.all([submit(body),submit(body)]);
@@ -137,6 +142,49 @@ test('服务与授权缺失时无任务，固定与自动制作共用一次确�
   installHost({...service,plan:async()=>({seconds:20,targetFrames:450,durationReason:'错误'})});
   const invalid=await submit({...body,id:crypto.randomUUID(),spec:{...body.spec,seconds:undefined}});
   assert.equal((await wait(invalid.id)).status,'failed');
+  installHost(service);
+});
+test('用量变化须重新确认，普通视频实测与目标分开，恢复不重新派发',async()=>{
+  const body={id:crypto.randomUUID(),shot:'shot5',spec:{...spec,label:'镜头',frame:1,seconds:8}};
+  const quote={videos:1,images:0,retakes:0,maxClipSeconds:10,fee:'2 credits'};
+  let calls=0;
+  installHost({quote:()=>quote,accept:()=>({authorizationId:'ok',limits:quote}),
+    produce:async()=>{calls++;return {jpg,clip}}});
+  await submit({...body,quote:{...quote,fee:'1 credit'}},409);
+  assert.equal(calls,0);
+  const accepted=await submit({...body,quote:await api('usage/video')});
+  const result=await wait(accepted.id);
+  assert.equal(result.spec.seconds,8);
+  assert.equal(result.actual_seconds,20);
+  assert.equal(result.delivery,null);
+  assert.equal(calls,1);
+  const {markInterrupted,checkInterrupted}=await import('../server/production.ts');
+  const {get,update}=await import('../server/db.ts');
+  const long={...body,id:crypto.randomUUID(),options:{...options,events:'',mode:'director'},spec:{...body.spec,seconds:20}};
+  let resolveOriginal;
+  let queries=0;
+  installHost({...service,produce:async()=>{calls++;return new Promise(r=>{resolveOriginal=r})},
+    productionStatus:async id=>{queries++;assert.equal(id,long.id);return {status:'done',output:await service.produce({directive:{}},()=>{})}}});
+  await submit(long);
+  for(let i=0;i<100&&!resolveOriginal;i++)await new Promise(r=>setTimeout(r,10));
+  assert.ok(resolveOriginal);
+  markInterrupted();
+  await Promise.all([checkInterrupted(long.id),checkInterrupted(long.id)]);
+  const recovered=get('takes',long.id);
+  assert.equal(recovered.status,'done');
+  assert.equal(recovered.delivery.frames,480);
+  assert.equal(queries,1);
+  assert.equal(calls,2);
+  resolveOriginal({jpg});
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(get('takes',long.id).file,recovered.file);
+  update('takes',long.id,{status:'running'});
+  installHost({...service,productionStatus:async()=>null});
+  markInterrupted();
+  await checkInterrupted(long.id);
+  assert.equal(get('takes',long.id).status,'running');
+  await submit({...long,id:crypto.randomUUID()},409);
+  update('takes',long.id,{status:'done'});
   installHost(service);
 });
 for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,568,chromium]]){

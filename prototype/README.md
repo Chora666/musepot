@@ -1,5 +1,7 @@
 # MusePot 原型
 
+生成前核对用量、补拍范围与费用。超限或授权被拒不建空卡。任务中断只查原号，恢复后重新校验文件。成片显示实测时长，旧片缺少元数据时待核实。手机上用缩略图下的「⋯」管理参考。
+
 `npm run demo` 启动参考原型（端口 5197），载入与参考截图相同的虚构样本，生成走本机模拟服务。用法和使用剧本见 [docs/simulation.md](../docs/simulation.md)。
 
 在上级目录运行 npm ci、npm run prototype。只监听本机，依赖 Node 22.5+、FFmpeg。可选语音识别依赖 Python 3.12、.speech/packages 的 numpy 和 sherpa_onnx 及 .speech/model 的本地模型。没有模型时保留文字和录音处理能力。从空库启动，保留已有项目。生产接口见 [宿主接入](../docs/generation-api.md)。

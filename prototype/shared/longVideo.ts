@@ -15,6 +15,13 @@ export const clipSeconds=10;
 /** Muse §3：每次请求最多 6 次成功的视频调用，失败不计数，也不自动重试 */
 export const maxVideoCalls=6;
 
+export type UsageKind='image'|'video'|'long';
+export type Quote={images:number;videos:number;retakes:number;maxClipSeconds:number;fee:string|null};
+export function defaultQuote(kind:UsageKind):Quote {
+  return {images:kind==='image'?1:0,videos:kind==='long'?maxVideoCalls:kind==='video'?1:0,
+    retakes:kind==='long'?maxVideoCalls:0,maxClipSeconds:clipSeconds,fee:null};
+}
+
 // 只有自动时长由用户决定是否规划，固定时长直接决定路径。
 export function longFor(seconds?:number|null, automatic=true) {
   return seconds==null ? automatic : seconds>clipSeconds && seconds<=maxSeconds;

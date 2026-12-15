@@ -18,9 +18,9 @@ import { querySkillIndex } from '../shared/skillIndex.ts';
 import { IDEA_CATEGORIES } from '../shared/labels.ts';
 import { exportAll, importAll, importMarkdownIdeas, projectMarkdown } from './io.ts';
 
-import { getHost } from './production.ts';
+import { getHost, usage, markInterrupted, checkInterrupted } from './production.ts';
 import { render, adopt, groupShot, ungroupShot } from './studio.ts';
-for(const task of list('takes',{status:'running'})) update('takes',task.id,{status:'failed',stage:'任务中断，请核对进度'});
+markInterrupted();
 const PORT = Number(process.env.API_PORT ?? 5194);
 const DIST = path.resolve('dist');
 
@@ -58,6 +58,7 @@ route('GET', '/api/t/:table', ({ url, params }) => {
     const rows=params[0]==='canvas_nodes'&&where.group_project
       ?list('canvases',{project_id:where.group_project}).flatMap(b=>activeNodes({canvas_id:b.id}))
       :params[0]==='canvas_nodes'?activeNodes(where):list('takes',where);
+    if(params[0]==='takes')for(const row of rows)void checkInterrupted(row.id);
     const missing=new Map<string,boolean>();
     return rows.map(row=>{
       const id='data' in row?row.data.file:row.file;
@@ -70,7 +71,10 @@ route('GET', '/api/t/:table', ({ url, params }) => {
   }
   return list(table(params[0]), where);
 });
-route('GET', '/api/t/:table/:id', ({ params }) => get(table(params[0]), params[1]) ?? Promise.reject(bad('不存在', 404)));
+route('GET', '/api/t/:table/:id', ({ params }) => {
+  if(params[0]==='takes')void checkInterrupted(params[1]);
+  return get(table(params[0]),params[1]) ?? Promise.reject(bad('不存在',404));
+});
 route('POST', '/api/t/:table', async ({ req, params }) => {
   const t = table(params[0]);
   const data = await json(req);
@@ -365,6 +369,10 @@ route('GET', '/api/projects/:id/export.md', ({ params, url, res }) => {
   res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' });
   res.end(md);
   return STREAMED;
+});
+route('GET','/api/usage/:kind',({params:[kind]})=>{
+  if(kind!=='video'&&kind!=='image'&&kind!=='long')throw bad('生成类型不可用');
+  return usage(kind);
 });
 route('GET', '/api/status', () => ({
   generation: getHost() ? 'muse' : 'disconnected',

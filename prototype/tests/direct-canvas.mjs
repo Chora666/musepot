@@ -42,6 +42,11 @@ const stills=(await api('t/takes')).filter(x=>!x.spec.video&&x.file&&x.shot_id);
 const ref=(name,i)=>({name,file:stills[i].file,poster:stills[i].file,media:'image',use:'图片参考'});
 const press=(item,width)=>width<600?item.tap():item.click();
 const link=(c,from,to,ord)=>api('t/canvas_edges',{canvas_id:c,from_id:from.id,to_id:to.id,kind:'ref',ord});
+async function removeRef(p,remove,width){
+  if(width>=600)return remove.click();
+  await remove.locator('..').locator('.rail-options').tap();
+  await p.locator('.menu').getByText('移除',{exact:true}).tap();
+}
 async function drag(p,width) {
   const tiles=p.locator('.rail-item');
   const a=await tiles.nth(0).boundingBox(),b=await tiles.nth(1).boundingBox();
@@ -251,8 +256,12 @@ for(const width of [1280,390,320]){
     if(width>600){
       assert.equal(await remove.evaluate(x=>getComputedStyle(x).opacity),'0');
       await items.first().hover();
+      assert.equal(await remove.evaluate(x=>getComputedStyle(x).opacity),'1');
+    }else{
+      const tile=await items.first().boundingBox(),menu=await p.locator('.rail-options').first().boundingBox();
+      assert.ok(menu.y>=tile.y+tile.height&&menu.height>=44&&menu.width>=44);
+      assert.equal(await remove.isVisible(),false);
     }
-    assert.equal(await remove.evaluate(x=>getComputedStyle(x).opacity),'1');
     await p.locator('.composer-text').fill('从@图片1到@图片2');
     if(width>600)await items.first().hover();
     await check(p,'G1',width);
@@ -261,7 +270,7 @@ for(const width of [1280,390,320]){
     assert.equal(await p.locator('.composer-text').inputValue(),'从@图片2到@图片1');
     assert.equal(await p.locator('.v-dialog').count(),0);
     if(width>600)await items.first().hover();
-    await press(remove,width);
+    await removeRef(p,remove,width);
     await p.waitForFunction(()=>document.querySelectorAll('.rail-item').length===2);
     assert.equal((await api('t/canvas_nodes/'+b.id)).title,'车窗');
     assert.equal(await p.locator('.composer-text').inputValue(),'从@图片1到');
@@ -272,7 +281,7 @@ for(const width of [1280,390,320]){
     assert.match(await items.first().getAttribute('title'),/^车窗/);
     await items.last().scrollIntoViewIfNeeded();
     if(width>600)await items.last().hover();
-    await press(p.locator('.rail-remove').last(),width);
+    await removeRef(p,p.locator('.rail-remove').last(),width);
     assert.equal(await items.count(),2);
     await p.waitForFunction(async id=>!(await (await fetch('/api/t/canvas_nodes/'+id)).json()).data.refs.length,g.id);
   });
@@ -376,7 +385,7 @@ for(const width of [1280,390,320]){
     await drag(p,width);
     assert.equal(await p.locator('.composer-text').inputValue(),'从@图片2到@图片1');
     if(width>600)await p.locator('.rail-item').first().hover();
-    await press(p.locator('.rail-remove').first(),width);
+    await removeRef(p,p.locator('.rail-remove').first(),width);
     assert.equal(await p.locator('.rail-item').count(),1);
     assert.equal(await p.locator('.composer-text').inputValue(),'从@图片1到');
     assert.equal((await api('t/canvas_nodes?canvas_id='+c)).length,2);
@@ -396,7 +405,7 @@ for(const width of [1280,390,320]){
     const names=()=>p.locator('.rail-item').evaluateAll(all=>all.map(x=>x.title.split(' · ')[0]));
     assert.deepEqual(await names(),['站台','天空','车窗']);
     if(width>600)await p.locator('.rail-item').first().hover();
-    await press(p.locator('.rail-remove').first(),width);
+    await removeRef(p,p.locator('.rail-remove').first(),width);
     await p.waitForFunction(()=>document.querySelectorAll('.rail-item').length===2);
     assert.deepEqual(await names(),['天空','车窗']);
     await check(p,'G5',width);

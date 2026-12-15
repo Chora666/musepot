@@ -19,7 +19,7 @@ export const TABLES = {
   canvas_nodes: { canvas_id: 'text', type: 'text', x: 'real', y: 'real', w: 'real', h: 'real', title: 'text', data: 'json', origin_key: 'text', source_snapshot: 'json' },
   canvas_edges: { canvas_id: 'text', from_id: 'text', to_id: 'text', kind: 'text', ord: 'int', reference: 'json' },
   gen_tasks: { canvas_id: 'text', node_id: 'text', mode: 'text', status: 'text', input: 'json', error: 'text', attempts: 'int', provider: 'text', result_node_ids: 'json' },
-  takes: { from_shot: 'bool', shot_id: 'text', node_id: 'text', chat_id: 'text', canvas_id: 'text', output_id: 'text', file: 'text', poster: 'text', spec: 'json', status: 'text', options: 'json', stage: 'text', delivery: 'json' },
+  takes: { from_shot: 'bool', shot_id: 'text', node_id: 'text', chat_id: 'text', canvas_id: 'text', output_id: 'text', file: 'text', poster: 'text', spec: 'json', status: 'text', options: 'json', stage: 'text', delivery: 'json', actual_seconds: 'real', expected: 'json' },
   files: { name: 'text', mime: 'text', size: 'int', path: 'text' },
   // 侧栏 Muse 对话：对话不按画布分开；消息里的引用是发送时的快照
   conversations: { title: 'text', mode: 'text' },
@@ -71,6 +71,8 @@ export interface Take extends Base {
   from_shot?:boolean;
   options?: import('./longVideo').Options;
   stage?: string;
+  actual_seconds?:number|null;
+  expected?:{seconds:number;targetFrames:number;fps:number;version:string;requiredEvents:string[]};
   delivery?: {seconds:number; frames:number; sha256:string; version:string; revision:string|number};
   fileMissing?:boolean;
   shot_id: string | null; node_id?: string; canvas_id?: string; output_id?: string;

@@ -252,6 +252,19 @@ test('手机 390：确认卡与成片卡不横向溢出，触控区至少 44',as
   if(shots)await p.screenshot({path:shots+'/mobile-confirm.png'});
 });
 
+test('侧栏普通视频不把目标秒数当实测秒数',async t=>{
+  const p=await open(t,390);
+  installHost({...fixture,produce:({task},progress)=>fixture.produce({task:{...task,spec:{...task.spec,seconds:10}}},progress)});
+  t.after(()=>installHost(fixture));
+  await box(p).fill('拍成 8 秒的视频');await box(p).press('Enter');
+  const card=p.locator('.muse-gen');
+  await card.getByText(/费用未知/).waitFor();
+  await card.getByRole('button',{name:'生成'}).click();
+  await p.locator('.muse-dur').filter({hasText:'目标 8 秒 · 实际 10 秒'}).waitFor({timeout:15000});
+  await p.reload();
+  await p.locator('.muse-dur',{hasText:'目标 8 秒 · 实际 10 秒'}).waitFor();
+});
+
 // REFERENCE=1 时拍参考截图 desktop/muse-gen.png 与 mobile/muse-gen.png（ACCEPTANCE 双端清单）：
 // 上面一条已确认的长视频（摘要一行 + 审片通过的成片卡），下面一条新提议的确认卡（拍摄方式未选）。
 if(process.env.REFERENCE)test('参考截图 muse-gen',async t=>{
@@ -271,14 +284,26 @@ if(process.env.REFERENCE)test('参考截图 muse-gen',async t=>{
   await p.locator('.canvas-wrap').click({position:{x:700,y:160}});
   await p.locator('.inspector').waitFor({state:'detached'}).catch(()=>{});
   await shot(p,'desktop');
-  const conv=(await rows('conversations')).find(c=>c.title.startsWith('把这段拍成 20 秒'));
+  const id=await p.evaluate(()=>localStorage.getItem('muse-conversation'));
+  assert.ok(id);
   const m=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true,locale:'zh-CN'});
   t.after(()=>m.close());
   await m.goto(root+'/');
-  await m.evaluate(id=>{localStorage.clear();localStorage.setItem('muse-conversation',JSON.stringify(id));localStorage.setItem('muse-open','true');},conv.id);
+  await m.evaluate(id=>{localStorage.clear();localStorage.setItem('muse-conversation',id);localStorage.setItem('muse-open','true');},id);
   await m.goto(root+'/#/canvas/'+canvas.id);await m.reload();
   await m.locator('.muse-sheet .muse-gen').waitFor();
   await m.locator('.muse-grab').click();
   await m.waitForTimeout(300);
+  for(const view of [p,m]){
+    assert.match(await view.locator('.muse-mode').innerText(),/一镜到底/);
+    assert.equal(await view.locator('.muse-dur').innerText(),'20.0s');
+    assert.equal(await view.locator('.muse-gen .muse-tl i').count(),2);
+    assert.ok(await view.locator('.muse-gen').getByRole('button',{name:'生成'}).isDisabled());
+    await view.locator('.muse-log').evaluate(el=>el.scrollTop=el.scrollHeight);
+    assert.ok(await view.locator('.muse-gen').evaluate(el=>{
+      const r=el.getBoundingClientRect(),box=el.closest('.muse-log').getBoundingClientRect();
+      return r.top>=box.top&&r.bottom<=box.bottom+1;
+    }));
+  }
   await shot(m,'mobile');
 });

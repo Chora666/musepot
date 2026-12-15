@@ -19,11 +19,14 @@ if (!tagged) fail(`缺少标签 ${tag}。核对回归全部通过后运行：git
 if (tagged !== git('rev-parse', 'HEAD')) fail(`标签 ${tag} 不指向当前提交。`);
 
 const out = resolve(process.argv[2] ?? join(root, '..'));
-const zip = join(out, `MusePot-Muse-${tag}.zip`);
-const bundle = join(out, `MusePot-Muse-${version}.md`);
+const name = 'MusePot-Muse-V' + version.split('.').slice(0,2).join('.');
+const zip = join(out, name + '.zip');
+const bundle = join(out, name + '.md');
 git('archive', '--format=zip', '-o', zip, tag);
 writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root }));
 
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 console.log(`${tag} ${tagged.slice(0, 7)}`);
-for (const file of [zip, bundle]) console.log(`${sha(file)}  ${file}`);
+const checksums = ['.zip','.md'].map(ext => sha(join(out,name+ext))+'  '+name+ext).join('\n')+'\n';
+writeFileSync(join(out,name+'-SHA256.txt'),checksums);
+console.log(checksums);

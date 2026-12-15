@@ -181,7 +181,7 @@ async function chatStatus(taskId){
 
 seed();
 // 长视频按 Muse §3 的上限给 6 次视频调用；普通生成仍是 1 次。
-export const fixture={accept:({plan})=>({authorizationId:'test',limits:plan?{images:0,videos:6,retakes:2,maxClipSeconds:10}:{images:1,videos:1,retakes:0,maxClipSeconds:10}}),produce,
+export const fixture={accept:({plan,spec})=>({authorizationId:'test',limits:plan?{images:0,videos:6,retakes:2,maxClipSeconds:10}:{images:spec.video?0:1,videos:spec.video?1:0,retakes:0,maxClipSeconds:10}}),produce,
   write:async()=>({candidates:[{label:'旁白',text:'月光落在站台上。',outline:null,shots:null,script:null}]}),chat,chatStatus};
 installHost(fixture);
 

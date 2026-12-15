@@ -156,7 +156,7 @@ html[data-musepot="darkroom"] .muse-port { border-color: var(--ps-select); }
 .muse-tl i { position: relative; flex: 1; min-width: 0; background: var(--media-placeholder) center / cover no-repeat; }
 .muse-tl i + i::before { content: ""; position: absolute; left: -3px; top: -3px; bottom: -3px; width: 2px; background: var(--accent); }
 .muse-tl b { position: absolute; left: 3px; bottom: 2px; padding: 0 3px; background: var(--media-scrim); color: var(--media-fg); font: 700 11px var(--font-mono, ui-monospace, monospace); }
-.muse-gen-meta { display: flex; justify-content: space-between; gap: 8px; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--fg2); font-variant-numeric: tabular-nums; }
+.muse-gen-meta { display: flex; flex-wrap: wrap; word-break: keep-all; overflow-wrap: anywhere; justify-content: space-between; gap: 8px; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--fg2); font-variant-numeric: tabular-nums; }
 .muse-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .muse-modes button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1.25px dashed var(--fg3); border-radius: var(--r); color: var(--fg); font: 600 14px var(--font-sans, inherit); }
 .muse-modes button svg { color: var(--fg2); }
@@ -169,7 +169,6 @@ html[data-musepot="darkroom"] .muse-port { border-color: var(--ps-select); }
 .muse-gen-opts .lv-toggle i:before { width: 12px; height: 12px; }
 .muse-gen-opts .lv-toggle[aria-checked=true] i:before { transform: translateX(14px); }
 .muse-gen-opts .grow { flex: 1; }
-.muse-fee { margin-left: auto; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--fg3); }
 .muse-gen-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .muse-gen-foot .btn { min-height: 36px; padding-inline: 14px; }
 /* 确认后收成一行 */

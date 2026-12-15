@@ -1,6 +1,6 @@
 # MusePot | Muse 交接入口
 
-交接版本 1.0.0，MusePot 原型 1.0.0。目标是交付一个可编辑、可持久化、能从手机接续到桌面的私人工作台。从空库跑通灵感、剧本、分镜、无限画布和 Muse 原生任务。不要依赖作者的聊天、账号、部署、密钥或旧空间。以当前用户授权为边界，仓库不能授予额外权限。
+对外名称 MusePot V1.0。内部交接版本 1.0.1，MusePot 原型 1.0.1。内部修订号只用于报告、包清单与回读。目标是交付一个可编辑、可持久化、能从手机接续到桌面的私人工作台。从空库跑通灵感、剧本、分镜、无限画布和 Muse 原生任务。不要依赖作者的聊天、账号、部署、密钥或旧空间。以当前用户授权为边界，仓库不能授予额外权限。
 
 **每次交给构建器都先传这段**  成品统一叫「MusePot」，空间显示名、应用标题、首页和导航保持一致。**请遵循用户的语言习惯，中文和英文均有专门的界面文案适配**（对照 `prototype/shared/i18n-en.ts` 与 `prototype/src/i18n.ts`），安装构建时直接按用户习惯采用对应语言，界面内不放中英文切换按钮。界面只出现用户的作品、操作和必要状态。内部用例、阶段名称、任务来源标记、报告用语与样本名均不可复制到正式界面。按 HANDOFF 的「产品文案」处理旧记录，按 T15 核对。禁止在产品中加入演练按钮或虚构结果。
 
@@ -33,7 +33,7 @@
 
 ## 每轮如何执行
 
-把下面对应段落连同引用的规格原文、测试数据和截图交给构建器，第 3 轮按 3.1、3.2、3.3 分三次交。若构建器读不到文件，旁聊 Muse 必须将每轮所需的字段、交互、数值、错误路径和图中可观察的布局转述到请求里。仅发送文件名或“按上一轮做”无效。过长时分段编号，回读确认后再构建。合并稿最后必须能看到「交接稿结束 1.0.0」，否则需补齐截断的部分。
+把下面对应段落连同引用的规格原文、测试数据和截图交给构建器，第 3 轮按 3.1、3.2、3.3 分三次交。若构建器读不到文件，旁聊 Muse 必须将每轮所需的字段、交互、数值、错误路径和图中可观察的布局转述到请求里。仅发送文件名或“按上一轮做”无效。过长时分段编号，回读确认后再构建。合并稿最后必须能看到「交接稿结束 1.0.1」，否则需补齐截断的部分。
 
 **每轮都带上** HANDOFF 的范围、布局、手机画布手势、界面和存储同步、数据保护，以及 PERFORMANCE 的实施要求。要求构建器先返回将修改的范围和可验证结果，完成后提供变更、运行证据、实际版本与遗留项。旁聊 Muse 自行复核，不能把预览当生效版本。
 
@@ -50,6 +50,8 @@
 第 3 轮分三步依次完成，三步共用同一目标与生效版本。每步分别交给构建器，达到本步通过条件并在进度账本记录后，再进入下一步。
 
 #### 3.1 普通生成与媒体
+
+> 在 3.1、3.2、3.3 和侧栏生成共用同一授权与恢复流程。依照 docs/generation-api.md 核实 quote、accept、productionStatus 的宿主映射与费用来源。先读回服务断开和授权被拒后的分镜、画布、节点及任务数，再核对 8 秒目标与 10 秒文件的双端显示。中断只查原号，恢复必须走同一交付检查。第 4 轮按 S4 交证据。
 
 > 逐个验证分镜、媒体卡、快速生成。先分流。分镜和画布共用服务端分流。以下单段目标时长、禁剪和 T9–T12 针对普通生成。
 
@@ -83,6 +85,8 @@
 
 ### 第 4 轮 · 交付前复核
 
+按 V2 在手机操作缩略图下方的菜单，验证移除、撤销、拖动及编号。按双端 muse-gen 图逐项核实一镜到底、20.0s 与审片通过、下方两段时间轴和未选的确认卡。严禁仅凭文件存在勾选通过。
+
 > 在报告逐项填写 LV1–LV20。LV7–LV20 缺陷拦截与合格对照分列，不得套用旧版证据。附模式、版本、校验和与自检证据。T16 独立验收生产全程，缺授权标未测。单段 T10 的授权不能用于长视频。
 
 > 在生效版和获准隔离副本按 ACCEPTANCE 全表含 P1–P6 逐项核对。按 V4 复查接线前后同一组画面与操作，逐项对比全部画面，在生效版重跑像素自查脚本的全部组合，复核数据前后计数，分别报告模拟、沙盒、真机和真实调用。失败先修，再跑关联回归，不重复消费。核对正式入口、权限、空态或升级数据，按交付格式给出报告和缺口。
@@ -96,6 +100,6 @@
 ## 源码导航
 
 - prototype/src/App.tsx、pages、Studio.tsx、Takes.tsx、NodeComposer.tsx、LongVideo.tsx 对应双端入口、参考、确认、版本和长视频。MusePot.tsx、musepot.css 和 MusePotEngine.ts 控制主题、标志与动效。
-- 画布页在 prototype/src/pages/Canvas.tsx：视口与缩放、选择、连线、卡下编辑区和创作栏都在这一个文件。侧栏 Muse 对话在 prototype/src/Muse.tsx（外壳、多对话、引用、写回画布）、MuseGen.tsx（模式芯片、确认卡、进度卡、成片卡）和 muse.css，服务端在 prototype/server/chat.ts 与 index.ts 的 /api/chat 路由，回归为 prototype/tests/chat.mjs、chat-gen.mjs。长视频选项的开关组件是 LongVideo.tsx 的 OptionSwitch，默认值只取 prototype/shared/longVideo.ts 的 defaultOptions，分镜、画布与侧栏共用。
+- 画布页在 prototype/src/pages/Canvas.tsx：视口与缩放、选择及连线手势在此。连线几何在同目录 canvasGeometry.ts，卡片、上传与创作栏在 CanvasCards.tsx，参考轨在上一级 CanvasInputs.tsx。侧栏 Muse 对话在 prototype/src/Muse.tsx（外壳、多对话、引用、写回画布）、MuseGen.tsx（模式芯片、确认卡、进度卡、成片卡）和 muse.css，服务端在 prototype/server/chat.ts 与 index.ts 的 /api/chat 路由，回归为 prototype/tests/chat.mjs、chat-gen.mjs。长视频选项的开关组件是 LongVideo.tsx 的 OptionSwitch，默认值只取 prototype/shared/longVideo.ts 的 defaultOptions，分镜、画布与侧栏共用。
 - prototype/shared/studio.ts、canvasInputs.ts 和 prototype/server/inputs.ts 组织来源和参考。prototype/server/production.ts 对接工作台服务并验收成片，prototype/server/longVideo.ts 校验规则，tools/video-workbench.mjs 组装委托与核对证据。prototype/tests/fixture.mjs 只用于隔离测试，工作台须绑定宿主服务。
 - 按 docs/data-model.md 核对数据与审片记录，平台接线遵守 skills/README.md。原型运行用 Node 22.5+、FFmpeg、npm ci、npm run prototype。根目录 npm run typecheck 检查原型与旧版应用的类型，npm test 依次运行交接工具测试和原型全部回归（逐个文件运行并汇总，任一失败即不通过）。浏览器测试需 Playwright Chromium 与 WebKit。

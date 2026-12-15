@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "target": "",
   "build": "",
   "effective": false,
@@ -396,7 +396,10 @@
       "environment": "",
       "observed": "",
       "evidence": "",
-      "followUp": "待验证"
+      "followUp": "待验证",
+      "limitsVerified": false,
+      "rollbackVerified": false,
+      "recoveryVerified": false
     },
     {
       "id": "S5",
@@ -911,7 +914,10 @@
       "environment": "",
       "observed": "",
       "evidence": "",
-      "followUp": "待验证"
+      "followUp": "待验证",
+      "modeVisible": false,
+      "durationVisible": false,
+      "confirmationVisible": false
     },
     {
       "id": "mobile/home.png",
@@ -1127,7 +1133,10 @@
       "environment": "",
       "observed": "",
       "evidence": "",
-      "followUp": "待验证"
+      "followUp": "待验证",
+      "modeVisible": false,
+      "durationVisible": false,
+      "confirmationVisible": false
     },
     {
       "id": "interactions/context.png",

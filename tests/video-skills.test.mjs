@@ -77,6 +77,10 @@ test('LV3 预览不派发，缺授权、预算不足、补拍越界及非整帧�
   await assert.rejects(make({ authorizationId, limits: { ...limits, videos: 2 } }), /不足/);
   await assert.rejects(make({ authorizationId, limits: { ...limits, retakes: 4 } }), /预算/);
   await assert.rejects(make({ authorizationId, seconds: 22.01 }), /帧/);
+  await assert.rejects(make({ authorizationId, limits: { ...limits, videos: 9 } }), /预算/);
+  await assert.rejects(make({ authorizationId, limits: { ...limits, maxClipSeconds: 11 } }), /上限/);
+  await assert.rejects(make({ authorizationId, seconds: 20, targetFrames: 480, limits: { ...limits, videos: 2 } }), /不足/);
+  await assert.rejects(make({ authorizationId, seconds: 31, targetFrames: 744, limits: { ...limits, videos: 4 } }), /范围/);
   await assert.rejects(make({ operation: 'review' }), /零生成/);
   await assert.rejects(make({ authorizationId, references: [{ version: 1, purpose: 'scene' }] }), /参考文件/);
   const references = [{ fileRef: 'file-2', version: 2, purpose: 'scene' }, { fileRef: 'file-1', version: 1, purpose: 'character' }];
@@ -516,7 +520,7 @@ test('LV20 自动时长先规划再冻结，预填目标、越界或缺依据不
     const produce = { operation: 'produce', authorizationId: 'offline', limits: { ...auto.limits, videos: 3 } };
     await assert.rejects(plan(produce), /帧/);
     await assert.rejects(plan({ ...produce, seconds: 18, targetFrames: 432 }), /依据/);
-    for (const seconds of [10, 61]) await assert.rejects(plan({ ...produce, seconds,
+    for (const seconds of [10, 31, 61]) await assert.rejects(plan({ ...produce, seconds,
       targetFrames: seconds * 24, durationReason: '越界' }), /范围/);
     const ready = await plan({ ...produce, seconds: 18, targetFrames: 432, durationReason: '开门 5 秒，猫进门 8 秒，蹲下 5 秒' });
     assert.equal(ready.snapshot.targetFrames, 432);

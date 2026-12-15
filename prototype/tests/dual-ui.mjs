@@ -116,7 +116,7 @@ for(const width of [1280,390,320]){
     }
   });
 }
-test('P27d 多画布选择，生成图片不入画布，离线确认仅保留组',async t=>{
+test('P27d 多画布选择，生成图片不入画布，离线不建组，恢复后只建一次',async t=>{
   const project_id=(await api('t/projects',{title:'夜班'})).id;
   const s=await api('t/shots',{project_id,visual:'车站',duration:2,sort:1});
   const first=await api('t/canvases',{title:'草图',project_id});
@@ -141,16 +141,19 @@ test('P27d 多画布选择，生成图片不入画布，离线确认仅保留组
     await btn(dialog,'确认生成').click();
     await dialog.getByText(/生成服务未连接/).waitFor();
     await btn(dialog,'关闭').click();
-    await btn(p,'定位分镜组').waitFor();
+    assert.equal(await btn(p,'定位分镜组').count(),0);
     assert.equal((await api('t/takes?shot_id='+s.id)).length,1);
     assert.equal((await api('t/canvas_nodes?canvas_id='+first.id)).length,0);
-    assert.equal((await api('t/shots/'+s.id)).canvas_group.canvas_id,second.id);
+    assert.equal((await api('t/canvas_nodes?canvas_id='+second.id)).length,0);
+    assert.equal((await api('t/shots/'+s.id)).canvas_group,null);
   }finally{installHost(host);}
   await btn(p,'生成视频').click();
-  assert.equal(await dialog.getByLabel('分镜画布').count(),0);
+  await dialog.getByLabel('分镜画布').selectOption(second.id);
   await btn(dialog,'确认生成').click();
   await dialog.waitFor({state:'hidden'});
   await btn(p,'生成视频').waitFor({timeout:15000});
+  await btn(p,'定位分镜组').waitFor();
+  assert.equal((await api('t/shots/'+s.id)).canvas_group.canvas_id,second.id);
   assert.equal((await api('t/canvas_nodes?canvas_id='+second.id)).length,1);
 });
 

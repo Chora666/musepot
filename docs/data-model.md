@@ -1,5 +1,7 @@
 # 数据模型
 
+takes.actual_seconds 为 MP4 视频流实测秒数。spec.seconds 只记目标。旧行空值不从目标回填。长视频制作前保存 expected（seconds、targetFrames、fps、version、requiredEvents），沿用 options 里的模式与优化开关。恢复时核对冻结值与交付文件，资料缺失不得放行。仅在宿主私有存储保留授权和原生任务映射，禁止把凭据放进任务或导出包。
+
 MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动时按它建表，新增字段会自动 `ALTER TABLE` 补列。
 
 每张表都有：`id TEXT PK`、`created_at`、`updated_at`（毫秒时间戳）、`deleted_at`（软删除；撤销时清空）。`json` 列存 JSON 字符串，`bool` 列存 0/1。

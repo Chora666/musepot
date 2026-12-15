@@ -344,6 +344,7 @@ export function setMode(conversation_id: string, body: { mode?: unknown }) {
 }
 
 const Confirm = z.strictObject({
+  quote: z.object({images:z.number(),videos:z.number(),retakes:z.number(),maxClipSeconds:z.number(),fee:z.string().nullable()}).optional(),
   id: z.string().regex(/^[a-f0-9-]{36}$/),
   options: z.strictObject({
     mode: z.enum(['long-take', 'director']), enhanceConsistency: z.boolean(), autoOptimize: z.boolean(),
@@ -377,7 +378,7 @@ export async function confirm(id: string, body: unknown) {
   // 标签冻结在第一次确认的任务里，之后改对话名不影响重复确认
   const prior = get('takes', parsed.data.id);
   if (prior?.chat_id === m.id) spec.label = prior.spec.label;
-  return render({ id: parsed.data.id, chat: m.id, spec, options });
+  return render({ id: parsed.data.id, chat: m.id, spec, options, quote:parsed.data.quote });
 }
 /** 确认卡的「取消」：不派发，只记下取消 */
 export function cancel(id: string) {

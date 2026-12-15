@@ -50,18 +50,18 @@ export async function previewDirective(enabled, snapshot, manifest, files) {
   if (needsTiming) {
     if (seconds !== null || targetFrames !== null) throw Error('自动规划不能预填时长或帧数');
   } else {
-    if (!(Number.isFinite(seconds) && seconds > 10 && seconds <= 60 &&
+    if (!(Number.isFinite(seconds) && seconds > 10 && seconds <= 30 &&
       Number.isSafeInteger(targetFrames) && Math.abs(seconds * fps - targetFrames) < 1e-6))
       throw Error('请核对剪后目标帧数与时长范围');
     if (durationMode === 'auto' && (typeof snapshot.durationReason !== 'string' || !snapshot.durationReason.trim()))
       throw Error('请先核对自动时长方案与依据');
   }
   const { videos, images, retakes, maxClipSeconds } = limits;
-  if (![videos, images, retakes].every(n => Number.isSafeInteger(n) && n >= 0) || retakes > videos)
+  if (![videos, images, retakes].every(n => Number.isSafeInteger(n) && n >= 0) || retakes > videos || videos > 6)
     throw Error('调用预算无效');
   if (operation === 'produce') {
     if (!snapshot.authorizationId || !snapshot.requestId) throw Error('缺少授权或请求标识');
-    if (!Number.isFinite(maxClipSeconds) || maxClipSeconds <= 0 || videos * maxClipSeconds < seconds)
+    if (!Number.isFinite(maxClipSeconds) || maxClipSeconds <= 0 || maxClipSeconds > 10 || videos * maxClipSeconds - (videos - 1) * 0.5 < seconds)
       throw Error('授权素材上限不足');
   } else if (videos || images) throw Error('规划和复盘必须零生成');
   if (operation === 'produce' && (!Array.isArray(snapshot.references) ||

@@ -84,7 +84,12 @@ try {
         assert.equal(preview.references[0].type,'video');
         assert.equal(preview.references[0].text,null);
         assert.equal(preview.params.duration,3);
-        await refs.hover();await inspector.locator('.rail-remove').click();
+        await refs.hover();
+        if(await inspector.locator('.rail-remove').isVisible())await inspector.locator('.rail-remove').click();
+        else{
+          await inspector.locator('.rail-options').click();
+          await page.locator('.menu').getByText('移除',{exact:true}).click();
+        }
         await refs.waitFor({state:'detached'});
         assert.equal(await mode.inputValue(),'全能参考');
         assert.equal(await refs.count(),0);

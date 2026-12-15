@@ -1,4 +1,5 @@
 node_modules
+.serena/
 dist
 # 本地数据库与上传文件
 data

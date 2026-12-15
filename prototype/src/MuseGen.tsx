@@ -7,8 +7,8 @@ import { api, ApiError, fileUrl, invalidate, useQuery } from './api';
 import { Icon, showMenu } from './ui';
 import { toast } from './ui-store';
 import { MusePotProgress, useMusePotTheme } from './MusePot';
-import { defaultOptions, maxVideoCalls } from '../shared/longVideo';
-import { OptionSwitch } from './LongVideo';
+import { defaultOptions, type Quote } from '../shared/longVideo';
+import { OptionSwitch, usageLabel } from './LongVideo';
 import type { ChatMessage, ChatMode, Take } from '../shared/model';
 
 export const MODE_LABEL: Record<ChatMode, string> = { chat: '聊天', 'long-take': '一镜到底', director: '智能导演' };
@@ -57,10 +57,11 @@ function ConfirmCard({ m, user }: GenProps) {
   const [busy, setBusy] = useState(false);
   const files = refFiles(m, user);
   const n = p.segments ?? 1;
+  const usage=useQuery<Quote>(unknown?null:'/api/usage/'+(p.long?'long':'video'));
   const forget = () => { try { if (localStorage.getItem(receipt) === key) localStorage.removeItem(receipt); } catch { /* 本机存不下时只留在内存 */ } };
 
   async function confirm() {
-    if (busy || (!unknown && p.long && !mode)) return;
+    if (busy || (!unknown && (!usage.data || (p.long && !mode)))) return;
     setBusy(true);
     let sent = false;
     try {
@@ -68,7 +69,7 @@ function ConfirmCard({ m, user }: GenProps) {
       else {
         try { localStorage.setItem(receipt, key); } catch { /* 忽略 */ }
         sent = true;
-        await api<Take>('/api/chat/' + m.id + '/confirm', { body: { id: key, options: p.long ? { ...defaultOptions, mode, enhanceConsistency: consistency, autoOptimize: optimize } : undefined } });
+        await api<Take>('/api/chat/' + m.id + '/confirm', { body: { id: key, quote:usage.data, options: p.long ? { ...defaultOptions, mode, enhanceConsistency: consistency, autoOptimize: optimize } : undefined } });
       }
       forget();
       window.dispatchEvent(new CustomEvent('musepot:gen-confirmed', { detail: { message: m.id } }));
@@ -77,7 +78,7 @@ function ConfirmCard({ m, user }: GenProps) {
       const status = e instanceof ApiError ? e.status : 0;
       if (unknown && status === 404) { forget(); setUnknown(false); setKey(crypto.randomUUID()); toast('未找到任务，可重新确认'); }
       else if (unknown || (sent && status !== 409 && status !== 400)) { setUnknown(true); toast('提交状态未知', 'err'); }
-      else { if (sent) forget(); toast(t((e as Error).message), 'err'); invalidate('/api/t/messages'); }
+      else { if (sent) forget(); toast(t((e as Error).message), 'err'); invalidate('/api/t/messages','/api/usage/'); }
     } finally { setBusy(false); }
   }
   async function cancel() {
@@ -95,7 +96,7 @@ function ConfirmCard({ m, user }: GenProps) {
     </div>
     <div className="muse-gen-meta">
       <span>{[p.seconds == null ? t('自动时长') : tn('{n} 秒', p.seconds), p.segments && p.segments > 1 ? tn('{n} 段', p.segments) : ''].filter(Boolean).join(' · ')}</span>
-      <span>{p.long ? t('≤ {n} 次视频', { n: maxVideoCalls }) : t('1 次视频')}</span>
+      {!unknown&&<span>{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</span>}
     </div>
     {p.long && <div className="muse-modes" role="radiogroup" aria-label={t('拍摄方式')}>
       {(['long-take', 'director'] as const).map(k => <button key={k} role="radio" aria-checked={mode === k} disabled={unknown || busy}
@@ -108,11 +109,10 @@ function ConfirmCard({ m, user }: GenProps) {
         <OptionSwitch label="自动审片优化" on={optimize} change={setOptimize} disabled={unknown || busy} />
       </>}
       <span className="grow" />
-      <span className="muse-fee">{t('费用见账单')}</span>
     </div>
     <div className="muse-gen-foot">
       {!unknown && <button className="btn ghost" disabled={busy} onClick={() => void cancel()}>{t('取消')}</button>}
-      <button className="btn primary" disabled={busy || (!unknown && p.long && !mode)} onClick={() => void confirm()}>{t(unknown ? '核对状态' : '生成')}</button>
+      <button className="btn primary" disabled={busy || (!unknown && (!usage.data || (p.long && !mode)))} onClick={() => void confirm()}>{t(unknown ? '核对状态' : '生成')}</button>
     </div>
   </div>;
 }
@@ -125,6 +125,7 @@ function Running({ m, user, place, locateNode, dropType, id }: GenProps & { id: 
   const [revealed, reveal] = useState(false);
   const [playing, play] = useState(false);
   const status = take?.status;
+  const [measured,measure]=useState<number>();
   useEffect(() => {
     if (was.current === 'running' && status === 'done') { reveal(true); setTimeout(() => reveal(false), 700); }
     was.current = status;
@@ -150,7 +151,8 @@ function Running({ m, user, place, locateNode, dropType, id }: GenProps & { id: 
     <div className="muse-fail" title={take.id}><span className="muse-err">[!] {t('没做成')}</span><span className="muse-t">{t(take.stage || '')}</span>
       <button className="btn" onClick={() => { invalidate('/api/t/takes'); }}><Icon name="refresh" size={12} />{t('核对')}</button></div></>;
   const applied = m.applied?.take;
-  const seconds = take.delivery?.seconds ?? s.seconds;
+  const seconds = measured ?? take.actual_seconds ?? take.delivery?.seconds;
+  const mismatch=seconds!=null && s.seconds!=null && Math.abs(seconds-s.seconds)>.1;
   const detail = take.delivery ? tn('{n} 帧', take.delivery.frames) + ' · SHA-256 ' + take.delivery.sha256.slice(0, 12) + '…' : undefined;
   return <>{line}
     <div className={'muse-cand muse-film' + (applied ? ' done' : '')} draggable={!applied}
@@ -161,10 +163,11 @@ function Running({ m, user, place, locateNode, dropType, id }: GenProps & { id: 
         : <button className="muse-port" aria-label={t('上画布')} data-tip={t('上画布 · 或拖到画布')} onClick={() => place(m, 'take')}>+</button>}
       <div className={'generation-frame muse-frame' + (revealed ? ' musepot-just-revealed' : '')} style={{ aspectRatio: ratio }}>
         {playing
-          ? <video src={fileUrl(take.file)} autoPlay controls playsInline aria-label={t('成片')} onEnded={() => play(false)} onError={() => { play(false); toast('视频读取失败', 'err'); }} />
+          ? <video src={fileUrl(take.file)} onDurationChange={e=>{const n=e.currentTarget.duration;if(Number.isFinite(n)&&n>0)measure(n);}} autoPlay controls playsInline aria-label={t('成片')} onEnded={() => play(false)} onError={() => { play(false); toast('视频读取失败', 'err'); }} />
           : <>{take.poster && <img src={fileUrl(take.poster)} alt="" draggable={false} />}
               <button className="generation-play" aria-label={t('播放视频')} onClick={() => play(true)}><Icon name="play" size={23} /></button>
-              {seconds != null && <span className="muse-dur">{seconds.toFixed(1)}s</span>}</>}
+              <span className="muse-dur">{seconds==null?t('时长待核实'):mismatch?
+                t('目标 {n} 秒',{n:s.seconds!})+' · '+t('实际 {n} 秒',{n:+seconds.toFixed(3)}):seconds.toFixed(1)+'s'}</span></>}
       </div>
       {take.delivery && <div className="muse-pass" title={detail}><Icon name="check" size={12} />{t('审片通过')}</div>}
     </div></>;
