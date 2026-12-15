@@ -1,6 +1,6 @@
 // Standalone handoff tools. No application dependencies or network access.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { skillFiles, verifyBundle } from './video-workbench.mjs';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL
   docs.push('visual-spec/' + name);
 docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 const editor='skills/musepot-editor/SKILL.md';
-docs.push(editor,'skills/manifest.json');
+docs.push('docs/feature-map.md','docs/agent-skill-index.json',editor,'skills/manifest.json');
 const parts = docs.map(read);
 if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
 const manifest = JSON.parse(parts.at(-1));
@@ -53,14 +53,49 @@ if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项�
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
 if (rounds.map(r => r.round).join() !== '0,1,2,3,4') throw Error('分轮顺序不完整');
-// 进度账本的步骤：没有分步的轮次以轮号为步骤，第 3 轮按 MUSE.md 的 #### 3.x 分步。
+// 进度账本与 MUSE.md 的分步标题、复现对照表共用同一顺序。
 const subSteps = [...parts[0].matchAll(/^#### (\d+)\.(\d+) /gm)].map(([, n, k]) => n + '.' + k);
 const steps = rounds.flatMap(({ round }) => {
   const own = subSteps.filter(s => s.startsWith(round + '.'));
   return own.length ? own : [String(round)];
 });
-if (steps.join() !== '0,1,2,3.1,3.2,3.3,4') throw Error('分步顺序不完整');
+const matrix = [...parts[0].matchAll(/^\| (\d+(?:\.\d+)?) \|/gm)].map(m => m[1]);
+if (steps.join() !== '0,1.1,1.2,1.3,2,3.1,3.2,3.3,3.4,4' || matrix.join() !== steps.join())
+  throw Error('分步标题或复现对照表顺序不完整');
 const results = ['通过', '失败', '未测', '平台受限', '进行中'];
+
+// 对照表是唯一功能清单。相同验收场景可以覆盖多个独立功能。
+const features = new Map();
+const covered = new Set();
+const mapText = parts[docs.indexOf('docs/feature-map.md')];
+for (const line of mapText.split('\n').filter(line => line.startsWith('| MP-'))) {
+  const cells = line.split('|').slice(1,-1).map(s => s.trim());
+  const [id,step,name,ui,service,expected,failure,pictures,tests] = cells;
+  if (cells.length !== 9 || cells.some(s => !s) || !/^MP-\d{3}$/.test(id) || features.has(id) || !steps.includes(step))
+    throw Error('功能行缺列、编号重复或步骤错误 ' + id);
+  const paths = (ui+' '+service).split(' ').map(file => /^(src|shared|server)\//.test(file) ? 'prototype/'+file : file);
+  for (const path of paths) {
+    const [file,anchor] = path.split('#');
+    if (!statSync(join(root,file),{throwIfNoEntry:false})?.isFile() || anchor && !read(file).includes(anchor))
+      throw Error(id+' 缺少实现 '+path);
+  }
+  const checks = tests.split(' ');
+  if (pictures !== '无') for (const picture of pictures.split(' ')) {
+    const matches = images.filter(file => file === picture+'.png' || file.endsWith('/'+picture+'.png'));
+    if (!matches.length) throw Error(id+' 未知参考图 '+picture);
+    checks.push(...matches);
+  }
+  for (const key of checks) {
+    if (!ids.includes(key)) throw Error(id+' 未知验收编号 '+key);
+    covered.add(key);
+  }
+  features.set(id,{id,step,name,paths,expected,failure,checks});
+}
+const missing = ids.filter(id => !covered.has(id));
+if (missing.length || steps.some(step => ![...features.values()].some(f => f.step === step)))
+  throw Error('功能对照表未覆盖所有步骤或验收项 '+missing.join(' '));
+const featureRows = [...features.values()].map(({id,step,name,checks}) =>
+  ({id,step,name,checks,implementation:'',readback:'',blocked:''}));
 
 const phoneChecks = new Set(['P1', 'P2', 'P3', 'P6', 'V3','P7','P8','L1','L2']);
 const evidenceChecks = ['LV7', 'LV8', 'LV9', 'LV10', 'LV11', 'LV12', 'LV13', 'LV14', 'LV15', 'LV16', 'LV17', 'LV18', 'LV19', 'LV20'];
@@ -109,7 +144,7 @@ function blank(id) {
   return item;
 }
 
-const filled = text => typeof text === 'string' && !['', '-', '待填', '待验证', '未测', '通过', '无'].includes(text.trim());
+const filled = text => typeof text === 'string' && !['', '-', '待填', '待验证', '未测', '通过', '无', '平台受限', '失败', '进行中'].includes(text.trim());
 const number = n => Number.isFinite(n) && n >= 0;
 function median(xs) {
   const sorted = xs.toSorted((a, b) => a - b);
@@ -137,14 +172,39 @@ function performanceOK(row) {
   return samples(xs, 20) && xs.toSorted((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1] <= (row.id === 'P1' ? 50 : 100);
 }
 
-function check(report) {
+function check(report, resume = false) {
   const problems = [];
   const pending = [];
   const counts = { 通过: 0, 失败: 0, 未测: 0, 平台受限: 0 };
-  if (report.version !== version) problems.push('版本不符');
+  if (report.version !== version) { console.error('版本不符，请读取同版报告'); return 1; }
+  const open = new Set();
+  const conclusions = new Map();
+  if (Array.isArray(report.progress)) for (const e of report.progress)
+    if (e?.item === '阶段结论') conclusions.set(e.step,e.result);
+  if (conclusions.has('4')) resume = false;
+  const receipts = new Map();
+  for (const row of report.features ?? []) {
+    const f = features.get(row?.id);
+    if (!f || receipts.has(row.id) || row.step !== f.step || row.name !== f.name ||
+        JSON.stringify(row.checks) !== JSON.stringify(f.checks)) {
+      problems.push('功能编号、步骤或对照不符 '+row?.id);
+      continue;
+    }
+    receipts.set(row.id,row);
+    if (filled(row.blocked)) {
+      pending.push(row.id);
+      if (row.id === 'MP-001' || row.id === 'MP-002') open.add(f.step);
+    } else if (!filled(row.implementation) || !filled(row.readback)) {
+      open.add(f.step);
+      if (!resume) problems.push('缺少宿主实现或读回证据 '+row.id);
+    }
+  }
+  for (const id of features.keys()) if (!receipts.has(id)) problems.push('缺少功能 '+id);
   if (!Array.isArray(report.rounds) || report.rounds.length !== rounds.length) problems.push('轮次缺失');
   else for (const { round, name } of rounds) {
     const r = report.rounds[round];
+    if (resume && r?.round === round && r.name === name &&
+        !conclusions.has(steps.filter(s => Number(s[0]) === round).at(-1))) continue;
     if (r?.round !== round || r.name !== name || ![r.build, r.records, r.evidence, r.next].every(filled))
       problems.push('轮次顺序或记录错误 ' + round);
     if (round === 4 && r?.build !== report.build) problems.push('验收版本与交付版本不一致');
@@ -163,6 +223,10 @@ function check(report) {
     seen.add(id);
     if (!Object.hasOwn(counts, status) || typeof status !== 'string') { problems.push('状态错误 ' + id); continue; }
     counts[status]++;
+    if (resume && (status === '失败' || ['I1','I2','S1'].includes(id) && status !== '通过')) {
+      for (const feature of features.values()) if (feature.checks.includes(id)) open.add(feature.step);
+    }
+    if (resume && status === '未测' && followUp === '待验证') continue;
     if (status !== '未测' && ![environment, observed, evidence].every(filled)) problems.push('缺少实测证据 ' + id);
     if (status === '通过' && filled(environment) && !performanceOK(row)) problems.push('无真机数据、样本不足或未达标 ' + id);
     if(id==='F8'&&row.dispatchCount>0)problems.push('上游更改触发生成');
@@ -233,36 +297,60 @@ function check(report) {
   if (!Array.isArray(report.progress)) problems.push('缺少进度账本 progress');
   else {
     let last = 0;
+    let lastStep;
     for (const [i, entry] of report.progress.entries()) {
       const at = Date.parse(entry?.at);
       if (!steps.includes(entry?.step) || !filled(entry.item) || !results.includes(entry.result) ||
           !Number.isFinite(at) || at < last || (['通过', '失败'].includes(entry.result) && !filled(entry.evidence)))
         problems.push('进度账本记录错误 第 ' + (i + 1) + ' 条');
       if (Number.isFinite(at)) last = Math.max(last, at);
+      if (entry?.item === '阶段结论') {
+        if (![entry.evidence, entry.counts, entry.next].every(filled)) problems.push('阶段结论缺少证据、计数或下一步 ' + entry.step);
+        lastStep = entry.step;
+      }
     }
-    for (const step of steps)
-      if (filled(report.rounds?.[Number(step[0])]?.records) && !report.progress.some(entry => entry?.step === step))
-        problems.push('进度账本缺少步骤 ' + step);
+    const expected = resume ? steps.slice(0,conclusions.size) : steps;
+    if ([...conclusions.keys()].join() !== expected.join()) problems.push('阶段结论缺失或首次记录顺序错误');
+    if (!resume && (lastStep !== '4' || report.progress.at(-1)?.item !== '阶段结论')) problems.push('返工后须重验第 4 轮');
+    for (const [step, result] of conclusions) {
+      if (result === '失败' || result === '进行中') problems.push('阶段未完成 ' + step);
+      if (result === '未测' || result === '平台受限') pending.push('步骤 ' + step);
+    }
   }
-  if (![report.target, report.build].every(filled) || report.effective !== true || report.private !== true)
+  if ((!resume || conclusions.size) && (!filled(report.target) || report.private !== true))
+    problems.push('私有目标未核实');
+  if (!resume && (!filled(report.build) || report.effective !== true))
     problems.push('目标、生效版本或私密性未核实');
-  if (pending.length) console.log('仓库待入库轮次', pending.join(', '));
-  const code = problems.length || counts.失败 ? 1 : counts.未测 || counts.平台受限 || pending.length ? 2 : 0;
+  if (resume) {
+    const next = steps.find(step => open.has(step) || !conclusions.has(step) ||
+      ['失败','进行中'].includes(conclusions.get(step)));
+    console.log('待核对步骤',next,'仅定位，不代表验收通过');
+    for (const f of features.values()) if (f.step === next)
+      console.log(f.id,f.name,receipts.get(f.id)?.blocked || f.checks.join(' '));
+  }
+  if (pending.length) console.log('待入库轮次、受限功能或未核实步骤', pending.join(', '));
+  const code = problems.length || counts.失败 ? 1 : resume || counts.未测 || counts.平台受限 || pending.length ? 2 : 0;
   console.log(['记录齐全，仍需人工核实证据', '未通过', counts.通过 ? '部分验证' : '尚无通过项'][code], counts);
   if (problems.length) console.error(problems.join('\n'));
   return code;
 }
 
 const arg = process.argv[2];
+const template = { version, target: '', build: '', effective: false, private: false, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
 if (arg === '--bundle') {
   console.log(docs.map((file, i) => '--- ' + file + ' ---\n\n' + parts[i]).join('\n\n'));
+  console.log('\n--- MUSE-REPORT.json ---\n\n'+JSON.stringify(template,null,2));
   console.log('\n--- 逐行核对编号（共 ' + ids.length + ' 项）---\n' + ids.join('\n') + '\n--- 交接稿结束 ' + version + ' ---');
 } else if (arg === '--template') {
-  console.log(JSON.stringify({ version, target: '', build: '', effective: false, private: false, rounds, progress: [], checks: ids.map(blank) }, null, 2));
-} else if (arg && !arg.startsWith('-')) {
-  try { process.exitCode = check(JSON.parse(readFileSync(arg, 'utf8'))); }
+  console.log(JSON.stringify(template, null, 2));
+} else if (arg === '--feature') {
+  const f = features.get(process.argv[3]);
+  if (f) console.log(JSON.stringify(f,null,2));
+  else { console.error('未知功能编号'); process.exitCode = 1; }
+} else if (arg === '--resume' || (arg && !arg.startsWith('-'))) {
+  try { process.exitCode = check(JSON.parse(readFileSync(arg === '--resume' ? process.argv[3] : arg, 'utf8')),arg === '--resume'); }
   catch (error) { console.error('报告无法核验', error.message); process.exitCode = 1; }
 } else {
-  console.error('用法 node tools/muse-check.mjs --bundle | --template | 报告.json');
+  console.error('用法 node tools/muse-check.mjs --bundle | --template | --feature MP-019 | --resume 报告.json | 报告.json');
   process.exitCode = 1;
 }

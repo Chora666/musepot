@@ -94,7 +94,7 @@ function AssetDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <AutoText className="textarea" minRows={5} placeholder={t('描述、设定、使用说明…')} value={v.body} onChange={(e) => setV({ body: e.target.value })} />
       <input className="plain muted" placeholder={t('# 标签（空格分隔）')} defaultValue={v.tags.join(' ')} onChange={(e) => setV({ tags: e.target.value.split(/\s+/).filter(Boolean) })} />
       <div>
-        <div className="between"><span className="label">{t('文件')}</span><button className="btn" onClick={() => fileIn.current?.click()}><Icon name="plus" size={16} />{t('添加')}</button></div>
+        <div className="between"><span className="label">{t('文件')}</span><button className="btn line asset-add-file" onClick={() => fileIn.current?.click()}><Icon name="plus" size={16} />{t('添加')}</button></div>
         <div className="stack" style={{ gap: 8 }}>{a.files.map((f) => <AssetFile key={f} id={f} onRemove={() => db.patch('assets', id, { files: a.files.filter((x) => x !== f) })} />)}</div>
         <input ref={fileIn} hidden type="file" multiple accept="image/*,audio/*,video/*" onChange={async (e) => { const ids: string[] = []; for (const f of Array.from(e.target.files ?? [])) { const r = await run(uploadFile(f, f.name)); if (r) ids.push(r.id); } e.target.value = ''; invalidate('/api/t/files'); await db.patch('assets', id, { files: [...a.files, ...ids] }); }} />
       </div>

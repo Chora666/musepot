@@ -1,5 +1,5 @@
 {
-  "version": "1.0.9",
+  "version": "1.0.10",
   "target": "",
   "build": "",
   "effective": false,
@@ -62,6 +62,1216 @@
     }
   ],
   "progress": [],
+  "features": [
+    {
+      "id": "MP-001",
+      "step": "0",
+      "name": "确认私有目标与能力",
+      "checks": [
+        "I1",
+        "S1"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-002",
+      "step": "0",
+      "name": "核定安装或升级版本",
+      "checks": [
+        "I2"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-003",
+      "step": "0",
+      "name": "加载工作台内置规则",
+      "checks": [
+        "LV1",
+        "I1"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-004",
+      "step": "1.1",
+      "name": "项目归属与共享文件",
+      "checks": [
+        "S1",
+        "S3",
+        "F14"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-005",
+      "step": "1.1",
+      "name": "自动保存与断点恢复",
+      "checks": [
+        "T1",
+        "S2",
+        "P4"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-006",
+      "step": "1.2",
+      "name": "冷启动、热启动与重试",
+      "checks": [
+        "L1",
+        "L2",
+        "L3",
+        "desktop/startup.png",
+        "mobile/startup.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-007",
+      "step": "1.2",
+      "name": "主页、导航与返回",
+      "checks": [
+        "T8",
+        "V1",
+        "P1",
+        "P2",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-008",
+      "step": "1.2",
+      "name": "双主题和通用控件",
+      "checks": [
+        "V4",
+        "F9",
+        "desktop/darkroom.png",
+        "mobile/darkroom.png",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png",
+        "desktop/library-detail.png",
+        "mobile/library-detail.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-009",
+      "step": "1.2",
+      "name": "界面语言与正式文案",
+      "checks": [
+        "V5",
+        "T15",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png",
+        "desktop/shots.png",
+        "mobile/shots.png",
+        "en/desktop/shots.png",
+        "en/mobile/shots.png",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png",
+        "desktop/composer.png",
+        "mobile/composer.png",
+        "en/desktop/composer.png",
+        "en/mobile/composer.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-074",
+      "step": "1.2",
+      "name": "全局快捷键与搜索",
+      "checks": [
+        "F1",
+        "T8",
+        "S2",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png",
+        "desktop/ideas.png",
+        "mobile/ideas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-010",
+      "step": "1.3",
+      "name": "快速创作",
+      "checks": [
+        "F14",
+        "desktop/quick-create.png",
+        "mobile/quick-create.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-011",
+      "step": "1.3",
+      "name": "新建项目与系列",
+      "checks": [
+        "F2",
+        "desktop/projects.png",
+        "mobile/projects.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-012",
+      "step": "1.3",
+      "name": "项目筛选、列表与封面视图",
+      "checks": [
+        "F16",
+        "F2",
+        "desktop/projects.png",
+        "mobile/projects.png",
+        "desktop/projects-grid.png",
+        "mobile/projects-grid.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-013",
+      "step": "1.3",
+      "name": "项目重命名与归档",
+      "checks": [
+        "F14",
+        "S3",
+        "desktop/project-export.png",
+        "mobile/project-export.png",
+        "desktop/project-home.png",
+        "mobile/project-home.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-014",
+      "step": "1.3",
+      "name": "项目内分镜、画布、写作、资料",
+      "checks": [
+        "F14",
+        "T8",
+        "desktop/project-home.png",
+        "mobile/project-home.png",
+        "desktop/project-canvases.png",
+        "mobile/project-canvases.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-015",
+      "step": "1.3",
+      "name": "画布列表与新建",
+      "checks": [
+        "F14",
+        "T4",
+        "desktop/canvases.png",
+        "mobile/canvases.png",
+        "desktop/project-canvases.png",
+        "mobile/project-canvases.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-016",
+      "step": "1.3",
+      "name": "平移、缩放与适应全部",
+      "checks": [
+        "T4",
+        "V3",
+        "P3",
+        "P5",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-017",
+      "step": "1.3",
+      "name": "新建、选择、双击编辑节点",
+      "checks": [
+        "T13",
+        "F4",
+        "desktop/inspector.png",
+        "mobile/inspector.png",
+        "desktop/composer.png",
+        "mobile/composer.png",
+        "en/desktop/composer.png",
+        "en/mobile/composer.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-018",
+      "step": "1.3",
+      "name": "框选、拖动、缩放卡片与撤销",
+      "checks": [
+        "T3",
+        "T4",
+        "F4",
+        "P5",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-075",
+      "step": "1.3",
+      "name": "节点复制、删除与还原",
+      "checks": [
+        "F4",
+        "S3",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-076",
+      "step": "1.3",
+      "name": "批量导入图片与视频",
+      "checks": [
+        "F4",
+        "T12",
+        "desktop/video.png",
+        "mobile/video.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-019",
+      "step": "1.3",
+      "name": "左入右出与端口吸附",
+      "checks": [
+        "T14",
+        "F4",
+        "desktop/connections.png",
+        "mobile/connections.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-020",
+      "step": "1.3",
+      "name": "拖空创建上游或下游",
+      "checks": [
+        "T14",
+        "F4",
+        "desktop/upstream.png",
+        "mobile/upstream.png",
+        "desktop/extend.png",
+        "mobile/extend.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-021",
+      "step": "1.3",
+      "name": "管理连线与调整参考顺序",
+      "checks": [
+        "T4",
+        "T14",
+        "desktop/connections.png",
+        "mobile/connections.png",
+        "desktop/composer.png",
+        "mobile/composer.png",
+        "en/desktop/composer.png",
+        "en/mobile/composer.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-022",
+      "step": "1.3",
+      "name": "分镜上画布与反向编组",
+      "checks": [
+        "T3",
+        "T4",
+        "desktop/shots.png",
+        "mobile/shots.png",
+        "en/desktop/shots.png",
+        "en/mobile/shots.png",
+        "desktop/inspector.png",
+        "mobile/inspector.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-023",
+      "step": "2",
+      "name": "原稿差异与选择性同步",
+      "checks": [
+        "T5",
+        "F5",
+        "interactions/source.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-024",
+      "step": "2",
+      "name": "上游修改提示",
+      "checks": [
+        "F8",
+        "desktop/inspector.png",
+        "mobile/inspector.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-025",
+      "step": "2",
+      "name": "首页速记与附件",
+      "checks": [
+        "F1",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-026",
+      "step": "2",
+      "name": "语音输入",
+      "checks": [
+        "F1",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-027",
+      "step": "2",
+      "name": "灵感检索与分类",
+      "checks": [
+        "F1",
+        "F14",
+        "desktop/ideas.png",
+        "mobile/ideas.png",
+        "desktop/idea-detail.png",
+        "mobile/idea-detail.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-028",
+      "step": "2",
+      "name": "灵感关联、合并与转项目",
+      "checks": [
+        "F1",
+        "F2",
+        "S3",
+        "desktop/idea-detail.png",
+        "mobile/idea-detail.png",
+        "desktop/board.png",
+        "mobile/board.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-077",
+      "step": "2",
+      "name": "灵感上画布",
+      "checks": [
+        "F1",
+        "T5",
+        "desktop/ideas.png",
+        "mobile/ideas.png",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-029",
+      "step": "2",
+      "name": "项目概览与灵感板",
+      "checks": [
+        "F2",
+        "F14",
+        "desktop/overview.png",
+        "mobile/overview.png",
+        "desktop/board.png",
+        "mobile/board.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-030",
+      "step": "2",
+      "name": "上传、更换与移除封面",
+      "checks": [
+        "F2",
+        "F16",
+        "desktop/cover-upload.png",
+        "mobile/cover-upload.png",
+        "desktop/cover-replaced.png",
+        "mobile/cover-replaced.png",
+        "desktop/projects-grid.png",
+        "mobile/projects-grid.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-031",
+      "step": "2",
+      "name": "故事正文与历史",
+      "checks": [
+        "T1",
+        "S2",
+        "S3",
+        "desktop/story.png",
+        "mobile/story.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-032",
+      "step": "2",
+      "name": "大纲、场景与分镜筛选",
+      "checks": [
+        "T2",
+        "S3",
+        "desktop/outline.png",
+        "mobile/outline.png",
+        "desktop/shots.png",
+        "mobile/shots.png",
+        "en/desktop/shots.png",
+        "en/mobile/shots.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-033",
+      "step": "2",
+      "name": "自由剧本编辑",
+      "checks": [
+        "T1",
+        "T8",
+        "S2",
+        "desktop/script.png",
+        "mobile/script.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-034",
+      "step": "2",
+      "name": "项目设定与系列继承",
+      "checks": [
+        "F3",
+        "desktop/bible.png",
+        "mobile/bible.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-035",
+      "step": "2",
+      "name": "写作辅助、润色与采纳",
+      "checks": [
+        "T7",
+        "F3",
+        "desktop/story.png",
+        "mobile/story.png",
+        "desktop/script.png",
+        "mobile/script.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-079",
+      "step": "2",
+      "name": "六段式镜头提示词润色",
+      "checks": [
+        "F3",
+        "T7",
+        "desktop/composer.png",
+        "mobile/composer.png",
+        "en/desktop/composer.png",
+        "en/mobile/composer.png",
+        "desktop/shot-advanced.png",
+        "mobile/shot-advanced.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-036",
+      "step": "2",
+      "name": "镜头基础参数与高级选项",
+      "checks": [
+        "F15",
+        "T2",
+        "desktop/shot-basic.png",
+        "mobile/shot-basic.png",
+        "desktop/shot-advanced.png",
+        "mobile/shot-advanced.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-037",
+      "step": "2",
+      "name": "分镜智能关联",
+      "checks": [
+        "F12",
+        "desktop/smart-links.png",
+        "mobile/smart-links.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-038",
+      "step": "2",
+      "name": "指定关联",
+      "checks": [
+        "F12",
+        "T9",
+        "interactions/context.png",
+        "desktop/confirm.png",
+        "mobile/confirm.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-078",
+      "step": "2",
+      "name": "独立创作",
+      "checks": [
+        "F12",
+        "interactions/context.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-039",
+      "step": "2",
+      "name": "素材列表与筛选",
+      "checks": [
+        "F9",
+        "F14",
+        "desktop/library-empty.png",
+        "mobile/library-empty.png",
+        "desktop/library.png",
+        "mobile/library.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-040",
+      "step": "2",
+      "name": "素材详情与附件管理",
+      "checks": [
+        "F9",
+        "desktop/library-detail.png",
+        "mobile/library-detail.png",
+        "desktop/library-scene.png",
+        "mobile/library-scene.png",
+        "desktop/library-prop.png",
+        "mobile/library-prop.png",
+        "desktop/library-reference.png",
+        "mobile/library-reference.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-041",
+      "step": "2",
+      "name": "画布和分镜预览入库",
+      "checks": [
+        "F13",
+        "desktop/library-saved.png",
+        "mobile/library-saved.png",
+        "desktop/video-preview.png",
+        "mobile/video-preview.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-042",
+      "step": "2",
+      "name": "回收站与恢复",
+      "checks": [
+        "S3"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-043",
+      "step": "2",
+      "name": "整库备份与导入",
+      "checks": [
+        "S3",
+        "U2"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-044",
+      "step": "2",
+      "name": "Markdown 导入与导出",
+      "checks": [
+        "S3",
+        "desktop/story.png",
+        "mobile/story.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-045",
+      "step": "2",
+      "name": "单片工作流交接 ZIP",
+      "checks": [
+        "F16",
+        "desktop/project-export.png",
+        "mobile/project-export.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-046",
+      "step": "3.1",
+      "name": "图片和视频输入卡",
+      "checks": [
+        "F6",
+        "T9",
+        "desktop/composer.png",
+        "mobile/composer.png",
+        "en/desktop/composer.png",
+        "en/mobile/composer.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-047",
+      "step": "3.1",
+      "name": "分镜与快速生成确认",
+      "checks": [
+        "T9",
+        "S4",
+        "S5",
+        "desktop/confirm.png",
+        "mobile/confirm.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-048",
+      "step": "3.1",
+      "name": "生成图片",
+      "checks": [
+        "T10-image",
+        "F6",
+        "desktop/confirm.png",
+        "mobile/confirm.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-049",
+      "step": "3.1",
+      "name": "普通视频生成与时长",
+      "checks": [
+        "T10-video",
+        "T9",
+        "S4",
+        "desktop/video.png",
+        "mobile/video.png",
+        "desktop/confirm.png",
+        "mobile/confirm.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-050",
+      "step": "3.1",
+      "name": "任务查询、失败与恢复",
+      "checks": [
+        "T6",
+        "S4",
+        "S5",
+        "desktop/inspector.png",
+        "mobile/inspector.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-051",
+      "step": "3.1",
+      "name": "版本选择与采用成品",
+      "checks": [
+        "T6",
+        "T11",
+        "interactions/adopt.png",
+        "desktop/inspector.png",
+        "mobile/inspector.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-052",
+      "step": "3.1",
+      "name": "视频封面、播放与放大",
+      "checks": [
+        "T11",
+        "T12",
+        "V2",
+        "P6",
+        "desktop/video.png",
+        "mobile/video.png",
+        "desktop/video-preview.png",
+        "mobile/video-preview.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-053",
+      "step": "3.1",
+      "name": "保存与下载",
+      "checks": [
+        "T12",
+        "desktop/video-preview.png",
+        "mobile/video-preview.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-054",
+      "step": "3.2",
+      "name": "智能长视频开关",
+      "checks": [
+        "F7",
+        "LV20",
+        "desktop/long-video.png",
+        "mobile/long-video.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-055",
+      "step": "3.2",
+      "name": "确认时单选制作模式",
+      "checks": [
+        "F7",
+        "LV2",
+        "desktop/long-director.png",
+        "mobile/long-director.png",
+        "desktop/long-video.png",
+        "mobile/long-video.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-056",
+      "step": "3.2",
+      "name": "自动规划成片时长",
+      "checks": [
+        "LV20",
+        "desktop/long-auto.png",
+        "mobile/long-auto.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-057",
+      "step": "3.3",
+      "name": "分段规划与后台委托",
+      "checks": [
+        "LV3",
+        "LV4",
+        "T16",
+        "desktop/long-video.png",
+        "mobile/long-video.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-080",
+      "step": "3.3",
+      "name": "长视频质检档位与续拍判断",
+      "checks": [
+        "I1",
+        "LV1",
+        "LV3"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-058",
+      "step": "3.3",
+      "name": "一镜到底续段",
+      "checks": [
+        "LV12",
+        "LV13",
+        "LV16",
+        "desktop/long-video.png",
+        "mobile/long-video.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-059",
+      "step": "3.3",
+      "name": "接缝修复与正常速度审片",
+      "checks": [
+        "LV14",
+        "LV15",
+        "LV17",
+        "LV18",
+        "LV19"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-060",
+      "step": "3.3",
+      "name": "智能导演与人物连续性",
+      "checks": [
+        "LV5",
+        "LV7",
+        "LV8",
+        "LV9",
+        "desktop/long-director.png",
+        "mobile/long-director.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-061",
+      "step": "3.3",
+      "name": "导演动作因果与物体轨迹",
+      "checks": [
+        "LV10",
+        "LV11"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-062",
+      "step": "3.3",
+      "name": "长片成品交付",
+      "checks": [
+        "LV6",
+        "T16"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-063",
+      "step": "3.4",
+      "name": "侧栏对话、队列与引用",
+      "checks": [
+        "T17",
+        "desktop/muse.png",
+        "mobile/muse.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-064",
+      "step": "3.4",
+      "name": "侧栏采用到画布",
+      "checks": [
+        "T17",
+        "T14",
+        "desktop/muse.png",
+        "mobile/muse.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-065",
+      "step": "3.4",
+      "name": "侧栏生成与成片采用",
+      "checks": [
+        "T18",
+        "LV2",
+        "LV20",
+        "desktop/muse-gen.png",
+        "mobile/muse-gen.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-066",
+      "step": "3.4",
+      "name": "新建剪辑节点并连接素材",
+      "checks": [
+        "F10",
+        "T14",
+        "desktop/editing.png",
+        "mobile/editing.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-067",
+      "step": "3.4",
+      "name": "侧栏提出剪辑草稿",
+      "checks": [
+        "F10",
+        "desktop/editing.png",
+        "mobile/editing.png",
+        "desktop/muse.png",
+        "mobile/muse.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-068",
+      "step": "3.4",
+      "name": "智能剪辑、审看与返剪",
+      "checks": [
+        "F10",
+        "F11",
+        "desktop/editing.png",
+        "mobile/editing.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-069",
+      "step": "4",
+      "name": "画布性能与压力复测",
+      "checks": [
+        "P7",
+        "P8",
+        "desktop/canvas.png",
+        "mobile/canvas.png",
+        "en/desktop/canvas.png",
+        "en/mobile/canvas.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-070",
+      "step": "4",
+      "name": "私有入口与上手指引",
+      "checks": [
+        "I3",
+        "S5",
+        "desktop/home.png",
+        "mobile/home.png",
+        "en/desktop/home.png",
+        "en/mobile/home.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-071",
+      "step": "4",
+      "name": "手动检查更新与可选提醒",
+      "checks": [
+        "I4",
+        "U1"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-072",
+      "step": "4",
+      "name": "可选一次回访",
+      "checks": [
+        "I5"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-073",
+      "step": "4",
+      "name": "原地升级与恢复",
+      "checks": [
+        "U2",
+        "S3"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    }
+  ],
   "checks": [
     {
       "id": "T1",

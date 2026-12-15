@@ -16,7 +16,9 @@ Write a script, connect characters and scenes on an infinite canvas, then turn y
 
 Paste a repository link Muse can read into a private side chat and add the message below. If Muse cannot read the link, attach the matching release ZIP.
 
-> Start with MUSE.md in this repository. Build MusePot in my private space, visible only to me. Follow each round, use sample data only in an isolated copy, and report the checks before handing it over. Ask separately before generating or spending credits.
+[Feature map](docs/feature-map.md) · [Ten-step implementation and verification guide](MUSE.md#十步复现与验收对照)
+
+> Start with MUSE.md in this repository. Build MusePot in my private space, visible only to me. Check the feature map before each round, use sample data only in an isolated copy, and report the checks before handing it over. Ask separately before generating or spending credits.
 
 Available tools and credits depend on your Muse account. Installation does not authorize generation, sharing or automatic updates. See the [detailed handoff](#hand-musepot-to-your-muse) for the full instructions. **MusePot V1.0** tracks its internal revision in [version.json](version.json).
 
@@ -62,6 +64,8 @@ Maintainers can run the zero-dependency handoff CLI from the repository root wit
 ```sh
 node tools/muse-check.mjs --bundle > ../MusePot-Muse-V1.0.md
 node tools/muse-check.mjs --template > ../my-report.json
+node tools/muse-check.mjs --feature MP-019
+node tools/muse-check.mjs --resume ../my-report.json
 # After filling in observed evidence in your copy:
 node tools/muse-check.mjs ../my-report.json
 ```

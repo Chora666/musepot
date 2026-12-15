@@ -1,0 +1,112 @@
+# MusePot 功能与实现对照表
+
+先按功能编号查这一张表，再按 [MUSE.md 的十步顺序](../MUSE.md#十步复现与验收对照) 搭建。MP 编号标识功能，步骤表示何时实现，T、F、LV 等编号表示用什么方法验收。一个功能可以有多项检查，同一检查也能验证多个功能。调整步骤、改名、换实现时保留原编号，新增功能分配新号，删除后在变更记录中保留旧号，不复用。编号只用于交接和报告。
+
+- **实现**列相对 prototype/，skills/、tools/、docs/ 和根目录文件除外。文件后的 # 指向代码中的函数或路由。前端列给出操作入口，服务列给出数据处理或宿主接入的参考位置。宿主可以选用等效服务，交付时须指出实际实现与读回位置。只有规则或能力探测的行不表示平台已接通。
+- **图**列写 screenshots/ 内文件名，省略扩展名。普通名称覆盖 desktop、mobile 和已有英文同名图。interactions/ 为单张过程图。无独立画面的功能标为「无」，用实测记录验证。看图步骤见 [操作剧本](simulation.md)。
+- **验收**列对应 [操作用例](../HANDOFF.md)、[自检表](../ACCEPTANCE.md) 和 [长视频规则](../skills/README.md)。按编号记录当前版本的操作、结果和证据。复用检查时分别说明关联功能，不能用一张截图证明数据已保存或任务已执行。数据归属查 [数据模型](data-model.md)，委托与返回查 [生产服务](generation-api.md)。
+
+## 空间、数据与首屏
+
+| 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
+|---|---|---|---|---|---|---|---|---|
+| MP-001 | 0 | 确认私有目标与能力 | IMPLEMENTATION-PRINCIPLES.md | server/production.ts#features | 核对账号、唯一空间、存储、读写和委托能力 | 边界不明停止写入，缺能力单列 | 无 | I1 S1 |
+| MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本 | 不同提交的材料不得拼用 | 无 | I2 |
+| MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
+| MP-004 | 1.1 | 项目归属与共享文件 | shared/model.ts | server/db.ts server/files.ts | 按项目、画布、节点和文件 ID 读写 | 同名不混用，回收项目后共享原件仍可读 | 无 | S1 S3 F14 |
+| MP-005 | 1.1 | 自动保存与断点恢复 | src/drafts.tsx src/resume.ts | server/recovery.ts server/db.ts | 草稿和最后位置按对象保存，重开可接续 | 断网、拒写或冲突保留未确认稿 | 无 | T1 S2 P4 |
+| MP-006 | 1.2 | 冷启动、热启动与重试 | src/Startup.tsx | src/api.ts | 分开记录宿主和工作台耗时，缓存命中后可操作 | 超时可重试，尊重减少动效 | startup | L1 L2 L3 |
+| MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts | 三个主入口，恢复最近工作位置 | 换端、旋转、后退不白屏 | home | T8 V1 P1 P2 |
+| MP-008 | 1.2 | 双主题和通用控件 | src/musepot.css src/MusePot.tsx | src/MusePotEngine.ts | 主题、焦点、下拉菜单、触控热区一致 | 不支持定制菜单时保留原生选择 | darkroom home library-detail | V4 F9 |
+| MP-009 | 1.2 | 界面语言与正式文案 | src/i18n.ts | shared/i18n-en.ts | 跟随首选语言，作品原文不变 | 检查英文溢出和旧内部标记 | home shots canvas composer | V5 T15 |
+| MP-074 | 1.2 | 全局快捷键与搜索 | src/App.tsx | src/drafts.tsx src/ui-store.ts | 快捷键进入搜索、速记、侧栏或执行保存与撤销 | 输入中和模态框内不误触 | home ideas | F1 T8 S2 |
+
+## 项目与画布
+
+| 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
+|---|---|---|---|---|---|---|---|---|
+| MP-010 | 1.3 | 快速创作 | src/pages/Home.tsx | server/index.ts#/api/projects/quick-create server/db.ts#tx | 自动编号并一次保存项目与首张画布，直接进入 | 连点不重复，失败不留半个项目 | quick-create | F14 |
+| MP-011 | 1.3 | 新建项目与系列 | src/pages/Projects.tsx | server/index.ts | 独立作品可不选系列，有系列时可切回独立 | 空系列不显示多余选择框 | projects | F2 |
+| MP-012 | 1.3 | 项目筛选、列表与封面视图 | src/pages/Projects.tsx | src/api.ts | 类型、状态与列表视图可切换，封面占位同宽 | 无图、坏图时标题仍对齐 | projects projects-grid | F16 F2 |
+| MP-013 | 1.3 | 项目重命名与归档 | src/pages/Projects.tsx src/pages/Project.tsx | server/index.ts | 两处菜单更新同一项目，引用 ID 不变 | 刷新核对同名项目和旧链接 | project-export project-home | F14 S3 |
+| MP-014 | 1.3 | 项目内分镜、画布、写作、资料 | src/pages/Project.tsx | src/router.ts src/resume.ts | 选择项目后分入口，继续创作直达上次位置 | 切项目不串画布和选中状态 | project-home project-canvases | F14 T8 |
+| MP-015 | 1.3 | 画布列表与新建 | src/pages/Canvas.tsx | server/index.ts | 画布按 project_id 归属，历史画布可重开 | 不按同名项目推断归属 | canvases project-canvases | F14 T4 |
+| MP-016 | 1.3 | 平移、缩放与适应全部 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts | 保存视口，单指移动、双指缩放 | 松指、取消、旋转不跳位，移动中零写入 | canvas | T4 V3 P3 P5 |
+| MP-017 | 1.3 | 新建、选择、双击编辑节点 | src/pages/CanvasCards.tsx | src/pages/Canvas.tsx | 类型、名称分开，双击已有卡编辑，空白收起 | 取消不建卡，播放器操作不抢焦点 | inspector composer | T13 F4 |
+| MP-018 | 1.3 | 框选、拖动、缩放卡片与撤销 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts | 节点尺寸和世界坐标重开一致，分镜组整体移动 | 负坐标、缩放、撤销后线头仍贴边 | canvas | T3 T4 F4 P5 |
+| MP-075 | 1.3 | 节点复制、删除与还原 | src/pages/Canvas.tsx | server/index.ts#/api/canvas/:id/duplicate server/recovery.ts | 复制得到独立节点，删除同步关联边 | 撤销恢复原连接，不删共享文件 | canvas | F4 S3 |
+| MP-076 | 1.3 | 批量导入图片与视频 | src/pages/Canvas.tsx | server/files.ts | 按一次选取和落点排列媒体节点 | 上传完成先后不改变落点，导入视频可播放 | video | F4 T12 |
+| MP-019 | 1.3 | 左入右出与端口吸附 | src/pages/Canvas.tsx | src/pages/canvasGeometry.ts server/inputs.ts#connectInput | 右出口到左入口，保存有向边，与屏幕位置无关 | 自连、同侧、非法来源拒绝，移动不反向 | connections | T14 F4 |
+| MP-020 | 1.3 | 拖空创建上游或下游 | src/pages/Canvas.tsx | server/index.ts#/api/canvas/:id/extend server/inputs.ts#connectInput | 由起始端口决定方向，选类型后建卡连线 | 点空白取消，撤销一次还原 | upstream extend | T14 F4 |
+| MP-021 | 1.3 | 管理连线与调整参考顺序 | src/CanvasInputs.tsx src/pages/Canvas.tsx | shared/canvasInputs.ts server/inputs.ts#retarget server/inputs.ts#reorderInputs | 直接点缩略图，定位、改接、排序或断开 | 刚连即断再连，刷新核对顺序和输入 | connections composer | T4 T14 |
+| MP-022 | 1.3 | 分镜上画布与反向编组 | src/Studio.tsx src/pages/Canvas.tsx | server/gen.ts#sendShots server/studio.ts#groupShot | 同源重复发送复用节点，反向编组保留来源 | 重新打开核对节点数和组位置 | shots inspector | T3 T4 |
+| MP-023 | 2 | 原稿差异与选择性同步 | src/SourceReview.tsx | server/sources.ts#syncNode | 以来源快照比较差异，按字段采用 | 源稿已删、冲突或确认过期时保留手改 | interactions/source | T5 F5 |
+| MP-024 | 2 | 上游修改提示 | src/pages/Canvas.tsx | shared/canvasInputs.ts#changedInputs | 直接和间接下游显示影响，保留原结果 | 循环终止，撤回提示消失，不自动派发 | inspector | F8 |
+
+## 写作、分镜、素材与导出
+
+| 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
+|---|---|---|---|---|---|---|---|---|
+| MP-025 | 2 | 首页速记与附件 | src/pages/QuickCapture.tsx | server/files.ts server/index.ts | 保存文字、类型、标签和附件，进入灵感 | 空态可用，展开不挤动首页 | home | F1 |
+| MP-026 | 2 | 语音输入 | src/pages/QuickCapture.tsx src/pages/VoiceButton.tsx src/dictation.ts | server/dictation.ts | 将确认的转写交给当前输入框 | 权限或转写不可用时保留手输 | home | F1 |
+| MP-027 | 2 | 灵感检索与分类 | src/pages/Ideas.tsx src/categories.tsx | server/index.ts#/api/categories | 素材库中管理灵感、标签和自定义类型 | 旧入口仍可达，重名不覆盖 | ideas idea-detail | F1 F14 |
+| MP-028 | 2 | 灵感关联、合并与转项目 | src/pages/Ideas.tsx | server/index.ts#/api/ideas/merge server/index.ts#/api/ideas/:id/to-project | 维护灵感互链和项目引用，允许独立项目 | 合并后复查原有引用 | idea-detail board | F1 F2 S3 |
+| MP-077 | 2 | 灵感上画布 | src/pages/Ideas.tsx src/pages/Home.tsx | server/gen.ts#sendToCanvas server/sources.ts#ideaFields | 按灵感标识定位来源并带入内容 | 改稿再发送时保护画布手改 | ideas canvas | F1 T5 |
+| MP-029 | 2 | 项目概览与灵感板 | src/pages/Project.tsx | server/index.ts | 项目简介、背景资料和引用笔记按项目存储 | 同一灵感跨项目不覆盖各自备注 | overview board | F2 F14 |
+| MP-030 | 2 | 上传、更换与移除封面 | src/pages/Project.tsx | server/files.ts | 项目引用封面，列表与网格同步 | 取消不替换，移除不误删共享文件 | cover-upload cover-replaced projects-grid | F2 F16 |
+| MP-031 | 2 | 故事正文与历史 | src/pages/Project.tsx src/drafts.tsx | server/db.ts server/index.ts | 保存正文和最近 30 版，返回续写 | 离开前未保存的内容可恢复 | story | T1 S2 S3 |
+| MP-032 | 2 | 大纲、场景与分镜筛选 | src/pages/Project.tsx | server/studio.ts | 依次定位场景、镜头，汇总时长 | 删除场景保留原镜头 | outline shots | T2 S3 |
+| MP-033 | 2 | 自由剧本编辑 | src/pages/Project.tsx | server/index.ts | 保存剧本元素类型、顺序及正文 | 切页、重开核对内容和顺序 | script | T1 T8 S2 |
+| MP-034 | 2 | 项目设定与系列继承 | src/pages/Project.tsx | server/index.ts | 按归属读取，系列只读，项目可编辑 | 修改项目不回写系列 | bible | F3 |
+| MP-035 | 2 | 写作辅助、润色与采纳 | src/ai.tsx src/AiRows.tsx | server/ai.ts#runAi server/ai.ts#appendCandidates | 发送获准选区和设定，按勾选项确认写入 | 取消、迟到或冲突不覆盖原稿 | story script | T7 F3 |
+| MP-079 | 2 | 六段式镜头提示词润色 | src/NodeComposer.tsx src/pages/Project.tsx | server/ai.ts#shot_prompt shared/skillIndex.ts | 从文本卡、生成卡、写作或分镜调起，得到分段候选 | 采纳前不改原文，不派发媒体生成 | composer shot-advanced | F3 T7 |
+| MP-036 | 2 | 镜头基础参数与高级选项 | src/Studio.tsx src/pages/Project.tsx | server/studio.ts | 先场景、台词，展开填写其他字段与声音引用 | 收起、切镜和重开不清空旧字段 | shot-basic shot-advanced | F15 T2 |
+| MP-037 | 2 | 分镜智能关联 | src/Studio.tsx | server/associations.ts#analyze server/associations.ts#verifyAnalysis | 在项目内分析，列出参考、版本、用途、依据 | 无结果、分析失败、来源变化均可辨认 | smart-links | F12 |
+| MP-038 | 2 | 指定关联 | src/Studio.tsx | server/associations.ts#currentReferences server/studio.ts#render | 手选分镜并分配用途，跟随或固定版本 | 切换模式和确认页临时移除不改原关联 | interactions/context confirm | F12 T9 |
+| MP-078 | 2 | 独立创作 | src/Studio.tsx | server/associations.ts | 只保留本镜与主动附件，不自动带入背景 | 切回指定关联时原选择还在 | interactions/context | F12 |
+| MP-039 | 2 | 素材列表与筛选 | src/pages/Library.tsx | server/index.ts | 按媒体形式、用途和检索词组合查询 | 空库不混入样本，项目范围可复核 | library-empty library | F9 F14 |
+| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx | server/files.ts | 添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
+| MP-041 | 2 | 画布和分镜预览入库 | src/SaveReference.tsx src/Takes.tsx | server/files.ts#saveReference | 将选定版本原件存为参考，复用文件 | 并发点按不重复，不可读时不报成功 | library-saved video-preview | F13 |
+| MP-042 | 2 | 回收站与恢复 | src/pages/DataPanel.tsx | server/recovery.ts#recycle server/recovery.ts#recover | 保留删除状态及关联，按对象恢复 | 恢复不串项目，检查孤儿引用 | 无 | S3 |
+| MP-043 | 2 | 整库备份与导入 | src/pages/DataPanel.tsx | server/archive.ts server/io.ts | 在隔离库核对 JSON、ZIP、附件及合并 | 坏包或冲突不覆盖原数据 | 无 | S3 U2 |
+| MP-044 | 2 | Markdown 导入与导出 | src/pages/DataPanel.tsx src/pages/Project.tsx | server/io.ts#importMarkdownIdeas server/io.ts#projectMarkdown | 导入灵感，导出含最新修改的原稿 | 核对中文与空字段，原内容保留 | story | S3 |
+| MP-045 | 2 | 单片工作流交接 ZIP | src/pages/Projects.tsx src/pages/Project.tsx | server/projectPackage.ts#exportProject | 项目菜单导出快照、图关系、历史、原件及校验清单 | 缺件明示，另目录解压，不含其他项目 | project-export | F16 |
+
+## 生成、播放器与长视频
+
+| 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
+|---|---|---|---|---|---|---|---|---|
+| MP-046 | 3.1 | 图片和视频输入卡 | src/NodeComposer.tsx src/CanvasInputs.tsx | server/inputs.ts#resolveInputs | 组合指令、文字与媒体，保留来源顺序 | 不可读引用不得伪装成已传图 | composer | F6 T9 |
+| MP-047 | 3.1 | 分镜与快速生成确认 | src/Takes.tsx src/Studio.tsx src/DurationInput.tsx | server/studio.ts#render server/production.ts#prepareProduction | 确认前冻结来源、参数和授权上限 | 取消、超限、报价变化零派发 | confirm | T9 S4 S5 |
+| MP-048 | 3.1 | 生成图片 | src/NodeComposer.tsx src/Studio.tsx | server/production.ts#prepareProduction | 单次授权后按原任务回写图片原件 | 无原生回执不声称成功 | confirm | T10-image F6 |
+| MP-049 | 3.1 | 普通视频生成与时长 | src/Studio.tsx src/DurationInput.tsx | server/production.ts#prepareProduction | 分列指定、实际提交和实测秒数 | 时长不符明确提示，不能暗改档位 | video confirm | T10-video T9 S4 |
+| MP-050 | 3.1 | 任务查询、失败与恢复 | src/Studio.tsx | server/gen.ts#handleCallback server/production.ts#checkInterrupted | 冻结唯一请求，重开只查原任务，重复回执只写一次 | 断网不重派，失败保留旧成品 | inspector | T6 S4 S5 |
+| MP-051 | 3.1 | 版本选择与采用成品 | src/Takes.tsx | server/studio.ts#adopt | 选定版本回到对应镜头和画布 | 旧版可读，不移动邻近镜头 | interactions/adopt inspector | T6 T11 |
+| MP-052 | 3.1 | 视频封面、播放与放大 | src/CanvasVideo.tsx | server/index.ts server/files.ts | 点封面编辑，中央播放，放大复用同一读取 | 退出不中断，核对时间、声音与热缓存 | video video-preview | T11 T12 V2 P6 |
+| MP-053 | 3.1 | 保存与下载 | src/DownloadButton.tsx src/CanvasVideo.tsx | src/download.ts | 网页、Mac、手机各保留一个视频保存入口 | 验证实际文件落点，打开系统菜单不算已保存 | video-preview | T12 |
+| MP-054 | 3.2 | 智能长视频开关 | src/LongVideo.tsx src/NodeComposer.tsx | shared/longVideo.ts | 输入卡与分镜按时长统一，自动或超过 10 秒可开 | 10 秒及以下禁用，切图后不残留 | long-video | F7 LV20 |
+| MP-055 | 3.2 | 确认时单选制作模式 | src/Takes.tsx src/LongVideo.tsx | shared/longVideo.ts skills/video-workflow.md | 只装配选中模式和共同规则 | 双选、缺选或提示词越权须拦截 | long-director long-video | F7 LV2 |
+| MP-056 | 3.2 | 自动规划成片时长 | src/LongVideo.tsx | skills/auto-duration.md server/longVideo.ts#planVideo | 仅自动时追加规划，先给依据再冻结 | 固定秒数不附自动规则，规划越界不制作 | long-auto | LV20 |
+| MP-057 | 3.3 | 分段规划与后台委托 | src/LongVideo.tsx | server/production.ts#prepareProduction server/longVideo.ts#planVideo skills/video-workflow.md | 一次确认，按场面、参考和裁切余量规划 | 版本变化、缺图、规则截断阻断 | long-video | LV3 LV4 T16 |
+| MP-080 | 3.3 | 长视频质检档位与续拍判断 | shared/skillIndex.ts | docs/agent-skill-index.json skills/video-workflow.md | 默认严格，仅显式要求才用轻量草稿，按段核实续拍能力与参考 | 不凭参数存在强行续拍，草稿不能代替完整验收 | 无 | I1 LV1 LV3 |
+| MP-058 | 3.3 | 一镜到底续段 | skills/musepot-long-take/SKILL.md | tools/video-workbench.mjs | 读尾段运动与身份，调整下段文字和参考，逐帧核算 | 无法判读远景时保留未知，禁止强推断 | long-video | LV12 LV13 LV16 |
+| MP-059 | 3.3 | 接缝修复与正常速度审片 | skills/musepot-long-take/SKILL.md | tools/video-workbench.mjs | 分区核对位移、光色、纹理、环境音及同步，保存前后版 | 盲审封存，退化回退，返工后复验 | 无 | LV14 LV15 LV17 LV18 LV19 |
+| MP-060 | 3.3 | 智能导演与人物连续性 | skills/musepot-director/SKILL.md | tools/video-workbench.mjs | 按剧情换机位，核对人物、远景重现及接点 | 返工后两侧重看，不沿用旧证据 | long-director | LV5 LV7 LV8 LV9 |
+| MP-061 | 3.3 | 导演动作因果与物体轨迹 | skills/musepot-director/SKILL.md | tools/video-workbench.mjs | 分阶段验证动作、道具遮挡、结果 | 缺帧、先果后因、重现错物拦截 | 无 | LV10 LV11 |
+| MP-062 | 3.3 | 长片成品交付 | src/LongVideo.tsx | server/production.ts server/studio.ts#render | 单文件校验摘要、实际帧数和原任务归属 | 不符不采用，重开复读原文件 | 无 | LV6 T16 |
+
+## 侧栏、剪辑与交付
+
+| 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
+|---|---|---|---|---|---|---|---|---|
+| MP-063 | 3.4 | 侧栏对话、队列与引用 | src/Muse.tsx | server/chat.ts#send server/chat.ts#check | 多对话按消息保留引用快照，队列可撤回 | 重开不重发，普通问答不触发生成 | muse | T17 |
+| MP-064 | 3.4 | 侧栏采用到画布 | src/Muse.tsx | server/chat.ts#apply server/chat.ts#unapply | 采用一次添加对应节点和有向边 | 重复采用不复制，一步撤销 | muse | T17 T14 |
+| MP-065 | 3.4 | 侧栏生成与成片采用 | src/MuseGen.tsx | server/chat.ts#confirm server/chat.ts#cancel server/chat.ts#applyTake | 确认模式、时长和参考后委托，结果回到原对话 | 取消不派发，重复确认查原任务 | muse-gen | T18 LV2 LV20 |
+| MP-066 | 3.4 | 新建剪辑节点并连接素材 | src/Editing.tsx src/pages/Canvas.tsx | server/inputs.ts server/editing.ts#startEdit | 先建卡，接视频和文字，卡下编辑要求、排序 | 断开可撤销，原片不可读时不执行 | editing | F10 T14 |
+| MP-067 | 3.4 | 侧栏提出剪辑草稿 | src/Muse.tsx src/Editing.tsx | server/chat.ts server/editing.ts | 要求和输入连线落到同一张剪辑卡 | 确认前只建草稿，不派发生成 | editing muse | F10 |
+| MP-068 | 3.4 | 智能剪辑、审看与返剪 | src/Editing.tsx | skills/musepot-editor/SKILL.md server/editing.ts#checkEdit server/editing.ts#checkTimeline | 根据获准画面执行，输出同卡新版本，记录来源和剪辑过程 | 关页可追溯，失败保留旧版，不调用生成 | editing | F10 F11 |
+| MP-069 | 4 | 画布性能与压力复测 | src/pages/Canvas.tsx | PERFORMANCE.md | 记录真机 50 和 100 节点下帧率、读取与写入 | 超标记录降级及数据完整性，不以桌面代测 | canvas | P7 P8 |
+| MP-070 | 4 | 私有入口与上手指引 | UPGRADE.md | ACCEPTANCE.md | 重开生效入口，交付已核范围和限制 | 不用构建器预览代替实际入口 | home | I3 S5 |
+| MP-071 | 4 | 手动检查更新与可选提醒 | UPGRADE.md | tools/check-update.mjs | 仅比较可信版本，自动检查需明确同意和可撤回回执 | 未授权关闭，损坏版本不覆盖 | 无 | I4 U1 |
+| MP-072 | 4 | 可选一次回访 | UPGRADE.md | ACCEPTANCE.md | 获准后核对一次回执和取消方式 | 未同意不调度，不重复追问 | 无 | I5 |
+| MP-073 | 4 | 原地升级与恢复 | UPGRADE.md | server/archive.ts server/recovery.ts | 隔离恢复后核对旧数据、附件、未结任务与引用 | 失败回退，界面回退不能代替数据恢复 | 无 | U2 S3 |

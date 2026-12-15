@@ -16,7 +16,7 @@
 
 在 Muse 旁聊粘贴它能读取的仓库链接，附上这句话即可开始。链接不可读时，附上同版 ZIP。
 
-> 请从这份仓库的 MUSE.md 开始，按轮次在我的私人空间搭建仅我可见的 MusePot。样本只在隔离副本使用，完成前逐项自检并告诉我结果。生成和消费另行确认。
+> 请从这份仓库的 MUSE.md 开始，先按功能对照表核对编号，再按轮次在我的私人空间搭建仅我可见的 MusePot。样本只在隔离副本使用，完成前逐项自检并告诉我结果。生成和消费另行确认。
 
 具体功能与额度取决于你的 Muse 账号。安装不授权生成、公开分享或自动更新。[详细交接指令](#交给-muse)适用于需要逐项指定验收范围的情况。对外版本 **V1.0**，内部修订号见 [版本清单](version.json)。
 
@@ -45,7 +45,7 @@
 
 首次打开时，慢网显示[桌面](screenshots/desktop/startup.png)或[手机](screenshots/mobile/startup.png)启动画面，读取失败可重试。改动已用的连线参考时，画布提示「上游已更新」，已有结果保留。Muse 结合每段画面决定续拍方式。每日只读检查与一次回访可分别选择或关闭。更新须另行确认。手动使用 `node tools/check-update.mjs 已安装版本.json 候选版本.json` 比较两个本地文件，不访问网络。
 
-[执行入口](MUSE.md) · [产品规格](HANDOFF.md) · [性能要求](PERFORMANCE.md) · [交付前自检](ACCEPTANCE.md) · [模拟使用参考](docs/simulation.md) · [空白报告](MUSE-REPORT.json)
+[功能与实现对照表](docs/feature-map.md) · [十步复现与验收对照](MUSE.md#十步复现与验收对照) · [执行入口](MUSE.md) · [产品规格](HANDOFF.md) · [性能要求](PERFORMANCE.md) · [交付前自检](ACCEPTANCE.md) · [模拟使用参考](docs/simulation.md) · [空白报告](MUSE-REPORT.json)
 
 链接需固定到同一版本，不能读取时改传 ZIP。不能解包时先传根目录 MUSE、IMPLEMENTATION-PRINCIPLES、HANDOFF、PERFORMANCE、ACCEPTANCE、UPGRADE、CHANGELOG 及 version.json、docs/data-model.md、[生成接口的生产服务章节](docs/generation-api.md)、visual-spec 的规范和像素矩阵及完整的长视频规则包，或用同版单文件交接稿。截图按轮次补齐。不同渠道使用同一份自检表。无需提交个人备份、密钥或部署本地服务。生成能力以当前账号实测为准。
 
@@ -56,11 +56,13 @@
 ```sh
 node tools/muse-check.mjs --bundle > ../MusePot-Muse-V1.0.md
 node tools/muse-check.mjs --template > ../my-report.json
+node tools/muse-check.mjs --feature MP-019
+node tools/muse-check.mjs --resume ../my-report.json
 # 用本轮实测结果填写副本后核查
 node tools/muse-check.mjs ../my-report.json
 ```
 
-单文件包含步骤、规格、检查表、数据关系、生成交互与后台接口对照、像素自查脚本及两套 Skill、共同规则和自动定时规则，图片与源码仍在 ZIP。交付结论须核对原始证据。模板中的未测项不会自动通过。
+单文件包含功能与实现对照表、空白报告、步骤、规格、检查表、数据关系、生成交互与后台接口对照、像素自查脚本及一镜到底、智能导演、智能剪辑三套内置规则、长视频共同规则和自动定时规则，图片与源码仍在 ZIP。交付结论须核对原始证据。模板中的未测项不会自动通过。
 
 界面语言跟随系统或浏览器的首选语言：中文环境显示中文，其他显示英文，界面里没有切换按钮；写作助手的候选和导出的 Markdown 也随之使用同一种语言。
 

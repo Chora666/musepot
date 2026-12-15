@@ -140,6 +140,16 @@ for(const [engine,width,locale] of [[chromium,1440,'zh-CN'],[chromium,375,'zh-CN
     await p.locator('.asset-tabs button').last().waitFor();
     assert.ok(await p.locator('.asset-tabs').evaluate(el=>el.scrollWidth<=el.clientWidth &&
       [...el.children].every(b=>b.offsetHeight>=44 && b.scrollWidth<=b.clientWidth)));
+    await p.locator('.list-open').first().click();
+    const addFile=p.locator('.detail-pane.open .btn.line.asset-add-file');
+    await addFile.waitFor();
+    for(const skin of ['paper','darkroom']){
+      await p.evaluate(s=>document.documentElement.dataset.musepot=s,skin);
+      assert.ok(await addFile.evaluate(el=>{
+        const s=getComputedStyle(el),mut=el.closest('.between')?.querySelector('.mut');
+        return parseFloat(s.borderTopWidth)>=1 && parseFloat(s.fontWeight)>=500 && (!mut || s.color!==getComputedStyle(mut).color);
+      }),'asset-add-file '+skin);
+    }
     for(const [route,scope] of [['/projects','.project-filters'],['/projects/train/overview','.project-meta']]){
       await p.goto(root+'/#'+route);
       const selects=p.locator(scope+' select');
@@ -166,7 +176,8 @@ for(const [engine,width,locale] of [[chromium,1440,'zh-CN'],[chromium,375,'zh-CN
               ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;
               const room=el.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
               if(ctx.measureText(opt.text).width>room+1||parseFloat(s.paddingLeft)<8||parseFloat(s.paddingRight)<22||
-                s.backgroundImage==='none'||el.getBoundingClientRect().right>innerWidth)bad.push([opt.text,room,s.backgroundImage]);
+                s.backgroundImage==='none'||el.getBoundingClientRect().right>innerWidth||
+                (CSS.supports('appearance','base-select')&&s.appearance!=='base-select'))bad.push([opt.text,room,s.backgroundImage,s.appearance]);
             }
             return bad;
           });

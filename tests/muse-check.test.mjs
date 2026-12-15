@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const run = arg => spawnSync(process.execPath, ['tools/muse-check.mjs', arg], { cwd: root, encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
 test('交接文档、编号、103 张图与离线报告逐项一致', () => {
@@ -22,6 +22,8 @@ test('交接文档、编号、103 张图与离线报告逐项一致', () => {
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
   assert.equal(report.checks.length, 186);
+  assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
+  assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
   for(const name of ['quick-create','project-export','project-home','project-canvases','shot-basic','shot-advanced','startup','upstream','library-empty','library-detail','library-scene','library-prop','library-reference','projects-grid','cover-upload','cover-replaced']){
     assert.ok(guide.includes('| '+name+' |'),name);
@@ -46,14 +48,35 @@ test('交接文档、编号、103 张图与离线报告逐项一致', () => {
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
 });
 
+test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
+  const report = JSON.parse(template);
+  const byId = new Map(report.features.map(f => [f.id,f]));
+  assert.equal(byId.size,80);
+  assert.equal(byId.size,report.features.length);
+  assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
+  const link = JSON.parse(run('--feature','MP-019').stdout);
+  assert.ok(link.paths.includes('prototype/src/pages/canvasGeometry.ts'));
+  assert.ok(link.paths.includes('prototype/server/inputs.ts#connectInput'));
+  assert.match(link.failure,/同侧/);
+  assert.deepEqual(link.checks,['T14','F4','desktop/connections.png','mobile/connections.png']);
+  assert.ok(byId.get('MP-045').checks.includes('F16'));
+  assert.ok(byId.get('MP-068').checks.includes('F11'));
+  assert.equal(run('--feature','MP-000').status,1);
+  const initial = run('--resume','MUSE-REPORT.json');
+  assert.equal(initial.status,2,initial.stderr);
+  assert.match(initial.stdout,/待核对步骤 0 /);
+  assert.equal(initial.stderr,'');
+});
+
 test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测单列', t => {
   const dir = mkdtempSync(join(tmpdir(), 'musepot-report-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'synthetic.json');
   const fixture = { ...JSON.parse(template), target: 'fixture', build: 'fixture', private: true, effective: true };
+  for (const row of fixture.features) Object.assign(row,{implementation:'fixture/'+row.id,readback:'result/'+row.id});
   for (const r of fixture.rounds) Object.assign(r, { build: 'fixture', records: '0 → 0', evidence: 'round/' + r.round, next: 'fixture', repoSync: '按原规格' });
-  fixture.progress = ['0', '1', '2', '3.1', '3.2', '3.3', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
-    step, item: 'step/' + step, result: '通过', evidence: 'progress/' + step, counts: '0 → 0', next: '继续' }));
+  fixture.progress = ['0', '1.1', '1.2', '1.3', '2', '3.1', '3.2', '3.3', '3.4', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    step, item: '阶段结论', result: '通过', evidence: 'progress/' + step, counts: '0 → 0', next: '继续' }));
   for (const row of fixture.checks) {
     Object.assign(row, { status: '通过', environment: '真机测试占位', observed: row.id, evidence: 'fixture/' + row.id });
     if (row.id.startsWith('LV')) Object.assign(row, { skillVersion: '1.12.0', dispatchCount: 0 });
@@ -105,6 +128,31 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  verify(1,r=>r.features.pop());
+  verify(1,r=>r.features.push(r.features[0]));
+  verify(1,r=>{r.features[0].step='2';});
+  verify(1,r=>{r.features[0].checks.pop();});
+  verify(1,r=>{r.features[0].implementation='';});
+  verify(1,r=>{r.features[0].readback='';});
+  verify(1,r=>{r.features[0].readback='';r.features[0].blocked='平台受限';});
+  verify(1,r=>{r.features[0].id='MP-000';});
+  verify(1,r=>{r.version='1.0.0';});
+  verify(1,r=>r.progress.push({...r.progress.at(-1),item:'T14',result:'失败'}));
+  verify(2,r=>{r.features[2].blocked='缺能力，待核实';});
+  const partial = structuredClone(fixture);
+  partial.progress.length=4;
+  partial.rounds.splice(2,3,...JSON.parse(template).rounds.slice(2));
+  writeFileSync(file,JSON.stringify(partial));
+  const resume=run('--resume',file);
+  assert.equal(resume.status,2,resume.stderr);
+  assert.match(resume.stdout,/待核对步骤 2 /);
+  assert.equal(run(file).status,1);
+  partial.features.find(row=>row.id==='MP-019').readback='';
+  writeFileSync(file,JSON.stringify(partial));
+  assert.match(run('--resume',file).stdout,/待核对步骤 1\.3 /);
+  partial.progress.splice(1,1);
+  writeFileSync(file,JSON.stringify(partial));
+  assert.equal(run('--resume',file).status,1);
   const reminder={choice:'scheduled',consent:true,receipt:'receipt-1',nextAt:'2026-12-18T10:00:00+01:00',once:true,cancellable:true};
   verify(0,(_,row)=>Object.assign(row('I5'),reminder));
   verify(1,(_,row)=>Object.assign(row('I4'),reminder,{consent:false}));
@@ -146,6 +194,20 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1, r => { r.progress[2].at = '2025-01-01T00:00:00Z'; });
   verify(1, r => { r.progress[1].step = '3.4'; });
   verify(1, r => { r.progress[0].evidence = ''; });
+  verify(1, r => { r.progress[1].counts = ''; });
+  verify(1, r => { r.progress[2].next = ''; });
+  verify(1, r => { r.progress[3].item = 'T14'; });
+  verify(1, r => { r.progress[1].step = '1.2'; r.progress[2].step = '1.1'; });
+  verify(1, r => { r.progress[7].result = '失败'; });
+  verify(1, r => { r.progress[8].result = '进行中'; });
+  verify(2, r => { r.progress[5].result = '平台受限'; });
+  verify(2, r => { r.progress[5].result = '未测'; });
+  verify(1, r => { r.progress.push({ ...r.progress[5], at: r.progress.at(-1).at }); });
+  verify(0, r => {
+    const final = r.progress.at(-1);
+    r.progress.push({ ...r.progress[5], at: final.at, evidence: '复查 3.1' }, { ...final, evidence: '复查 4' });
+    r.progress[5].result = '失败';
+  });
   verify(1, r => r.progress.push({ at: '2027-01-01T00:00:00Z', step: '4', item: 'T1', result: '大致通过', evidence: 'x' }));
   verify(1, r => { r.rounds.splice(1, 1); });
   verify(1, r => r.rounds.reverse());

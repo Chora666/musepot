@@ -1886,3 +1886,142 @@ html[data-musepot] .v-tools .select.bare {
   .canvas-frame[data-musepot="paper"] .canvas-strip { background: var(--bg2); }
   .canvas-frame[data-musepot="darkroom"] .canvas-strip { background: var(--ps-rail); }
 }
+
+/* =========================================================================
+   9. BRANDED SELECT PICKER (原生可定制下拉面板 · 替换系统灰胶囊)
+   采用 W3C CSS appearance: base-select + ::picker(select)，零 JS 依赖，
+   保留原生键盘/无障碍/顶层弹窗渲染；旧内核浏览器自动优雅回退为系统菜单。
+   ========================================================================= */
+@supports (appearance: base-select) {
+  html[data-musepot] :is(.select, .generation-choice select),
+  html[data-musepot] :is(.select, .generation-choice select)::picker(select) {
+    appearance: base-select;
+  }
+
+  html[data-musepot] :is(.select, .generation-choice select) {
+    align-items: center;
+    max-inline-size: 100%;
+  }
+
+  /* 隐藏浏览器自带的默认箭头，沿用 MusePot 现有像素/细线箭头 */
+  html[data-musepot] :is(.select, .generation-choice select)::picker-icon {
+    display: none;
+  }
+
+  html[data-musepot] .generation-choice select:focus-visible {
+    outline: 2px solid var(--ps-select);
+    outline-offset: -2px;
+  }
+
+  html[data-musepot] .generation-choice select:open {
+    background: var(--edit);
+  }
+
+  html[data-musepot] .generation-choice:has(select:open) svg {
+    color: var(--ps-select);
+    transform: rotate(180deg);
+  }
+
+  html[data-musepot] .generation-choice svg {
+    transition: transform 120ms ease, color 120ms ease;
+  }
+
+  html[data-musepot] .select:open {
+    border-color: var(--ps-select);
+  }
+
+  /* 弹出面板：与右键 .menu 同材质（明/暗双主题纸面/暗房底 + 2px 硬朗直角 + 硬阴影） */
+  html[data-musepot] :is(.select, .generation-choice select)::picker(select) {
+    background: var(--ps-surface, var(--bg2));
+    color: var(--fg);
+    border: 1px solid var(--ps-surface-border, var(--line));
+    border-radius: var(--r);
+    box-shadow: 2px 2px 0 var(--ps-hard);
+    padding: 4px;
+    margin-block: 4px;
+    min-inline-size: max(anchor-size(width), 132px);
+    max-inline-size: min(320px, calc(100vw - 16px));
+    max-block-size: min(280px, 45dvh);
+    overflow-y: auto;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  html[data-musepot] :is(.select, .generation-choice select) option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--r);
+    background: transparent;
+    color: var(--fg2);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 90ms ease, color 90ms ease;
+  }
+
+  html[data-musepot] :is(.select, .generation-choice select) option:hover,
+  html[data-musepot] :is(.select, .generation-choice select) option:focus-visible {
+    background: var(--ps-surface-hover, var(--bg2));
+    color: var(--fg);
+    outline: none;
+  }
+
+  html[data-musepot] :is(.select, .generation-choice select) option:checked {
+    background: var(--ps-select-tint, var(--edit));
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  html[data-musepot] :is(.select, .generation-choice select) option::checkmark {
+    content: "✓";
+    order: 2;
+    margin-inline-start: auto;
+    color: var(--ps-select);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    html[data-musepot] :is(.select, .generation-choice select) option {
+      min-height: var(--tap);
+      font-size: 15px;
+      padding: 8px 12px;
+    }
+  }
+}
+
+/* =========================================================================
+   10. LIBRARY DETAIL · ADD FILE BUTTON (素材库详情「+ 添加」高辨识度按钮)
+   ========================================================================= */
+html[data-musepot] .between:has(> .asset-add-file) {
+  margin-bottom: 8px;
+}
+html[data-musepot="paper"] .btn.line.asset-add-file {
+  background: var(--ps-card);
+  border-color: color-mix(in srgb, var(--ps-accent-deep) 55%, var(--ps-border));
+  color: var(--ps-accent-deep);
+  font-weight: 600;
+}
+html[data-musepot="paper"] .btn.line.asset-add-file:hover {
+  background: var(--ps-surface-hover);
+  border-color: var(--ps-accent-deep);
+  color: var(--ps-accent-deep);
+}
+html[data-musepot="darkroom"] .btn.line.asset-add-file {
+  background: var(--ps-card);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--ps-border));
+  color: var(--accent);
+  font-weight: 600;
+}
+html[data-musepot="darkroom"] .btn.line.asset-add-file:hover {
+  background: var(--ps-sunken-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
