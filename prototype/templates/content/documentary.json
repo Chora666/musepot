@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-012",
+  "category": "content",
+  "slug": "documentary",
+  "title": {
+    "zh": "伪纪录片",
+    "en": "Mockumentary"
+  },
+  "revision": 2,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "跟拍虚构人物的一件小事，让画面补上他没说的部分。",
+    "en": "Follow a fictional subject through a small task. Let the camera reveal what they leave unsaid."
+  },
+  "rules": {
+    "writing": {
+      "zh": "用角色自述和可见动作推进虚构故事，不把台词当作真人证言。",
+      "en": "Build a fictional story from character remarks and visible actions. Never present dialogue as genuine testimony."
+    },
+    "framing": {
+      "zh": "先给工作环境，再拍工具留下的痕迹。",
+      "en": "Establish the workplace before showing tool marks."
+    },
+    "camera": {
+      "zh": "随人物动作调整机位，允许摄影者慢半拍。",
+      "en": "Follow the action and let the camera react a beat late."
+    },
+    "sound": {
+      "zh": "用场景声衬托人物停顿，避免旁白解释。",
+      "en": "Let ambient sounds fill pauses in speech. Leave the pauses unexplained."
+    },
+    "editing": {
+      "zh": "保留动作耗时，标明时间省略。",
+      "en": "Preserve elapsed action and mark time jumps."
+    },
+    "continuity": {
+      "zh": "核对道具位置、工序和光线方向。",
+      "en": "Track props, the order of work and the direction of light."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "以虚构跟访写短剧本。让一个细节改变观众对人物自述的理解。",
+      "en": "Write a fictional observational short. Let one detail change how the audience hears a character’s claim."
+    },
+    "shots": {
+      "zh": "每镜明确跟拍对象、机位反应和环境声，留出观察细节的时间。",
+      "en": "Specify the subject, camera response and ambience in each shot. Hold long enough to notice the detail."
+    }
+  },
+  "checks": [
+    {
+      "zh": "故事的虚构性质是否明确，画面细节能否独立传达人物处境？",
+      "en": "Is the story clearly fictional, and can the visuals convey the situation on their own?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "修伞人说自己从不漏看一个针眼。",
+      "en": "An umbrella repairer claims he never misses a pinhole."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "观察场所与人",
+        "en": "Observe person and place"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "外景 修伞摊 清晨",
+            "en": "EXT. UMBRELLA STALL – MORNING"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "摊主向镜头举起补好的黑伞，说「我这双眼，一个针眼都漏不了。」",
+            "en": "The repairer holds up a patched black umbrella. “These eyes never miss a pinhole.”"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 8,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "清晨的修伞摊，摊主站在工作台后，举起打了两块补丁的黑伞。",
+            "en": "At a morning street stall the repairer lifts a black umbrella with two patches behind his workbench."
+          },
+          "sound": {
+            "zh": "街声、伞骨撑开的轻响和摊主的自述",
+            "en": "Street noise, a soft click as the umbrella opens and the repairer’s voice"
+          },
+          "ai_prompt": {
+            "zh": "虚构跟访，清晨平视修伞摊，摊主在工作台后撑开两块补丁的黑伞，自信地看向镜头。",
+            "en": "Fictional field interview at a morning street stall. At eye level, hold on the repairer behind the bench as he opens a black umbrella with two patches and looks confidently at the camera."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让漏光暴露第三个针眼",
+        "en": "Reveal a third pinhole through a speck of light"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "摊主把伞举向窗边，第三处针眼在他脸上投下一点光。",
+            "en": "He lifts the umbrella to the window. A third pinhole casts a speck of light on his cheek."
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "他用拇指悄悄遮住那个洞。",
+            "en": "He quietly covers the hole with his thumb."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 7,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "随手轻移",
+            "en": "Follow hands"
+          },
+          "visual": {
+            "zh": "脸上的光点消失，拇指还按在伞布上。",
+            "en": "The speck vanishes from his cheek. His thumb stays pressed against the fabric."
+          },
+          "sound": {
+            "zh": "伞布摩擦声，街声继续",
+            "en": "Fabric rustles against the continuing street noise"
+          },
+          "ai_prompt": {
+            "zh": "虚构跟访，近摄同一修伞人，窗光透过黑伞的针眼落在脸颊。镜头迟半拍跟到遮住针眼的拇指，街声不断。",
+            "en": "Fictional observational close-up. Window light falls through a pinhole in the same black umbrella onto the repairer’s cheek. Follow a beat late as his thumb covers the hole. Keep street noise continuous."
+          }
+        }
+      ]
+    }
+  ]
+}

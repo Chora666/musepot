@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-006",
+  "category": "visual",
+  "slug": "one-take",
+  "title": {
+    "zh": "一镜到底",
+    "en": "One-take"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "一条移动路线，三个连续的视觉重心。",
+    "en": "One route through three points of focus."
+  },
+  "rules": {
+    "writing": {
+      "zh": "把起点、交接和落点写在同一空间里。",
+      "en": "Place the start, handoff and finish in one connected space."
+    },
+    "framing": {
+      "zh": "给远处的目标留出视线通道。",
+      "en": "Keep a sightline open to the destination."
+    },
+    "camera": {
+      "zh": "沿可通行的路线移动，标明交接时机。",
+      "en": "Use a passable route and specify when focus changes hands."
+    },
+    "sound": {
+      "zh": "用下一处的声音提前引导视线。",
+      "en": "Lead attention with sound from the next location."
+    },
+    "editing": {
+      "zh": "全程一镜，靠走位改变景别。",
+      "en": "Use blocking to change scale within one unbroken take."
+    },
+    "continuity": {
+      "zh": "核对速度、距离及遮挡后的出场位置。",
+      "en": "Check travel time, distance and reappearance after occlusion."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "用连续动作写一场戏，避免时间跳跃。",
+      "en": "Write one scene in continuous action without time jumps."
+    },
+    "shots": {
+      "zh": "只输出一镜，在同一提示词内分时段描述路线，总长不超过30秒。",
+      "en": "Return one shot with timed moves inside a single prompt, at most 30 seconds."
+    }
+  },
+  "checks": [
+    {
+      "zh": "摄影机能按时走完全程吗？",
+      "en": "Can the camera travel the route in time?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一盘面包从后厨送到清晨的第一桌。",
+      "en": "A tray travels from the bakery kitchen to the first table."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "跟随、交接、抵达，全程不断",
+        "en": "Follow, hand over and arrive without a cut"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "内景 街角面包店 清晨",
+            "en": "INT. CORNER BAKERY – DAWN"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "师傅托盘走向敞开的门。服务生双手接过，转身走到窗前。",
+            "en": "The baker approaches an open door. A server takes the tray with both hands and turns toward the window."
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "孩子探过桌沿，面包落在他面前。",
+            "en": "A child peers over the table as the bread arrives."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 15,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "连续跟拍",
+            "en": "Continuous follow"
+          },
+          "visual": {
+            "zh": "镜头随托盘穿过门口，落到孩子眼睛的高度。",
+            "en": "The camera follows the tray through the door and settles at the child's eye level."
+          },
+          "sound": {
+            "zh": "烤炉铃，门外笑声，托盘落桌",
+            "en": "Oven bell, laughter beyond the door, tray touching wood"
+          },
+          "ai_prompt": {
+            "zh": "清晨面包店，一镜到底。0–5秒沿左侧跟师傅到敞开的门，5–9秒镜头绕托盘小弧线，服务生接稳后师傅松手，9–15秒跟到窗边，随托盘降低，孩子抬眼。",
+            "en": "Dawn bakery, unbroken take. 0–5s track left of the baker to the open door. 5–9s arc around the tray as the server takes its weight before the baker lets go. 9–15s follow to the window and lower with the tray as the child looks up."
+          }
+        }
+      ]
+    }
+  ]
+}

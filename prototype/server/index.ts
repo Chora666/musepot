@@ -1,3 +1,4 @@
+import { resolveDirection, validDirection } from '../shared/direction.ts';
 import { startEdit, checkEdit } from './editing.ts';
 import { canvasSources, syncNode } from './sources.ts';
 import { activeNodes, fileAvailable, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
@@ -15,7 +16,9 @@ import { FILES_DIR } from './db.ts';
 import { endDictation, transcribeSegment } from './dictation.ts';
 import { saveFile, saveReference } from './files.ts';
 import { handleCallback, previewTask, retryTask, sendToCanvas, startTask } from './gen.ts';
-import { AI_ACTIONS, appendCandidates } from './ai.ts';
+import { AI_ACTIONS, appendCandidates, writingAssets, runAi } from './ai.ts';
+import { decide } from './agentPlans.ts';
+import { agentIndex } from './agentKnowledge.ts';
 import { apply, applyTake, cancel, check, clear, confirm, resend, send, setMode, unapply, unapplyTake, unclear } from './chat.ts';
 import { querySkillIndex } from '../shared/skillIndex.ts';
 import { IDEA_CATEGORIES } from '../shared/labels.ts';
@@ -382,6 +385,11 @@ route('POST', '/api/gen/callback/:taskId', async ({ req, params, url }) => {
 });
 
 // ---------- 侧栏 Muse 对话（第 1 期不派发任何生成） ----------
+route('POST', '/api/chat/:id/plan', async ({ req,params }) => {
+  const {token,decision}=await json(req);
+  if(decision!=='apply'&&decision!=='undo')throw bad('消息格式有误');
+  return decide(params[0],token,decision==='undo');
+});
 route('POST', '/api/chat/send', async ({ req }) => send(await json(req)));
 route('POST', '/api/chat/:id/check', ({ params }) => check(params[0]));
 route('POST', '/api/chat/:id/resend', async ({ req, params }) => resend(params[0], await json(req)));
@@ -405,6 +413,7 @@ route('GET', '/api/ai/actions', () => Object.entries(AI_ACTIONS).map(([k, v]) =>
   autoInjectOnGenerate: v.autoInjectOnGenerate ?? false,
 })));
 route('GET', '/api/ai/index', ({ url }) => ({
+  workspace:agentIndex,
   ...querySkillIndex({
     tag: url.searchParams.get('tag') ?? undefined,
     tier: url.searchParams.get('tier') ?? undefined,
@@ -421,12 +430,21 @@ route('GET', '/api/ai/index', ({ url }) => ({
 }));
 route('POST', '/api/ai/append', async ({ req }) => appendCandidates(await json(req)));
 route('POST', '/api/ai', async ({ req, res }) => {
-  const { action, text, context, lang } = await json(req);
+  const { action, text, context, lang, assets, projectId, direction, templateId } = await json(req);
+  if(direction!=null&&!validDirection(direction))throw bad('无效的题材或导演风格',400);
+  const project=projectId?get('projects',projectId):undefined;
+  if(projectId&&(!project||project.deleted_at))throw bad('项目不存在',404);
+  const filmDirection=resolveDirection(project?project.direction:direction,text,lang,action,templateId);
   const controller = new AbortController();
   res.once('close', () => { if (!res.writableEnded) controller.abort(); });
   const write=getHost()?.write;
   if(!write)throw bad('写作服务未连接，请检查 Muse 工作台连接',409);
-  try { return await write(action, text, context, controller.signal, lang === 'en' ? 'en' : 'zh'); } catch (e) {
+  try {
+    const { images, notes } = await writingAssets(assets, write === runAi || !!getHost()?.writeImages);
+    const refs = notes.length ? JSON.stringify({referenceData:notes}) : '';
+    const background = [context,refs,filmDirection&&JSON.stringify({filmDirection})].filter(Boolean).join('\n\n');
+    return await write(action, text, background, controller.signal, lang === 'en' ? 'en' : 'zh', images);
+  } catch (e) {
     if (controller.signal.aborted) return STREAMED;
     const err = e as Error & { status?: number };
     if (/credentials|api[_ ]?key|auth/i.test(err.message) && !err.status) throw bad('未配置 Claude 凭据：在启动终端里运行 `ant auth login` 或设置 ANTHROPIC_API_KEY 后重启服务', 503);

@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-011",
+  "category": "content",
+  "slug": "explainer",
+  "title": {
+    "zh": "知识科普",
+    "en": "Explainer"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "用同一组物件做一次可见的对照。",
+    "en": "Demonstrate a comparison using the same objects."
+  },
+  "rules": {
+    "writing": {
+      "zh": "从可验证的问题出发，区分观察与推断。",
+      "en": "Start with a testable question. Separate observation from inference."
+    },
+    "framing": {
+      "zh": "左右对照时保持尺度相同。",
+      "en": "Keep both sides of the comparison at equal scale."
+    },
+    "camera": {
+      "zh": "固定视角，让变量自己变化。",
+      "en": "Fix the viewpoint and let the variable change."
+    },
+    "sound": {
+      "zh": "旁白只解释当前可见的一步。",
+      "en": "Narrate only the step currently visible."
+    },
+    "editing": {
+      "zh": "提问后留出预测时间，再展示证据。",
+      "en": "Let viewers predict before revealing the evidence."
+    },
+    "continuity": {
+      "zh": "只改一个条件，保留其余基准。",
+      "en": "Change one condition and keep the baseline intact."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "给问题、对照和有边界的结论，标出仍需查证的内容。",
+      "en": "Pose a question, show a comparison and limit the conclusion. Flag unverified claims."
+    },
+    "shots": {
+      "zh": "每条旁白对应一项可见证据，标明控制条件。",
+      "en": "Pair each line with visible evidence and identify controls."
+    }
+  },
+  "checks": [
+    {
+      "zh": "结论是否超出了演示范围？",
+      "en": "Does the claim go beyond the demonstration?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "同样十二块方砖，围一圈的长度一样吗？",
+      "en": "Do twelve square tiles always have the same perimeter?"
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "提出预测",
+        "en": "Invite a prediction"
+      },
+      "script": [
+        {
+          "kind": "narration",
+          "text": {
+            "zh": "每块砖边长一格。十二块排成三行，外沿多长？",
+            "en": "Each tile is one unit wide. Twelve tiles in three equal rows. How far around?"
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 6,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "俯拍固定",
+            "en": "Static overhead"
+          },
+          "visual": {
+            "zh": "十二块方砖排成三行四列，线沿边缘走完十四格。",
+            "en": "Twelve tiles form three rows of four. A line traces fourteen edge units."
+          },
+          "sound": {
+            "zh": "每格一声轻点",
+            "en": "One tick per unit"
+          },
+          "ai_prompt": {
+            "zh": "白底俯视，三乘四蓝色方砖，停一拍后橙线沿矩形外沿描一圈。",
+            "en": "Overhead on white. Three rows of four blue tiles. Pause, then trace the outer rectangle in orange."
+          },
+          "dialogue": {
+            "zh": "每块砖边长一格。十二块排成三行，外沿多长？",
+            "en": "Each tile is one unit wide. Twelve tiles in three equal rows. How far around?"
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "只改变排列并检验",
+        "en": "Change only the layout and test"
+      },
+      "script": [
+        {
+          "kind": "narration",
+          "text": {
+            "zh": "三乘四围一圈是十四格，改成两乘六就有十六格。",
+            "en": "Three by four gives fourteen units around. Two by six gives sixteen."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 7,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "俯拍固定",
+            "en": "Static overhead"
+          },
+          "visual": {
+            "zh": "同一批砖排成两行六列，再数外沿。",
+            "en": "Rearrange the same tiles into two rows of six and recount."
+          },
+          "sound": {
+            "zh": "十六声轻点",
+            "en": "Sixteen ticks"
+          },
+          "ai_prompt": {
+            "zh": "俯视比例不变，十二块蓝砖移成两行六列，橙线沿新外沿走完十六格。",
+            "en": "Keep the overhead scale. Slide the twelve blue tiles into two rows of six. Trace all sixteen outer units in orange."
+          },
+          "dialogue": {
+            "zh": "三乘四围一圈是十四格，改成两乘六就有十六格。",
+            "en": "Three by four gives fourteen units around. Two by six gives sixteen."
+          }
+        }
+      ]
+    }
+  ]
+}

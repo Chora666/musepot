@@ -16,6 +16,21 @@ const editor='skills/musepot-editor/SKILL.md';
 docs.push('verification/README.md','verification/fixtures/input.json','verification/scenarios/cases.json',
   'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/scripts/transport.py','verification/host-adapter/ASK-MUSE.md','verification/reports/README.md',
   'docs/feature-map.md','docs/agent-skill-index.json',editor,'skills/manifest.json');
+const templates='prototype/templates/';
+const catalog=JSON.parse(read(templates+'index.json'));
+docs.splice(-1,0,...['README.md','direction.md','sources.md','index.json','index.schema.json','template.schema.json'].map(f=>templates+f),
+  ...catalog.entries.filter(e=>e.status==='ready').map(e=>templates+e.category+'/'+e.slug+'.json'),
+  'prototype/shared/creationTemplates.ts','prototype/server/ai.ts',
+  'prototype/shared/genres.ts','prototype/shared/direction.ts','prototype/shared/agentDirection.ts',
+  'prototype/install/index.html','prototype/install/progress.mjs');
+const agent = JSON.parse(read('docs/agent-skill-index.json')).workspace;
+const agentCases = [...Array.from({length:8},(_,i)=>'GA'+(i+1)), 'T01','T02','T03','T04','T05'];
+for(const {id,digest} of agent.modules){
+  if(!/^[a-zA-Z]+$/.test(id))throw Error('无效的知识模块编号');
+  const file='docs/agent/'+id+'.md';
+  if(createHash('sha256').update(read(file)).digest('hex')!==digest)throw Error('Agent 知识版本不符 '+id);
+  docs.splice(-1,0,file);
+}
 const parts = docs.map(read);
 if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
 const manifest = JSON.parse(parts.at(-1));
@@ -51,7 +66,8 @@ if (images.length !== files.length || files.some(f => !images.includes(f))) thro
 const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSPILU]\d+) \|/gm)]
   .flatMap(([, id]) => id === 'T10' ? ['T10-image', 'T10-video'] : [id]).concat(longVideo, images);
 if (new Set(ids).size !== ids.length) throw Error('重复编号');
-const lifecycle=['F18','F17','F14','F15','F16','F13','F12','F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
+const writingChecks=Array.from({length:9},(_,i)=>'F'+(19+i));
+const lifecycle=[...writingChecks,'F18','F17','F14','F15','F16','F13','F12','F10','F11','F8','F9','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
 if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项缺失');
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
@@ -123,7 +139,8 @@ function blank(id) {
   if (id === 'T15') Object.assign(item, { workspaceName: '', productCopyVerified: false });
   if (id === 'S4') Object.assign(item,{limitsVerified:false,rollbackVerified:false,recoveryVerified:false});
   if (id.endsWith('/muse-gen.png')) Object.assign(item,{modeVisible:false,durationVisible:false,confirmationVisible:false});
-  if (id === 'T17') Object.assign(item, { dispatchCount: null, queueVerified: false, snapshotVerified: false, applyVerified: false, checkVerified: false });
+  if (writingChecks.includes(id)) Object.assign(item,{desktopEvidence:'',mobileEvidence:'',dispatchCount:null});
+  if (id === 'T17') Object.assign(item, { agentEvidence:Object.fromEntries(agentCases.map(k=>[k,''])), dispatchCount: null, queueVerified: false, snapshotVerified: false, applyVerified: false, checkVerified: false });
   if (id === 'T18') Object.assign(item, { confirmCount: null, dispatchCount: null, rulesVerified: false, cancelVerified: false, repeatVerified: false, filmApplyVerified: false });
   if (id.startsWith('T10-')) Object.assign(item, { authorized: false, dispatchCount: null, mediaVerified: false, nativeTask: false });
   if (phoneChecks.has(id)) item.phoneVerified = false;
@@ -285,10 +302,18 @@ function check(report, resume = false) {
     if (id === 'F7' && (row.dispatchCount > 0 || (status === '通过' &&
         (row.dispatchCount !== 0 || ![row.storyboard, row.canvas, row.quick, row.modesVerified].every(v => v === true)))))
       problems.push('未验证三个入口、双模式或零派发 ' + id);
+    if(status==='通过'&&writingChecks.includes(id)&&
+       (!filled(row.desktopEvidence)||!filled(row.mobileEvidence)||row.desktopEvidence.trim()===row.mobileEvidence.trim()||row.dispatchCount!==0))
+      problems.push('缺少双端独立证据或存在媒体派发 '+id);
     if(status==='通过'&&id==='S4'&&![row.limitsVerified,row.rollbackVerified,row.recoveryVerified].every(v=>v===true))
       problems.push('未核实用量、拒绝后零写入或中断恢复 '+id);
     if(status==='通过'&&id.endsWith('/muse-gen.png')&&![row.modeVisible,row.durationVisible,row.confirmationVisible].every(v=>v===true))
       problems.push('未核实侧栏拍摄模式、成片秒数或确认卡 '+id);
+    if(id==='T17'&&status==='通过'){
+      const refs=agentCases.map(k=>row.agentEvidence?.[k]);
+      if(refs.some(s=>typeof s!=='string'||!s.trim())||new Set(refs.map(s=>String(s).trim())).size!==refs.length)
+        problems.push('缺少全局 Agent GA1–GA8 与会话 T01–T05 独立回执 '+id);
+    }
     if (id === 'T17' && (row.dispatchCount > 0 || (status === '通过' &&
         (row.dispatchCount !== 0 || ![row.queueVerified, row.snapshotVerified, row.applyVerified, row.checkVerified].every(v => v === true)))))
       problems.push('未核实侧栏对话排队、快照、上画布、核对或零派发 ' + id);

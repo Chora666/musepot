@@ -73,7 +73,12 @@
     "shots": 6,
     "nodes": 2,
     "edges": 1,
-    "directions": [["text", "video"]],
+    "directions": [
+      [
+        "text",
+        "video"
+      ]
+    ],
     "originalsMatch": true,
     "pending": [
       "004",
@@ -116,5 +121,67 @@
       true,
       true
     ]
+  },
+  "B12": {
+    "ready": 12,
+    "revision": 2,
+    "previewOnly": true,
+    "added": [
+      1,
+      1,
+      0
+    ],
+    "matched": true,
+    "seconds": 8
+  },
+  "B13": {
+    "imageMatches": true,
+    "rejected": [
+      true,
+      true,
+      true
+    ]
+  },
+  "B14": {
+    "isolated": true,
+    "stored": [
+      "documentary",
+      "mock"
+    ],
+    "stages": [
+      true,
+      true
+    ],
+    "automatic": "handheld"
+  },
+  "B15": {
+    "catalog": [
+      28,
+      13
+    ],
+    "tag": [
+      "style:still"
+    ],
+    "suggestions": [
+      true,
+      false,
+      false,
+      false
+    ],
+    "once": [
+      "mystery",
+      "still"
+    ],
+    "nextEmpty": true,
+    "invalidRejected": true,
+    "unchanged": true
+  },
+  "B16": {
+    "added": 1,
+    "pinned": [
+      true,
+      false
+    ],
+    "textMatches": true
   }
 }

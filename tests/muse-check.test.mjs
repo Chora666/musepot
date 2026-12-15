@@ -11,18 +11,18 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、109 张图与离线报告逐项一致', () => {
+test('交接文档、编号、141 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
-  for (const name of ['MUSE.md','version.json','skills/musepot-editor/SKILL.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
+  for (const name of ['MUSE.md','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
     assert.ok(bundle.stdout.includes(readFileSync(join(root, name), 'utf8').trim()));
   const production = readFileSync(join(root, 'docs/generation-api.md'), 'utf8').split('## 本机 Webhook 接口')[0].trim();
   assert.ok(bundle.stdout.includes(production));
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 194);
+  assert.equal(report.checks.length, 235);
   assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
   assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
@@ -43,7 +43,7 @@ test('交接文档、编号、109 张图与离线报告逐项一致', () => {
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 109);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 141);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -52,7 +52,7 @@ test('交接文档、编号、109 张图与离线报告逐项一致', () => {
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
-  assert.equal(byId.size,82);
+  assert.equal(byId.size,88);
   assert.equal(byId.size,report.features.length);
   assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
   const link = JSON.parse(run('--feature','MP-019').stdout);
@@ -61,6 +61,13 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(link.backendCases,['B05']);
   assert.match(link.failure,/同侧/);
   assert.deepEqual(link.checks,['T14','F4','desktop/connections.png','mobile/connections.png']);
+  assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
+  assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:88},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
+  assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
+  assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
+  for(const id of ['MP-086','MP-087'])assert.ok(byId.get(id).checks.includes('F26'));
   assert.ok(byId.get('MP-082').checks.includes('F18'));
   assert.ok(byId.get('MP-081').checks.includes('F17'));
   assert.ok(byId.get('MP-045').checks.includes('F16'));
@@ -100,7 +107,8 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T15') Object.assign(row, { workspaceName: 'MusePot', productCopyVerified: true });
     if (row.id === 'S4') Object.assign(row,{limitsVerified:true,rollbackVerified:true,recoveryVerified:true});
     if (row.id.endsWith('/muse-gen.png')) Object.assign(row,{modeVisible:true,durationVisible:true,confirmationVisible:true});
-    if (row.id === 'T17') Object.assign(row, { dispatchCount: 0, queueVerified: true, snapshotVerified: true, applyVerified: true, checkVerified: true });
+    if ('desktopEvidence' in row) Object.assign(row,{desktopEvidence:'desktop/'+row.id,mobileEvidence:'mobile/'+row.id,dispatchCount:0});
+    if (row.id === 'T17') Object.assign(row, { agentEvidence:Object.fromEntries(Array.from({length:13},(_,i)=>[i<8?'GA'+(i+1):'T0'+(i-7),'agent/run/'+i])), dispatchCount: 0, queueVerified: true, snapshotVerified: true, applyVerified: true, checkVerified: true });
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
@@ -202,6 +210,14 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     verify(1, (_, row) => { delete row('F7')[field]; });
   for (const field of ['dispatchCount','queueVerified','snapshotVerified','applyVerified','checkVerified'])
     verify(1, (_, row) => { delete row('T17')[field]; });
+  for(let n=19;n<=27;n++)verify(1,(_,row)=>{delete row('F'+n).mobileEvidence;});
+  verify(1,(_,row)=>{row('F24').dispatchCount=1;});
+  verify(1,(_,row)=>{row('F27').mobileEvidence=row('F27').desktopEvidence;});
+  verify(1, (_,row)=>{delete row('T17').agentEvidence.GA3;});
+  for(const key of ['T01','T02','T03','T04','T05'])
+    verify(1, (_,row)=>{delete row('T17').agentEvidence[key];});
+  verify(1, (_,row)=>{row('T17').agentEvidence.T05=row('T17').agentEvidence.GA5;});
+  verify(1, (_,row)=>{row('T17').agentEvidence.GA4=row('T17').agentEvidence.GA5;});
   verify(1, (_, row) => { row('T17').dispatchCount = 1; });
   for (const field of ['limitsVerified','rollbackVerified','recoveryVerified'])
     verify(1, (_, row) => { delete row('S4')[field]; });

@@ -1,4 +1,5 @@
 // Loaded explicitly by the isolated browser tests, never imported by the application.
+import { genres } from '../shared/genres.ts';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readFile, unlink } from 'node:fs';
@@ -165,6 +166,13 @@ async function chat(input,progress){
   if(input.data.refs.some(r=>r.file||r.frames?.length)){step('看参考');await wait(chatTiming.step);}
   step('写回复');
   const reply=chatReply(input.data,input.control.mode);
+  const direction=input.agent?.filmDirection;
+  if(direction&&reply.candidates.length){
+    const i=input.data.context.lang==='en'?1:0;
+    const beat=genres.find(g=>g.id===direction.genre)?.beat[i];
+    const sample=[beat,direction.camera,direction.sound].filter(Boolean).join(' · ');
+    if(sample)reply.candidates[0]={label:direction.method||direction.subject,text:sample};
+  }
   if(/模拟失败/.test(input.data.text)){
     setTimeout(()=>{task.status='done';task.reply=reply;},chatTiming.step);
     throw Error('offline');
@@ -182,7 +190,58 @@ async function chatStatus(taskId){
 seed();
 // 长视频按 Muse §3 的上限给 6 次视频调用；普通生成仍是 1 次。
 export const fixture={accept:({plan,spec})=>({authorizationId:'test',limits:plan?{images:0,videos:6,retakes:2,maxClipSeconds:10}:{images:spec.video?0:1,videos:spec.video?1:0,retakes:0,maxClipSeconds:10}}),produce,
-  write:async()=>({candidates:[{label:'旁白',text:'月光落在站台上。',outline:null,shots:null,script:null}]}),chat,chatStatus};
+  writeImages:true,
+  write:async(action,text,context,signal,lang)=>{
+    // 仅演示候选和采纳。模板决定段数，不把规则、示例或素材备注写回用户稿件。
+    const en=lang==='en';
+    let direction;
+    try{direction=JSON.parse(context.split('\n\n').at(-1)).filmDirection;}catch{ /* plain background */ }
+    const beat=genres.find(g=>g.id===direction?.genre)?.beat[en?1:0];
+    const camera=direction?.camera, sound=direction?.sound;
+    const candidate={label:en?'Demo draft':'演示草稿',text,outline:null,script:null,shots:null};
+    const parts=text.split(/\n+/).filter(s=>s.trim());
+    if(action==='shots'||action==='script'||action==='outline'){
+      let guide;
+      try { guide=JSON.parse(context.split('\n')[0]); } catch { /* free-form context */ }
+      const n=guide?.stage===action&&guide.goals?.length || Math.max(1,parts.length);
+      const lines=Array.from({length:n},(_,i)=>parts.slice(Math.ceil(i*parts.length/n),Math.ceil((i+1)*parts.length/n)).join('\n'));
+      candidate.text=en?'Scene draft':'场景草稿';
+      if(action==='script')candidate.script=lines.filter(Boolean).map(line=>({kind:'action',text:line}));
+      if(action==='script'&&beat&&!text.includes(beat))candidate.script.push({kind:'action',text:beat});
+      if(action==='outline')candidate.outline=lines.map((event,i)=>({title:(en?'Scene ':'场次 ')+(i+1),event,duration:3}));
+      if(action==='shots')candidate.shots=lines.map((line,i)=>{
+        const visual=line||parts.at(-1)||text;
+        const shot_size=i?(en?'Close-up':'近景'):(en?'Wide shot':'远景');
+        return {visual,shot_size,camera_move:camera||'',sound:sound||'',music:'',dialogue:'',duration:3,
+          ai_prompt:[shot_size,visual,camera,sound].filter(Boolean).join(' · ')};
+      });
+    }else if(action==='shot_prompt'){
+      candidate.text=(en?[
+        'Format · 16:9, 6 seconds','Subject · '+text,'Light · Soft natural light',
+        'Timing · Establish for 2s, hold the action for 4s','Camera · '+(camera||'Wide shot, slow push in'),'Audio · '+(sound||'Ambient sound, no music')
+      ]:[
+        '画幅 · 16:9，6 秒','主体 · '+text,'光影 · 柔和自然光',
+        '节拍 · 前 2 秒交代环境，后 4 秒呈现动作','运镜 · '+(camera||'远景缓慢推近'),'声音 · '+(sound||'保留环境声，无配乐')
+      ]).join('\n');
+    }else{
+      const endings={
+        write:['远处传来一阵脚步声。','Footsteps approach.'],
+        story:['多年以后，一封信道出了那晚的秘密。','Years later, a letter reveals what happened that night.'],
+        diverge:['如果换一个人来讲呢？','What if someone else told the story?'],
+        five:['重逢、告别、错认、秘密、和解。','Reunion, farewell, mistaken identity, secrecy, reconciliation.'],
+        twist:['原来这一幕早已发生过。','It had all happened before.'],
+        combine:['两条时间线在这一刻相遇。','Two timelines converge.'],
+        dialogue:['“你还记得吗？”','“Do you remember?”'],
+        absurd:['连影子也开始排队。','Even the shadows line up.'],
+        emotion:['她悄悄松开攥紧的手。','She slowly unclenches her fist.'],
+        sound:['脚步声渐近，忽然停下。','Footsteps approach, then stop.'],
+        consistency:['核对前后镜头的时间和道具。','Check time and props across shots.'],
+      };
+      candidate.text=action==='polish'?text.trim().replace(/[ \t]+/g,' ').replace(/([。！？!?.])\1+/g,'$1')
+        :[text,beat&&['write','story'].includes(action)?beat:endings[action]?.[en?1:0]].filter(Boolean).join('\n');
+    }
+    return {candidates:[candidate]};
+  },chat,chatStatus};
 installHost(fixture);
 
 // 参考截图、参考原型和使用剧本共用的灵感与画布样本，服务启动后调用。

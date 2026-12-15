@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-001",
+  "category": "narrative",
+  "slug": "twist",
+  "title": {
+    "zh": "反转短剧",
+    "en": "Twist drama"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "让同一个动作在结尾有第二种解释。",
+    "en": "Give one gesture a second meaning at the end."
+  },
+  "rules": {
+    "writing": {
+      "zh": "先写观众会相信的动机，再藏一个能推翻它的物证。",
+      "en": "Establish a plausible motive and plant one object that disproves it."
+    },
+    "framing": {
+      "zh": "竖构图用前景遮住用途，保留物件边缘。",
+      "en": "Mask the object's use in the foreground but keep an edge visible."
+    },
+    "camera": {
+      "zh": "揭晓时只改变一次视角。",
+      "en": "Change perspective just once for the reveal."
+    },
+    "sound": {
+      "zh": "让同一声响先引起误会，再交代来源。",
+      "en": "Let a sound mislead us before revealing its source."
+    },
+    "editing": {
+      "zh": "在观众快要猜对时切到全貌。",
+      "en": "Cut wide just before the audience catches up."
+    },
+    "continuity": {
+      "zh": "回看时物证的方向与位置必须说得通。",
+      "en": "The clue must hold up in position and orientation on a second viewing."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "用动作写出误读、证据和反转，不用台词解释答案。",
+      "en": "Write a misreading, evidence and reversal through action alone."
+    },
+    "shots": {
+      "zh": "先给局部，再给一次完整空间，标出线索出现的位置。",
+      "en": "Start tight, then show the full space and locate the clue."
+    }
+  },
+  "checks": [
+    {
+      "zh": "遮住最后一镜，前面的误读还成立吗？",
+      "en": "Does the misreading work without the final shot?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一个男人在婚礼前剪碎自己的西装。",
+      "en": "A man cuts up his suit before a wedding."
+    },
+    "aspect": "9:16"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "让一个决定看似无法挽回",
+        "en": "Make a choice look irreversible"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "内景 裁缝铺 清晨",
+            "en": "INT. TAILOR SHOP – DAWN"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "男人摘下胸花，剪开西装的左袖。",
+            "en": "A man removes his boutonniere and cuts open the left sleeve."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "剪刀沿蓝西装袖缝落下。",
+            "en": "Scissors open the blue sleeve at the seam."
+          },
+          "sound": {
+            "zh": "两声咔嚓",
+            "en": "Two snips"
+          },
+          "ai_prompt": {
+            "zh": "竖屏，晨光下胸花落在蓝布边，剪刀顺着左袖缝走。",
+            "en": "Vertical view in dawn light. A boutonniere lands beside blue cloth as shears follow the left seam."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让物证改变动机",
+        "en": "Reframe the motive"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "他在袖缝装上暗扣，单手扣好义肢外的袖子，别回胸花。",
+            "en": "He fits snaps along the seam, closes the sleeve over his prosthesis with one hand and pins the flower back on."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 6,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "拉远",
+            "en": "Pull back"
+          },
+          "visual": {
+            "zh": "镜中，新郎扣好改过的袖子。",
+            "en": "In the mirror the groom fastens the altered sleeve."
+          },
+          "sound": {
+            "zh": "暗扣咔哒，婚乐渐近",
+            "en": "Snaps click as wedding music draws near"
+          },
+          "ai_prompt": {
+            "zh": "从缝边暗扣拉到试衣镜，蓝衣新郎用右手合上左袖，重新别上胸花。",
+            "en": "Pull back from the snaps to a fitting mirror. The groom in blue closes his left sleeve with his right hand and replaces the flower."
+          }
+        }
+      ]
+    }
+  ]
+}

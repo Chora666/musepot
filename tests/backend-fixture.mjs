@@ -56,7 +56,7 @@ export function backendFixture(dir){
     if(['B08','B09'].includes(row.id))record.injectionAction='fixture-inject';
     save(row.id,record);
   }
-  save('audit',{...event(15,'audit'),dispatchDisabled:true,dispatchCount:0,counter:'durable-before-dispatch'});
+  save('audit',{...event(report.results.length+4,'audit'),dispatchDisabled:true,dispatchCount:0,counter:'durable-before-dispatch'});
   save('formal',{slugAlias:'fixture',storageAlias:'production-store',actions:actions.slice(0,1),buildSource:'version'});
   const collect=()=>JSON.parse(python('collect',receipts));
   return {summary,report,receipts,out,pf,p,collect,chunks,snapshot};

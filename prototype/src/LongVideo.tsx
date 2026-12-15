@@ -11,6 +11,7 @@ export function usageLabel(q:Quote) {
 export function LongSwitch({seconds,enabled,change}:{seconds?:number|null;enabled?:boolean;change:(v:boolean)=>void}) {
   const active=longFor(seconds,enabled);
   return <button type="button" className="lv-toggle" role="switch" disabled={seconds!=null}
+    data-agent-action="longVideo" data-reason={active?'fixed_long':seconds!=null&&seconds>0&&seconds<=10?'fixed_short':'invalid_duration'}
     title={t('超过 10 秒自动开启，最长 30 秒')} aria-checked={active}
     onClick={()=>change(!active)}>{t('智能长视频')}<i aria-hidden="true"/></button>;
 }

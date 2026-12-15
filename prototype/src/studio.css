@@ -11,8 +11,8 @@
 .script-add {margin-top:12px;gap:2px}
 .project-sections {margin-top:12px;gap:6px}
 .v-line,.v-head,.v-tools,.v-controls,.v-extra,.v-ref,.v-link,.v-toggle,.v-info,.v-mini,.v-duration,.v-versions,.v-roles,.v-dialog header,.v-dialog footer {display:flex;align-items:center;gap:10px}
-.v-tools {padding:17px 0}
-.v-tools .select.bare {font-size:18px;font-weight:600;color:var(--fg);max-width:45%;text-overflow:ellipsis}
+.v-tools {container:scene-tools / inline-size;flex-wrap:wrap;padding:17px 0}
+.v-tools .select.bare {font-size:18px;font-weight:600;color:var(--fg);max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-tools .btn {font-size:14px}
 .v-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,302px),1fr));align-items:start;gap:18px;padding-bottom:48px}
 .v-shot {background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);min-width:0;overflow:hidden;transition:border-color .15s}
@@ -222,13 +222,15 @@
   .canvas-strip {padding-inline:4px}
   .node-actions .btn {padding-inline:4px}
   .node-actions {gap:2px}
-  .v-tools .select.bare {max-width:41%}
-  .v-tools .sub {max-width:48px;line-height:1.25}
 }
 @media(max-width:360px) {
   .v-controls .btn svg,.v-tools .btn svg {display:none}
   .v-controls {padding-inline:5px}
-  .v-tools .sub {white-space:normal}
+}
+@container scene-tools (max-width:620px) {
+  .v-tools .select.bare {flex:1 1 0;min-width:0;max-width:none}
+  .v-tools .grow {display:none}
+  .v-tools .sub {order:1;flex-basis:100%}
 }
 
 .version-actions {flex-wrap:wrap;gap:6px}

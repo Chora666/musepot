@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^CT-(?!000$)[0-9]{3}$"
+        },
+        {
+          "type": "string",
+          "maxLength": 85,
+          "pattern": "^user-[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      ]
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "narrative",
+        "visual",
+        "commercial",
+        "content"
+      ]
+    },
+    "slug": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "title": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "revision": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "origin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "original"
+            },
+            "author": {
+              "$ref": "#/$defs/__schema1"
+            }
+          },
+          "required": [
+            "kind",
+            "author"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "adapted"
+            },
+            "author": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "sources": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema2"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "author",
+            "sources"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "summary": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "writing": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "framing": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "camera": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "sound": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "editing": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "continuity": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": [
+        "writing",
+        "framing",
+        "camera",
+        "sound",
+        "editing",
+        "continuity"
+      ],
+      "additionalProperties": false
+    },
+    "instructions": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "shots": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": [
+        "script",
+        "shots"
+      ],
+      "additionalProperties": false
+    },
+    "checks": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema0"
+      }
+    },
+    "example": {
+      "type": "object",
+      "properties": {
+        "premise": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "aspect": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16"
+          ]
+        }
+      },
+      "required": [
+        "premise",
+        "aspect"
+      ],
+      "additionalProperties": false
+    },
+    "beats": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema3"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "category",
+    "slug",
+    "title",
+    "revision",
+    "origin",
+    "summary",
+    "rules",
+    "instructions",
+    "checks",
+    "example",
+    "beats"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "object",
+      "properties": {
+        "zh": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "en": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "zh",
+        "en"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1": {
+      "type": "string",
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https:\\/\\/[^\\s/]+\\/\\S+$"
+        },
+        "revision": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "file": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "license": {
+          "type": "string",
+          "const": "MIT"
+        },
+        "notice": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "changes": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "url",
+        "revision",
+        "file",
+        "license",
+        "notice",
+        "changes"
+      ],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "script": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema4"
+          }
+        },
+        "shots": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema5"
+          }
+        }
+      },
+      "required": [
+        "goal",
+        "script",
+        "shots"
+      ],
+      "additionalProperties": false
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "scene",
+            "action",
+            "character",
+            "dialogue",
+            "narration",
+            "vo",
+            "sfx",
+            "music",
+            "transition",
+            "note"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "__schema5": {
+      "type": "object",
+      "properties": {
+        "visual": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "shot_size": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "camera_move": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "dialogue": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "sound": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "music": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 30
+        },
+        "ai_prompt": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": [
+        "visual",
+        "shot_size",
+        "camera_move",
+        "duration",
+        "ai_prompt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

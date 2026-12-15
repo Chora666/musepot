@@ -1,0 +1,163 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<meta name="musepot-language" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusePot</title>
+<style>
+:root{color-scheme:light;--paper:#f3eee3;--ink:#16161a;--sub:#4d4a44;--line:#d2cab8;--blue:#006ff0;--label:#0050b0;--red:#c53924;--heat:#e03c21;--steam:var(--heat)}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--paper:#0f0f12;--ink:#ede8de;--sub:#b5afa4;--line:#39393f;--blue:#3b8bff;--label:#8cb8ff;--red:#f0553a;--heat:var(--red);--steam:var(--ink)}
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(var(--line) 1px,transparent 1.3px) center/28px 28px;opacity:.5;z-index:-1}
+main{width:min(480px,100% - 40px);margin:clamp(28px,calc(50svh - 212px),200px) auto 48px;text-align:center}
+svg{display:block;margin:auto;fill:currentColor;shape-rendering:crispEdges}
+.logo{width:160px}.pot{width:93px;margin:48px auto 24px}
+.blue{fill:var(--blue)}.heat,.flame{fill:var(--heat)}.steam{fill:var(--steam)}
+.busy .steam{animation:rise 1.2s steps(4) infinite}
+.busy .steam:nth-child(2){animation-delay:-.4s}.busy .steam:nth-child(3){animation-delay:-.8s}
+.busy .lid{animation:lift .84s steps(2) infinite}
+.busy .flame{animation:fire .42s steps(2) infinite alternate}.busy .flame:nth-last-child(2){animation-delay:-.3s}
+@keyframes rise{0%{opacity:0}40%{opacity:1}100%{opacity:0;transform:translateY(-3px)}}
+@keyframes lift{70%{transform:translateY(0)}85%{transform:translateY(-1px)}}
+@keyframes fire{to{opacity:.55;transform:translateY(1px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+h1{font-size:clamp(22px,5vw,28px);line-height:1.3;margin:0 0 30px;letter-spacing:-.03em}
+#notice{font-size:14px;line-height:1.65;color:var(--sub);margin:-18px auto 28px;text-wrap:balance;white-space:pre-line}
+header,summary,li,footer{display:flex;align-items:center;gap:12px;text-align:left}
+header{justify-content:space-between;font-weight:600;min-height:36px}
+strong{font:700 26px/1.2 ui-monospace,monospace;color:var(--label)}
+#bar{display:flex;gap:4px;height:12px;margin:10px 0 12px}
+i{flex:1;background:var(--line);border-radius:1px}
+i.done{background:var(--blue)}i.failed,i.limited,i.pending{background:var(--red)}
+footer,small{font-size:13px;color:var(--sub)}footer{justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
+details{margin-top:24px;border-block:1px solid var(--line);background:var(--paper)}
+summary{min-height:50px;cursor:pointer;font-size:15px;font-weight:600;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px}
+[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
+summary:focus-visible,button:focus-visible{outline:2px solid var(--blue)}
+ol{padding:0;margin:0}li{min-height:54px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+li span{flex:1}li small{display:block}li:before{content:attr(data-no);font:13px ui-monospace,monospace;color:var(--sub)}
+b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(--label)}
+.failed b,.limited b,.pending b,#error{color:var(--red)}
+#error{font-size:14px;margin:12px 0 0}button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}
+@media(max-height:650px){.pot{width:62px;margin:20px auto}h1{margin-bottom:20px}}
+</style>
+<main>
+<!-- Pixel paths from visual-spec/assets/musepot-{logo,mascot}-paper.svg -->
+<svg class="logo" role="img" aria-label="MusePot" viewBox="0 0 60 12">
+<path class="blue" d="M0 3h2v1H0ZM6 3h2v1H6ZM21 3h4v1H21ZM28 3h6v1H28ZM0 4h3v1H0ZM5 4h3v1H5ZM20 4h2v1H20ZM24 4h2v1H24ZM28 4h2v1H28ZM0 5h2v1H0ZM3 5h2v1H3ZM6 5h2v1H6ZM20 5h2v1H20ZM28 5h2v1H28ZM0 6h2v1H0ZM3 6h2v1H3ZM6 6h2v1H6ZM21 6h4v1H21ZM28 6h5v1H28ZM0 7h2v1H0ZM6 7h2v1H6ZM24 7h2v1H24ZM28 7h2v1H28ZM0 8h2v1H0ZM6 8h2v1H6ZM20 8h2v1H20ZM24 8h2v1H24ZM28 8h2v1H28ZM0 9h2v1H0ZM6 9h2v1H6ZM21 9h4v1H21ZM28 9h6v1H28Z"/>
+<path class="" d="M37 3h5v1H37ZM54 3h6v1H54ZM37 4h2v1H37ZM41 4h2v1H41ZM56 4h2v1H56ZM37 5h2v1H37ZM41 5h2v1H41ZM56 5h2v1H56ZM37 6h5v1H37ZM56 6h2v1H56ZM37 7h2v1H37ZM56 7h2v1H56ZM37 8h2v1H37ZM56 8h2v1H56ZM37 9h2v1H37ZM56 9h2v1H56Z"/>
+<path class="blue" d="M10 3h2v1H10ZM16 3h2v1H16ZM9 4h3v1H9ZM16 4h3v1H16ZM10 5h2v1H10ZM16 5h2v1H16ZM10 6h2v1H10ZM16 6h2v1H16ZM10 7h2v1H10ZM16 7h2v1H16ZM11 8h1v1H11ZM16 8h1v1H16ZM12 9h4v1H12Z"/>
+<path class="heat" d="M12 7h4v1H12ZM12 8h4v1H12Z"/>
+<path class="heat" d="M46 0h1v1H46ZM50 0h1v1H50ZM45 1h1v1H45ZM49 1h1v1H49Z"/>
+<path class="" d="M47 2h3v1H47ZM46 3h5v1H46ZM44 4h9v1H44ZM45 5h2v1H45ZM48 5h1v1H48ZM50 5h2v1H50ZM45 6h2v1H45ZM50 6h2v1H50ZM45 7h2v1H45ZM48 7h1v1H48ZM50 7h2v1H50ZM45 8h2v1H45ZM50 8h2v1H50ZM46 9h5v1H46Z"/>
+<path class="heat" d="M45 11h1v1H45ZM48 11h1v1H48ZM51 11h1v1H51Z"/>
+</svg>
+<svg class="pot" aria-hidden="true" viewBox="0 0 31 36">
+<path class="steam" d="M10 0h1v1H10ZM9 1h2v1H9ZM8 2h2v1H8ZM9 3h2v1H9ZM10 4h2v1H10ZM9 5h2v1H9ZM8 6h1v1H8Z"/>
+<path class="steam" d="M15 0h1v1H15ZM14 1h2v1H14ZM13 2h2v1H13ZM14 3h2v1H14ZM15 4h2v1H15ZM14 5h2v1H14ZM13 6h1v1H13Z"/>
+<path class="steam" d="M20 0h1v1H20ZM19 1h2v1H19ZM18 2h2v1H18ZM19 3h2v1H19ZM20 4h2v1H20ZM19 5h2v1H19ZM18 6h1v1H18Z"/>
+<path class="lid" d="M13 8h5v1H13ZM13 9h1v1H13ZM17 9h1v1H17ZM8 10h15v1H8ZM6 11h19v1H6ZM5 12h3v1H5ZM9 12h13v1H9ZM23 12h3v1H23ZM4 13h23v1H4Z"/>
+<path class="body" d="M5 14h1v1H5ZM7 14h1v1H7ZM9 14h1v1H9ZM11 14h1v1H11ZM13 14h1v1H13ZM15 14h1v1H15ZM17 14h1v1H17ZM19 14h1v1H19ZM21 14h1v1H21ZM23 14h1v1H23ZM25 14h1v1H25ZM4 15h23v1H4ZM2 16h4v1H2ZM7 16h2v1H7ZM10 16h1v1H10ZM12 16h1v1H12ZM14 16h3v1H14ZM18 16h1v1H18ZM20 16h1v1H20ZM22 16h2v1H22ZM25 16h4v1H25ZM2 17h3v1H2ZM7 17h2v1H7ZM10 17h1v1H10ZM12 17h1v1H12ZM14 17h3v1H14ZM18 17h1v1H18ZM20 17h1v1H20ZM22 17h2v1H22ZM26 17h3v1H26ZM2 18h4v1H2ZM7 18h2v1H7ZM10 18h1v1H10ZM12 18h2v1H12ZM15 18h1v1H15ZM17 18h2v1H17ZM20 18h1v1H20ZM22 18h2v1H22ZM25 18h4v1H25ZM5 19h4v1H5ZM10 19h1v1H10ZM12 19h1v1H12ZM14 19h3v1H14ZM18 19h1v1H18ZM20 19h1v1H20ZM22 19h4v1H22ZM5 20h3v1H5ZM10 20h1v1H10ZM12 20h2v1H12ZM15 20h1v1H15ZM17 20h2v1H17ZM20 20h1v1H20ZM23 20h3v1H23ZM5 21h4v1H5ZM10 21h1v1H10ZM12 21h1v1H12ZM14 21h3v1H14ZM18 21h1v1H18ZM20 21h1v1H20ZM22 21h4v1H22ZM5 22h3v1H5ZM10 22h1v1H10ZM12 22h2v1H12ZM15 22h1v1H15ZM17 22h2v1H17ZM20 22h1v1H20ZM23 22h3v1H23ZM5 23h4v1H5ZM10 23h1v1H10ZM12 23h1v1H12ZM14 23h3v1H14ZM18 23h1v1H18ZM20 23h1v1H20ZM22 23h4v1H22ZM5 24h3v1H5ZM10 24h1v1H10ZM12 24h2v1H12ZM15 24h1v1H15ZM17 24h2v1H17ZM20 24h1v1H20ZM23 24h3v1H23ZM5 25h4v1H5ZM10 25h1v1H10ZM12 25h1v1H12ZM14 25h3v1H14ZM18 25h1v1H18ZM20 25h1v1H20ZM22 25h4v1H22ZM6 26h4v1H6ZM11 26h9v1H11ZM21 26h4v1H21ZM7 27h17v1H7ZM9 28h13v1H9Z"/>
+<path class="flame" d="M8 30h1v1H8ZM7 31h3v1H7ZM6 32h2v1H6ZM9 32h2v1H9ZM6 33h2v1H6ZM9 33h2v1H9ZM6 34h5v1H6ZM7 35h3v1H7Z"/>
+<path class="flame" d="M15 30h1v1H15ZM14 31h3v1H14ZM13 32h2v1H13ZM16 32h2v1H16ZM13 33h2v1H13ZM16 33h2v1H16ZM13 34h5v1H13ZM14 35h3v1H14Z"/>
+<path class="flame" d="M22 30h1v1H22ZM21 31h3v1H21ZM20 32h2v1H20ZM23 32h2v1H23ZM20 33h2v1H20ZM23 33h2v1H23ZM20 34h5v1H20ZM21 35h3v1H21Z"/>
+</svg>
+<h1 id="heading">MusePot</h1>
+<p id="notice" hidden></p>
+<section aria-live="polite" aria-atomic="true">
+<header><span id="task"></span><strong id="percent">—</strong></header>
+<div id="bar" role="progressbar" aria-labelledby="heading" aria-valuemin="0" aria-valuemax="100"></div>
+<footer><span id="count"></span><span id="time"></span></footer>
+</section>
+<div id="error" hidden><span></span> <button type="button"></button></div>
+<details><summary></summary><ol></ol></details>
+</main>
+<script>
+const language=document.querySelector('meta[name="musepot-language"]')?.content.trim()||'';
+const preferred=/^(zh|en)(-|$)/i.test(language)?language:navigator.languages?.[0]||navigator.language;
+const zh=/^zh(-|$)/i.test(preferred);
+const t=(cn,en)=>zh?cn:en;
+document.documentElement.lang=t('zh-CN','en');
+const names=t(['核对安装环境','建立项目存储','设置工作台与素材库','搭建分镜与画布','配置写作与项目交接','接入图片与视频生成','设置智能长视频','配置一镜到底与智能导演','连接创作助手与剪辑','复核工作台并交付'],
+ ['Check installation environment','Set up project storage','Set up the workspace and library','Build storyboards and canvas','Set up writing and handoff','Connect image and video generation','Set up long videos','Set up single takes and smart direction','Connect the assistant and editor','Verify and hand over the studio']);
+const labels={waiting:t('待开始','Queued'),running:t('进行中','In progress'),done:t('已通过','Passed'),limited:t('受限','Limited'),failed:t('需修复','Needs work'),pending:t('未核实','Unverified')};
+const $=s=>document.querySelector(s);
+const time=at=>new Date(at).toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit',hour12:false});
+$('summary').textContent=t('查看进度报告','Progress report');
+$('#notice').textContent=t('完整安装可能需要几小时。\n你可以先忙别的，稍后回到这里查看进度。','Setup may take several hours.\nYou can work on other things and check back here later.');
+$('#error span').textContent=t('暂时无法同步进度。','Unable to sync progress.');
+$('button').textContent=t('重新连接','Reconnect');
+$('#task').textContent=t('正在读取安装进度…','Checking installation status…');
+
+let last,timer,request;
+function render(data){
+ const {rows,current,sample}=data;
+ if(rows.length!==10||!rows.every(r=>Object.hasOwn(labels,r.state))||!Number.isInteger(current)||
+    current< -1||current>=10||(current===-1)!==rows.every(r=>r.state==='done'))throw Error();
+ const updated=Math.max(...rows.map(r=>r.at||0));
+ last=data;
+ const passed=rows.filter(r=>r.state==='done').length;
+ const active=rows[current];
+ const finished=passed===10;
+ const waiting=active?.state==='waiting';
+ const busy=waiting||active?.state==='running';
+ document.body.classList.toggle('busy',busy);
+ $('#notice').hidden=!busy;
+ $('#heading').textContent=finished?t('工作台已搭建','Studio set up'):busy?t('工作台烹饪中…','Cooking up your studio…'):t('安装需要关注','Installation needs attention');
+ $('#task').textContent=finished?t('请在私人旁聊查看交付结果','See your private chat for delivery details'):names[current];
+ $('#percent').textContent=passed*10+'%';
+ $('#bar').setAttribute('aria-valuenow',passed*10);
+ $('#bar').replaceChildren(...rows.map(r=>{const el=document.createElement('i');el.className=r.state;return el}));
+ $('#count').textContent=(sample?t('本地示例 · ','Sample · '):'')+t('已通过 '+passed+' / 10 步',passed+' of 10 steps passed');
+ $('#time').textContent=updated?t('更新于 ','Updated ')+time(updated):t('等待首条记录','Awaiting first update');
+ $('ol').replaceChildren(...rows.map(({state,at,passed,total},i)=>{
+   const li=document.createElement('li'),text=document.createElement('span'),status=document.createElement('b');
+   li.dataset.no=String(i+1).padStart(2,'0');li.className=state;
+   text.textContent=names[i];status.textContent=labels[state];
+   if(at){
+     const note=document.createElement('small');
+     note.textContent=time(at)+(total?' · '+t('检查通过 ','Checks passed ')+passed+'/'+total:'');
+     text.append(note);
+   }
+   li.append(text,status);return li;
+ }));
+}
+async function refresh(){
+ clearTimeout(timer);
+ request?.abort();
+ if(document.hidden)return;
+ const controller=request=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),8000);
+ try{
+   const res=await fetch('./progress.json',{cache:'no-store',signal:controller.signal});
+   if(!res.ok)throw Error();
+   const data=await res.json();
+   if(request!==controller)return;
+   if(!$('#error').hidden||JSON.stringify(last)!==JSON.stringify(data))render(data);
+   $('#error').hidden=true;
+   // The host switches the destination first. No URL from the report is trusted.
+   if(data.entryReady===true&&!data.sample&&location.pathname.endsWith('/install.html')){
+     request=null;
+     location.replace('./');
+   }
+ }catch{
+   if(request!==controller||document.hidden)return;
+   document.body.classList.remove('busy');
+   $('#heading').textContent=t('进度同步中断','Progress updates paused');
+   $('#notice').hidden=true;
+   $('#error').hidden=false;
+ }finally{
+   clearTimeout(timeout);
+   if(request===controller&&!document.hidden)timer=setTimeout(refresh,$('#error').hidden&&last?.current!==-1?4000:10000);
+ }
+}
+$('button').onclick=refresh;
+document.addEventListener('visibilitychange',refresh);
+refresh();
+</script>
+</html>

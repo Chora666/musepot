@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-004",
+  "category": "narrative",
+  "slug": "absurd-comedy",
+  "title": {
+    "zh": "荒诞喜剧",
+    "en": "Absurd comedy"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "给离谱的规则配上严肃的执行者。",
+    "en": "Give an impossible rule a very serious enforcer."
+  },
+  "rules": {
+    "writing": {
+      "zh": "从日常手续出发，把同一条规则推到极端。",
+      "en": "Take a mundane procedure to its logical extreme."
+    },
+    "framing": {
+      "zh": "正面居中，让异常从画面边上闯入。",
+      "en": "Center the official and let chaos enter from the edge."
+    },
+    "camera": {
+      "zh": "机位越冷静，动作越荒唐。",
+      "en": "Keep the camera calm as the action grows strange."
+    },
+    "sound": {
+      "zh": "用办公声给笑点打标点。",
+      "en": "Punctuate the joke with office sounds."
+    },
+    "editing": {
+      "zh": "包袱后留半秒，不补解释。",
+      "en": "Hold half a second after the punchline without explanation."
+    },
+    "continuity": {
+      "zh": "先后两次办理手续的动作完全一致。",
+      "en": "Repeat the processing gesture exactly."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "用严肃对白宣布规则，再让执行者也受其约束。",
+      "en": "Announce the rule deadpan, then subject its enforcer to it."
+    },
+    "shots": {
+      "zh": "保持固定机位对照两次办理，给最后的反应留时间。",
+      "en": "Match the two transactions and leave room for the last reaction."
+    }
+  },
+  "checks": [
+    {
+      "zh": "笑点能从第一条规则推出来吗？",
+      "en": "Does the punchline follow from the first rule?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "失物招领处开始办理影子认领。",
+      "en": "A lost property desk returns misplaced shadows."
+    },
+    "aspect": "9:16"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "立一条荒唐的规矩",
+        "en": "Establish an absurd rule"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "内景 失物招领处 午后",
+            "en": "INT. LOST PROPERTY – AFTERNOON"
+          }
+        },
+        {
+          "kind": "character",
+          "text": {
+            "zh": "职员",
+            "en": "CLERK"
+          }
+        },
+        {
+          "kind": "dialogue",
+          "text": {
+            "zh": "请让影子自己签收。",
+            "en": "The shadow must sign in person."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "职员把笔递给地上的影子。",
+            "en": "The clerk offers a pen to a shadow on the floor."
+          },
+          "sound": {
+            "zh": "笔帽弹开",
+            "en": "Pen clicks"
+          },
+          "ai_prompt": {
+            "zh": "对称竖画幅，职员面无表情俯身递笔，地面黑影伸手接住。",
+            "en": "Symmetric vertical frame. A deadpan clerk bends down to hand a pen to a flat shadow reaching up."
+          },
+          "dialogue": {
+            "zh": "请让影子自己签收。",
+            "en": "The shadow must sign in person."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让规则反过来管人",
+        "en": "Turn the rule on its maker"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "排到下一个。职员照例递笔，低头发现自己的脚下空了。",
+            "en": "Next in line. The clerk offers the pen and sees nothing under his own feet."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 5,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "他的影子已在柜台对面排队。",
+            "en": "His own shadow waits across the counter."
+          },
+          "sound": {
+            "zh": "同一声弹响，静半秒",
+            "en": "The same click, then half a second of quiet"
+          },
+          "ai_prompt": {
+            "zh": "原机位，职员再递笔，脚边空空，与他轮廓相同的影子在对面举手。",
+            "en": "Same angle. He offers the pen again. Bare floor at his feet. His silhouette waves across the counter."
+          }
+        }
+      ]
+    }
+  ]
+}

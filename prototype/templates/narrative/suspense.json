@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-002",
+  "category": "narrative",
+  "slug": "suspense",
+  "title": {
+    "zh": "悬疑短片",
+    "en": "Suspense short"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "用画外声建立一条规则，再让它失效。",
+    "en": "Establish a pattern off screen and break it."
+  },
+  "rules": {
+    "writing": {
+      "zh": "先重复信号两次，只改变第三次的回应。",
+      "en": "Repeat the signal twice. Change only the third response."
+    },
+    "framing": {
+      "zh": "留出可疑的空区，不急着填满。",
+      "en": "Leave a suspicious patch of negative space empty."
+    },
+    "camera": {
+      "zh": "把推进留给人物第一次犹豫。",
+      "en": "Save the push for the first hesitation."
+    },
+    "sound": {
+      "zh": "写清声源方向、间隔和缺失的一拍。",
+      "en": "Specify direction, interval and the missing beat."
+    },
+    "editing": {
+      "zh": "在回应前多停一拍，结尾截断余响。",
+      "en": "Hold a beat before the reply and cut off the decay."
+    },
+    "continuity": {
+      "zh": "先画清房间方位，声源变化才有意义。",
+      "en": "Map the room so a change of source matters."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "给一个普通信号、一条可复验的规律和一次例外。",
+      "en": "Build an ordinary signal, a repeatable rule and one exception."
+    },
+    "shots": {
+      "zh": "分别标注谁听见了什么，以及观众比角色多知道什么。",
+      "en": "Track what each person hears and what the audience knows first."
+    }
+  },
+  "checks": [
+    {
+      "zh": "闭眼听，能分辨哪一次反常吗？",
+      "en": "Can you hear the exception with your eyes shut?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "夜班管理员发现回声换了方向。",
+      "en": "A night caretaker hears an echo change direction."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "建立可预测的回应",
+        "en": "Set up a predictable reply"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "内景 空泳池 夜",
+            "en": "INT. EMPTY POOL – NIGHT"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "管理员在池边敲两下栏杆，每次对面都回一声。",
+            "en": "The caretaker taps the rail twice. Each tap comes back from across the pool."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 6,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "左侧栏杆边的人与右侧空看台。",
+            "en": "The caretaker stands left. Empty bleachers sit right."
+          },
+          "sound": {
+            "zh": "左敲右回，间隔一秒，重复两次",
+            "en": "Tap left, echo right a second later, twice"
+          },
+          "ai_prompt": {
+            "zh": "冷白灯下干涸的泳池，管理员在左侧敲金属栏杆，目光落向右侧空座。",
+            "en": "Under white lamps in a drained pool, the caretaker taps the left rail and watches the empty seats on the right."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让回应抢在动作前",
+        "en": "Let the reply come early"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "第三次手还悬着，身后先响了。",
+            "en": "Before the third tap lands, the sound comes from behind."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "近景",
+            "en": "Tight"
+          },
+          "camera_move": {
+            "zh": "慢推",
+            "en": "Slow push"
+          },
+          "visual": {
+            "zh": "手停在栏杆上方，眼睛往后瞥。",
+            "en": "A hand hovers. Eyes dart back."
+          },
+          "sound": {
+            "zh": "停一秒，背后金属响，切静",
+            "en": "One second of silence, metal behind, then silence"
+          },
+          "ai_prompt": {
+            "zh": "沿左侧栏杆缓慢推进，手悬停不落，管理员只转眼珠，身后保持虚焦。",
+            "en": "Ease along the left rail. The raised hand stays still. Only the eyes turn. Keep the space behind soft."
+          }
+        }
+      ]
+    }
+  ]
+}

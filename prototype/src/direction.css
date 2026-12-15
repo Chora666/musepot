@@ -1,0 +1,26 @@
+.film-picker { min-width:0; margin:4px 0; font-size:14px; color:var(--fg2) }
+.film-picker > .btn.line { max-width:100%; gap:12px; padding:7px 12px; white-space:normal; text-align:left; border-color:var(--ps-border-strong) }
+.film-picker > .btn svg { flex:none }
+.film-values { display:flex; flex-wrap:wrap; gap:4px 18px; min-width:0; color:var(--fg2); line-height:1.5 }
+@media(max-width:480px) {
+  .film-picker > .btn { width:100%; justify-content:space-between }
+}
+.film-picker b { color:var(--fg); font-weight:600 }
+.film-picker fieldset { display:grid; min-width:0; gap:14px; padding:0; margin:0; border:0; line-height:1.55 }
+.film-fields { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)) }
+.film-fields label { display:grid; min-width:0; gap:4px }
+.film-fields .select { min-width:0; width:100% }
+.film-picker fieldset .row { padding-top:4px }
+.film-picker [role=alert] { color:var(--danger) }
+.film-picker button[hidden] { display:none }
+.film-badge { min-width:0; max-width:42%; margin-inline:4px }
+.film-summary { display:flex; align-items:center; gap:6px; min-height:36px; max-width:100%; padding:0 6px; color:var(--fg2); font:500 13px/1.35 var(--font-sans,inherit); text-align:left }
+.film-summary svg { flex:none }
+.film-summary svg:first-child,.film-summary:hover { color:var(--accent) }
+.film-summary span { overflow-wrap:anywhere }
+@media(max-width:1199px) {
+  .canvas-tools:has(.film-badge),.project-heading:has(.film-badge) { flex-wrap:wrap; row-gap:0 }
+  .film-badge { order:10; flex-basis:100%; max-width:none; margin:0 }
+  .film-summary { min-height:40px }
+  .canvas-frame:has(.film-badge) .navigator { align-self:start; margin-top:4px }
+}

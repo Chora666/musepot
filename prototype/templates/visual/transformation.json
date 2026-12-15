@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-007",
+  "category": "visual",
+  "slug": "transformation",
+  "title": {
+    "zh": "创意变形",
+    "en": "Creative transformation"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "用共同轮廓把一种材质变成另一种。",
+    "en": "Carry a shared silhouette from one material into another."
+  },
+  "rules": {
+    "writing": {
+      "zh": "指定触发点、变形顺序和新用途。",
+      "en": "Define the trigger, deformation order and new use."
+    },
+    "framing": {
+      "zh": "固定中心点，留足形变空间。",
+      "en": "Anchor the center and leave room for expansion."
+    },
+    "camera": {
+      "zh": "形变时锁住机位，完成后再跟随。",
+      "en": "Lock the camera through the change, then follow."
+    },
+    "sound": {
+      "zh": "让旧材质的摩擦声渐变为新材质的声响。",
+      "en": "Crossfade the textures of the two materials."
+    },
+    "editing": {
+      "zh": "保留中间态，避免直接跳换物体。",
+      "en": "Show the intermediate state instead of swapping objects."
+    },
+    "continuity": {
+      "zh": "选择一个贯穿始终的颜色或纹理。",
+      "en": "Carry one color or texture all the way through."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "从两件物体的相似处构思一次可见变形。",
+      "en": "Base one visible transformation on a shared feature."
+    },
+    "shots": {
+      "zh": "按区域描述形变，指出保持不动的部分。",
+      "en": "Describe the change by region and name the fixed part."
+    }
+  },
+  "checks": [
+    {
+      "zh": "暂停在中途能看出两种材质吗？",
+      "en": "Are both materials visible halfway through?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一片银杏叶在手心变成折扇。",
+      "en": "A ginkgo leaf turns into a folding fan in a palm."
+    },
+    "aspect": "9:16"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "找到相同的骨架",
+        "en": "Find the shared structure"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "掌心一片金黄银杏叶。拇指捻动叶柄。",
+            "en": "A golden ginkgo leaf rests in a palm. A thumb rolls its stem."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 3,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "俯拍固定",
+            "en": "Static overhead"
+          },
+          "visual": {
+            "zh": "扇形叶脉在逆光下显现。",
+            "en": "Backlight reveals the fan of veins."
+          },
+          "sound": {
+            "zh": "干叶轻响",
+            "en": "Dry rustle"
+          },
+          "ai_prompt": {
+            "zh": "竖屏俯视，金色银杏叶柄在画面下方，掌心不动，拇指捻叶柄。",
+            "en": "Vertical overhead view. Stem at the bottom, golden leaf in a still palm. A thumb rolls the stem."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让新材质接管用途",
+        "en": "Put the new material to work"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "叶脉逐根隆成扇骨，叶肉起褶，手腕轻轻一扇。",
+            "en": "Veins rise into ribs, the leaf pleats and a wrist flicks the fan."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 6,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "半叶半扇，叶柄变作扇钉。",
+            "en": "Half leaf, half fan. The stem forms a pivot."
+          },
+          "sound": {
+            "zh": "叶声渐变为纸扇扑响",
+            "en": "Rustle becomes a paper flutter"
+          },
+          "ai_prompt": {
+            "zh": "保持掌心与叶柄交点不动，从左到右叶脉化成竹条，金色叶面折成纸褶，成扇后轻摇一次。",
+            "en": "Keep the stem rooted in the palm. Left to right, veins stiffen into bamboo ribs and the gold leaf pleats into paper. Wave the finished fan once."
+          }
+        }
+      ]
+    }
+  ]
+}

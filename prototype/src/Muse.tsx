@@ -1,22 +1,26 @@
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
 // 模式芯片、生成确认卡、进度与成片卡（第 2 期，见 MuseGen.tsx）。规则见 HANDOFF「侧栏 Muse 对话」。
-import { t, tn, tParts } from './i18n';
+import { getLang, t, tn, tParts } from './i18n';
+import { directionName, directionSuggestion } from '../shared/agentDirection';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, fileUrl, invalidate, q, uploadFile, useQuery } from './api';
+import { api, fileUrl, invalidate, mutateCache, q, uploadFile, useQuery } from './api';
 import { Icon, readLocal, showMenu, useMedia, type MenuItem } from './ui';
 import { pushUndo, toast } from './ui-store';
 import { nav, useRoute } from './router';
 import { MusePotLoader, MusePotMarkSvg } from './MusePot';
 import { VoiceButton } from './pages/VoiceButton';
 import { voiceParts, keepPart, removeParts } from './dictation';
-import type { Asset, CanvasNode, ChatMessage, ChatMode, ChatRef, Conversation } from '../shared/model';
+import type { Asset, Canvas, CanvasNode, ChatMessage, ChatMode, ChatRef, Conversation, Project } from '../shared/model';
 import { askEdit } from './Editing';
 import { GenCards, ModeChip } from './MuseGen';
+import { TemplateButton } from './TemplateButton';
+import { DraftAssistant } from './ai';
+import { AgentActions, captureLocation } from './WorkspaceAgent';
 import './muse.css';
 
 type RefIn = { kind: 'node' | 'resource'; id: string };
-type Queued = { id: string; text: string; refs: RefIn[]; request_id: string };
-type Draft = { text: string; refs: RefIn[]; noAuto?: boolean };
+type Queued = { context?: ReturnType<typeof captureLocation>; id: string; text: string; refs: RefIn[]; request_id: string };
+type Draft = { text: string; refs: RefIn[]; noAuto?: boolean; choice?: {key:string; enabled:boolean} };
 type Selection = { canvasId: string | null; ids: string[] };
 
 export const MUSE_DROP = 'application/x-musepot-candidate';
@@ -108,7 +112,7 @@ function linkNames(text: string, refs: ChatRef[], locate: (r: ChatRef) => void):
 export function MusePanel() {
   const { open } = useMuseState();
   const mobile = useMedia('(max-width: 767px)');
-  const { path } = useRoute();
+  const { path, query } = useRoute();
   const [width, setWidth] = useStore('muse-width', 400);
   const [convId, setConv] = useStore<string | null>('muse-conversation', null);
   // 新对话还没建好时先记在本机；建好后以服务端保存的为准
@@ -119,6 +123,9 @@ export function MusePanel() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string>();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [browsing,setBrowsing]=useState(false);
+  const [search,setSearch]=useState('');
+  const [jump,setJump]=useState('');
   const [renaming, setRenaming] = useState(false);
   const [voice, setVoice] = useState<'idle' | 'rec' | 'busy'>('idle');
   const [, tick] = useState(0);
@@ -139,13 +146,29 @@ export function MusePanel() {
     if (created && convQuery.data?.some(c => c.id === created.id)) setCreated(undefined);
   }, [convId, convQuery.loading, convQuery.data, created]);
   const mode: ChatMode = conv ? conv.mode ?? 'chat' : newMode;
-  const msgs = (useQuery<ChatMessage[]>(conv ? q('messages', { conversation_id: conv.id }) : null).data ?? []).filter(m => m.conversation_id === conv?.id);
+  const messagePath=conv?q('messages',{conversation_id:conv.id}):null;
+  const messageQuery=useQuery<ChatMessage[]>(messagePath);
+  const msgs=messageQuery.data??[];
   const key = conv?.id ?? NEW;
   const draft = drafts[key] ?? { text: '', refs: [] };
+  useLayoutEffect(() => {
+    const field = ta.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = Math.min(168, field.scrollHeight) + 'px';
+  }, [draft.text, open, width]);
   const queue = queues[conv?.id ?? NEW] ?? [];
   // 刚派发的回复还没出现在列表里时也算在忙，避免排队的消息抢跑
-  const lastSent = useRef<string>();
-  const running = msgs.some(m => m.role === 'muse' && m.status === 'running') || (!!lastSent.current && !msgs.some(m => m.id === lastSent.current));
+  const lastSent = useRef<{owner:string; id:string}>();
+  const pending=msgs.find(m=>m.role==='muse'&&m.status==='running');
+  const running=!!pending || (lastSent.current?.owner===key && !msgs.some(m=>m.id===lastSent.current?.id));
+  const board = useQuery<Canvas>(path[0]==='canvas' && path[1] ? '/api/t/canvases/'+path[1] : null).data;
+  const projectId=path[0]==='projects'?path[1]:board?.project_id||undefined;
+  const project=useQuery<Project>(projectId?'/api/t/projects/'+projectId:null).data;
+  const suggestion=useMemo(()=>directionSuggestion(draft.text,project?.direction),[draft.text,project?.direction]);
+  const choiceKey=JSON.stringify([projectId??sel.canvasId,suggestion]);
+  const choice=draft.choice?.key===choiceKey?draft.choice:undefined;
+  const enabled=choice?.enabled===true;
   const canvasNodes = useQuery<CanvasNode[]>(sel.canvasId ? q('canvas_nodes', { canvas_id: sel.canvasId }) : null).data ?? [];
   const assets = useQuery<Asset[]>(q('assets')).data ?? [];
   const nodeById = useMemo(() => new Map(canvasNodes.map(n => [n.id, n])), [canvasNodes]);
@@ -172,19 +195,35 @@ export function MusePanel() {
         if (!openState) toast(m.status === 'done' ? 'Muse 回复了' : '没收到回复', m.status === 'done' ? undefined : 'err', { label: '查看', fn: () => setMuseOpen(true) });
       }
     }
-    if (!running) return;
-    // 隐藏页面暂停轮询（PERFORMANCE P6）；回到前台时 api.ts 会统一刷新
-    const timer = setInterval(() => { if (document.hidden) return; invalidate('/api/t/messages'); tick(n => n + 1); }, 1000);
-    return () => clearInterval(timer);
-  }, [msgs, running]);
+    if(lastSent.current?.owner===key&&msgs.some(m=>m.id===lastSent.current?.id))lastSent.current=undefined;
+  }, [msgs,key]);
+
+  // 等待只取这一条，避免长对话每秒全量传输。换会话时撤销轮询，不取消后台任务。
+  useEffect(()=>{
+    if(!pending||!messagePath)return;
+    const controller=new AbortController();
+    let reading=false;
+    const timer=setInterval(async()=>{
+      if(document.hidden||reading)return;
+      reading=true;
+      try{
+        const row=await api<ChatMessage>('/api/t/messages/'+pending.id,{signal:controller.signal});
+        if(controller.signal.aborted)return;
+        if(row.deleted_at){invalidate(messagePath);return;}
+        mutateCache<ChatMessage>(messagePath,rows=>rows.map(m=>m.id===row.id&&m.status==='running'?row:m));
+      }catch{ /* 网络恢复后仍只核对原回复 */ }
+      finally{reading=false;}
+    },1000);
+    return ()=>{clearInterval(timer);controller.abort();};
+  },[pending?.id,messagePath]);
 
   // 排队：上一条回完再派发下一条
   useEffect(() => {
-    if (!conv || running || !queue.length || sending.current) return;
+    if (!conv || !messageQuery.data || running || !queue.length || sending.current) return;
     const [next] = queue;
     setQueues(all => ({ ...all, [conv.id]: (all[conv.id] ?? []).filter(x => x.id !== next.id) }));
     void dispatch(next, conv.id);
-  }, [conv?.id, running, queue.length]);
+  }, [conv?.id, running, queue.length, messageQuery.data, sending.current]);
 
   // 新消息出现时贴底
   // 回复到了（状态变化）也贴底；用户往上翻看时不打扰
@@ -193,6 +232,15 @@ export function MusePanel() {
   useLayoutEffect(() => { pinned.current = true; }, [conv?.id, open]);
   useLayoutEffect(() => { const el = log.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [tail, conv?.id, open]);
 
+  useLayoutEffect(()=>{
+    if(!browsing && jump){
+      const target=document.getElementById('chat-'+jump);
+      target?.scrollIntoView({block:'center'});
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)target?.animate([{background:'var(--edit)'},{background:'transparent'}],{duration:1300});
+      pinned.current=false;
+      setJump('');
+    }else if(!browsing && log.current && pinned.current)log.current.scrollTop=log.current.scrollHeight;
+  },[browsing,jump]);
   // 画布把候选拖进来
   useEffect(() => {
     const on = (e: Event) => {
@@ -204,7 +252,10 @@ export function MusePanel() {
     return () => window.removeEventListener('musepot:drop-candidate', on);
   });
 
-  function setDraft(next: Partial<Draft>) { setDrafts(all => ({ ...all, [key]: { ...(all[key] ?? { text: '', refs: [] }), ...next } })); }
+  function setDraft(next: Partial<Draft>) {
+    if(next.text!==undefined&&draft.choice&&(!choice||!next.text.trim()))next.choice=undefined;
+    setDrafts(all => ({ ...all, [key]: { ...(all[key] ?? { text: '', refs: [] }), ...next } }));
+  }
 
   const autoIds = draft.noAuto || !sel.canvasId ? [] : sel.ids.filter(id => nodeById.has(id));
   const draftRefs: RefIn[] = [...autoIds.map(id => ({ kind: 'node' as const, id })), ...draft.refs.filter(r => !(r.kind === 'node' && autoIds.includes(r.id)))];
@@ -212,15 +263,16 @@ export function MusePanel() {
   async function dispatch(item: Queued, conversation_id: string | null) {
     sending.current = true;
     try {
-      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs, request_id: item.request_id, mode: conversation_id ? undefined : newMode } });
-      lastSent.current = r.messages.find(m => m.role === 'muse')?.id;
+      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs, context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : newMode } });
+      const reply=r.messages.find(m=>m.role==='muse');
+      if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
       if (r.conversation && !conversation_id) {
         // 新对话刚建好：把这期间打的草稿和排队的消息一起挪过去
         const id = r.conversation.id;
         setDrafts(all => { const { [NEW]: d, ...rest } = all; return d && !rest[id]?.text ? { ...rest, [id]: d } : rest; });
         setQueues(all => { const { [NEW]: waiting = [], ...rest } = all; return { ...rest, [id]: [...(rest[id] ?? []), ...waiting] }; });
       }
-      if (r.conversation) { if (!conversation_id) setCreated(r.conversation); setConv(() => r.conversation.id); }
+      if (!conversation_id) { setCreated(r.conversation); setConv(current => current ?? r.conversation.id); }
       invalidate('/api/t/messages', '/api/t/conversations');
     } catch (e) {
       const status = (e as { status?: number }).status;
@@ -236,7 +288,9 @@ export function MusePanel() {
   function send() {
     const text = draft.text.trim();
     if (!text) return;
-    const item: Queued = { id: uid(), text, refs: draftRefs, request_id: uid() };
+    const context=captureLocation(path,query,autoIds);
+    if(enabled&&suggestion)context.useDirection=suggestion;
+    const item: Queued = { id: uid(), text, context, refs: draftRefs, request_id: uid() };
     pinned.current = true;
     setDrafts(all => ({ ...all, [key]: { text: '', refs: [] } }));
     if (running || sending.current || queue.length) setQueues(all => ({ ...all, [key]: [...(all[key] ?? []), item] }));
@@ -277,7 +331,7 @@ export function MusePanel() {
     const film = index === 'take';
     const k = film ? undefined : m.reply?.candidates[index];
     if (!film && !k) return;
-    const hasNodeRef = msgs.find(u => u.id === m.reply_to)?.refs.some(r => r.kind === 'node' && r.canvas_id);
+    const hasNodeRef = byId.get(m.reply_to!)?.refs.some(r => r.kind === 'node' && r.canvas_id);
     const where = at ?? (!hasNodeRef && sel.canvasId ? { canvas_id: sel.canvasId } : {});
     const body = film ? where : { index, text: edits[m.id + ':' + index] ?? k!.text, ...where };
     try {
@@ -310,23 +364,19 @@ export function MusePanel() {
     try { await api('/api/chat/conversations/' + conv.id + '/mode', { body: { mode: next } }); invalidate('/api/t/conversations'); }
     catch (e) { toast(t((e as Error).message), 'err'); }
   }
-  function newConversation() {
-    setConv(() => null);
-    setTimeout(() => ta.current?.focus());
+  function selectConversation(id:string|null){
+    setBrowsing(false);
+    setConv(()=>id);
+    if(id)invalidate(q('messages',{conversation_id:id}));
   }
-  function titleMenu(e: React.MouseEvent) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const items: MenuItem[] = sorted.slice(0, 12).map(c => ({ label: c.title, icon: c.id === conv?.id ? 'check' : undefined, fn: () => setConv(() => c.id) }));
-    if (conv) items.push(...(items.length ? ['sep' as const] : []),
-      { label: '重命名', icon: 'edit', fn: () => setRenaming(true) },
-      { label: '清空', icon: 'refresh', fn: () => void clearConv(conv) },
-      { label: '删除', icon: 'trash', danger: true, fn: () => void removeConv(conv) });
-    if (!items.length) items.push({ label: '还没有对话', fn: () => {} });
-    showMenu({ clientX: r.left, clientY: r.bottom + 4 }, items);
+  function newConversation() {
+    selectConversation(null);
+    setTimeout(() => ta.current?.focus());
   }
   async function clearConv(c: Conversation) {
     try {
       const r = await api<{ ids: string[] }>('/api/chat/conversations/' + c.id + '/clear', { body: {} });
+      lastSent.current=undefined;
       setQueues(all => ({ ...all, [c.id]: [] }));
       invalidate('/api/t/messages');
       pushUndo('已清空', async () => { await api('/api/chat/conversations/' + c.id + '/unclear', { body: { ids: r.ids } }); invalidate('/api/t/messages'); });
@@ -406,9 +456,6 @@ export function MusePanel() {
     return n&&(n.type==='text'&&!n.data.edit||n.type==='video'||n.type==='edit'&&n.data.file&&!n.fileMissing||
       n.type==='generate'&&n.data.mime?.startsWith('video/'));
   });
-  const selNode = autoIds.length === 1 ? nodeById.get(autoIds[0]) : undefined;
-  const sugs = selNode?.type === 'video' ? ['拆分镜', '一致性检查', '声音重构'] : selNode?.type === 'image' ? ['六段式镜头提示词', '五个方向', '拆分镜'] : ['拆分镜', '五个方向', '六段式镜头提示词'];
-  const sugIcon: Record<string, string> = { 拆分镜: 'grid', 五个方向: 'spark', 六段式镜头提示词: 'video', 一致性检查: 'check', 声音重构: 'sound' };
 
   const chipFor = (r: RefIn, auto: boolean) => {
     const n = r.kind === 'node' ? nodeById.get(r.id) : undefined;
@@ -423,12 +470,45 @@ export function MusePanel() {
     </span>;
   };
 
-  const body = <>
+  const term=search.trim().toLowerCase();
+  const matches=browsing?sorted.filter(c=>c.title.toLowerCase().includes(term)):[];
+  const hits=browsing&&term?msgs.filter(m=>m.text.toLowerCase().includes(term)).reverse():[];
+  const byId=new Map(msgs.map(m=>[m.id,m]));
+  const body = browsing ? <section className="muse-history" onKeyDown={e=>{
+    if(e.key==='Escape'){e.stopPropagation();setBrowsing(false);}
+  }}>
+    <header className="muse-head">
+      <button className="muse-title" onClick={()=>setBrowsing(false)}><Icon name="down" size={16}/>{t('对话列表')}</button>
+      <button className="btn ghost" onClick={newConversation}><Icon name="plus" size={15}/>{t('新对话')}</button>
+    </header>
+    <label className="mh-search"><Icon name="search" size={16}/>
+      <input type="search" placeholder={t('搜索标题或当前对话内容')} aria-label={t('搜索标题或当前对话内容')} value={search} onChange={e=>setSearch(e.target.value)}/>
+    </label>
+    <div className="mh-scroll">
+      {!!hits.length&&<h3>{t('本次对话中的消息')}</h3>}
+      {hits.map(m=>{
+        const at=Math.max(0,m.text.toLowerCase().indexOf(term)-15);
+        return <button key={m.id} className="mh-hit" onClick={()=>{setJump(m.id);setBrowsing(false);}}>
+          {at>0?'…':''}{m.text.slice(at,at+90)}</button>;
+      })}
+      {!!matches.length&&<h3>{t('全部对话')}</h3>}
+      {matches.map(c=><button key={c.id} className="mh-row" aria-current={c.id===convId} onClick={()=>selectConversation(c.id)}>
+        <span>{c.title}</span><time>{new Date(c.updated_at).toLocaleDateString(getLang(),{month:'short',day:'numeric'})}</time>
+        {c.id===convId&&<Icon name="check" size={15}/>}
+      </button>)}
+      {!hits.length&&!matches.length&&<p>{term?t('未找到相关对话'):t('还没有对话')}</p>}
+    </div>
+    {conv&&!term&&<footer aria-label={conv.title}>
+      <button onClick={()=>{setBrowsing(false);setRenaming(true);}}><Icon name="edit" size={14}/>{t('重命名')}</button>
+      <button onClick={()=>{setBrowsing(false);void clearConv(conv);}}>{t('清空')}</button>
+      <button onClick={()=>{setBrowsing(false);void removeConv(conv);}}><Icon name="trash" size={14}/>{t('删除')}</button>
+    </footer>}
+  </section> : <>
     <header className="muse-head">
       {renaming && conv
         ? <input className="muse-rename" autoFocus defaultValue={conv.title} aria-label={t('对话标题')}
             onBlur={e => void rename(e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setRenaming(false); } }} />
-        : <button className="muse-title" onClick={titleMenu} aria-haspopup="menu" aria-label={t('对话列表')}>
+        : <button className="muse-title" onClick={()=>{setSearch('');setBrowsing(true);}} aria-label={t('对话列表')}>
             <Pot size={18} cooking={running} /><span className="muse-title-t">{conv ? conv.title : t('新对话')}</span><Icon name="down" size={14} />
           </button>}
       <ModeChip mode={mode} change={m => void changeMode(m)} />
@@ -438,15 +518,16 @@ export function MusePanel() {
     {!msgs.length && !queue.length
       ? <div className="muse-empty">
           <div className="muse-empty-w"><MusePotMarkSvg height={39} />{t('想聊哪一段？')}</div>
-          <div className="muse-sugs">{sugs.map(s => <button key={s} className="muse-sug" onClick={() => { setDraft({ text: t(s) }); ta.current?.focus(); }}><Icon name={sugIcon[s]} size={14} />{t(s)}</button>)}</div>
         </div>
       : <div className="muse-log" role="log" aria-live="polite" ref={log} onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
           {msgs.map(m => {
-            if (m.role === 'user') return <div key={m.id} className="muse-u">
+            if (m.role === 'user') return <div key={m.id} id={'chat-'+m.id} className="muse-u">
               {m.text && <div className="muse-b">{m.text}</div>}
+              {m.context?.useDirection&&<span className="sub">{directionName(m.context.useDirection,getLang())}</span>}
               {!!m.refs.length && <div className="muse-refs">{m.refs.map(r => <HistoryChip key={r.kind + r.id} r={r} onLocate={() => locateRef(r)} onRefresh={() => addRef({ kind: r.kind, id: r.id })} />)}</div>}
             </div>;
-            const refs = msgs.find(u => u.id === m.reply_to)?.refs ?? [];
+            const user = byId.get(m.reply_to!);
+            const refs = user?.refs ?? [];
             if (m.status === 'running' || m.status === 'pending') return <div key={m.id} className="muse-m" title={m.task_id ?? undefined}>
               <Pot cooking /><div className="muse-wait" role="status">{t(m.stage ?? '已收到')}<span className="spinner" aria-hidden="true" /><span className="muse-t">{clock(m.created_at)}</span></div>
             </div>;
@@ -455,8 +536,9 @@ export function MusePanel() {
                 <button className="btn" onClick={() => void check(m)}><Icon name="refresh" size={12} />{t('核对')}</button>
                 <button className="btn ghost muse-resend" onClick={() => void resend(m)}>{t('重新发送')}</button></div>
             </div>;
-            return <div key={m.id} className="muse-m"><Pot /><div className="muse-col">
+            return <div key={m.id} id={'chat-'+m.id} className="muse-m"><Pot /><div className="muse-col">
               {m.text && <div className="muse-tx">{linkNames(m.text, refs, locateRef)}</div>}
+              {user?.context&&<AgentActions message={m} context={user.context} locate={locate} close={()=>{if(mobile)setMuseOpen(false);}}/>}
               {m.reply?.edit && <button className="btn" onClick={()=>{
                 const edit=m.reply!.edit!;
                 const selected=edit.refs.map(i=>refs[i]);
@@ -490,7 +572,7 @@ export function MusePanel() {
                         <div className="muse-clamp">{text}</div></div>}
                 </div>;
               })}
-              <GenCards m={m} user={msgs.find(u => u.id === m.reply_to)} place={(x, i) => void place(x, i)} locateNode={id => void locateNode(id)} dropType={MUSE_DROP} />
+              <GenCards m={m} user={byId.get(m.reply_to!)} place={(x, i) => void place(x, i)} locateNode={id => void locateNode(id)} dropType={MUSE_DROP} />
             </div></div>;
           })}
           {queue.map(item => <div key={item.id} className="muse-u queued">
@@ -502,6 +584,15 @@ export function MusePanel() {
       onDragOver={e => { if (e.dataTransfer.types.includes('application/x-musepot-node')) { e.preventDefault(); e.currentTarget.classList.add('dropping'); } }}
       onDragLeave={e => e.currentTarget.classList.remove('dropping')}
       onDrop={e => { e.currentTarget.classList.remove('dropping'); const id = e.dataTransfer.getData('application/x-musepot-node'); if (id) { e.preventDefault(); addRef({ kind: 'node', id }); } }}>
+      {suggestion&&choice?.enabled!==false&&<div className={'muse-direction'+(enabled?' active':'')}>
+        <span aria-live="polite">{directionName(suggestion,getLang())}</span>
+        <button aria-pressed={enabled} onClick={()=>{
+          setDraft({choice:enabled?undefined:{key:choiceKey,enabled:true}}); ta.current?.focus();
+        }}>{enabled?t('本次已启用'):t('本次启用')}</button>
+        <button aria-label={t('忽略风格建议')} onClick={()=>{
+          setDraft({choice:{key:choiceKey,enabled:false}}); ta.current?.focus();
+        }}><Icon name="close" size={14}/></button>
+      </div>}
       {!!draftRefs.length && <div className="muse-chips">
         {autoIds.length > 1
           ? <span className="muse-chip selref"><span className="muse-chip-main"><span className="muse-th md"><Icon name="select" size={12} /></span>{tn('{n} 张', autoIds.length)}</span>
@@ -514,7 +605,6 @@ export function MusePanel() {
         : <textarea ref={ta} className="muse-ta" rows={1} value={draft.text} placeholder={t('问 Muse…')} aria-label={t('问 Muse')}
             onChange={e => {
               const v = e.target.value; setDraft({ text: v });
-              const el = e.target; el.style.height = 'auto'; el.style.height = Math.min(168, el.scrollHeight) + 'px';
               if (v.endsWith('@') && (e.nativeEvent as InputEvent).data === '@') refMenu(box.current!.getBoundingClientRect(), true);
             }}
             onKeyDown={e => {
@@ -523,6 +613,11 @@ export function MusePanel() {
               if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.blur(); }
             }} />}
       <div className="muse-tools">
+        <DraftAssistant text={draft.text} projectId={projectId} disabled={voice !== 'idle'} update={text => setDraft({text})} />
+        <TemplateButton compact projectId={projectId}
+          assetIds={draftRefs.filter(r=>r.kind==='resource').map(r=>r.id)}
+          scene={path[0] === 'projects' && query.get('mode') === 'shots' ? query.get('scene') || undefined : undefined}
+          draft={draft.text} onApply={() => { if (mobile) setMuseOpen(false); }} />
         <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('添加参考 · 或输入 @')} onClick={e => refMenu(e.currentTarget.getBoundingClientRect())}><Icon name="plus" size={16} /></button>
         {sel.canvasId && editRefs.some(r=>nodeById.get(r.id)?.type!=='text') &&
           <button className="btn ghost" onClick={()=>{

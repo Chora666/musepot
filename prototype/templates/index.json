@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {"id":"CT-001","category":"narrative","slug":"twist","title":{"zh":"反转短剧","en":"Twist drama"},"status":"ready","revision":1},
+    {"id":"CT-002","category":"narrative","slug":"suspense","title":{"zh":"悬疑短片","en":"Suspense short"},"status":"ready","revision":1},
+    {"id":"CT-003","category":"narrative","slug":"emotional","title":{"zh":"情感短片","en":"Emotional short"},"status":"ready","revision":1},
+    {"id":"CT-004","category":"narrative","slug":"absurd-comedy","title":{"zh":"荒诞喜剧","en":"Absurd comedy"},"status":"ready","revision":1},
+    {"id":"CT-005","category":"visual","slug":"cinematic","title":{"zh":"电影感短片","en":"Cinematic short"},"status":"ready","revision":1},
+    {"id":"CT-006","category":"visual","slug":"one-take","title":{"zh":"一镜到底","en":"One-take"},"status":"ready","revision":1},
+    {"id":"CT-007","category":"visual","slug":"transformation","title":{"zh":"创意变形","en":"Creative transformation"},"status":"ready","revision":1},
+    {"id":"CT-008","category":"visual","slug":"music-video","title":{"zh":"音乐 MV","en":"Music video"},"status":"ready","revision":1},
+    {"id":"CT-009","category":"commercial","slug":"product","title":{"zh":"产品广告","en":"Product ad"},"status":"ready","revision":1},
+    {"id":"CT-010","category":"commercial","slug":"food","title":{"zh":"美食广告","en":"Food ad"},"status":"ready","revision":1},
+    {"id":"CT-011","category":"content","slug":"explainer","title":{"zh":"知识科普","en":"Explainer"},"status":"ready","revision":1},
+    {"id":"CT-012","category":"content","slug":"documentary","title":{"zh":"伪纪录片","en":"Mockumentary"},"status":"ready","revision":2}
+  ]
+}

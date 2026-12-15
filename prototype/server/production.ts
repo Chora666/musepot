@@ -33,24 +33,28 @@ export interface ProductionHost {
   plan?(id:string,directive:Plan['directive']):Promise<Timing>;
   produce(input:{task:Take;grant:Grant;directive?:Plan['directive']},progress:(stage:Stage,artifacts?:string[])=>void):Promise<Output>;
   write?:typeof runAi;
+  writeImages?:boolean;
   /** Read-only project analysis. No media generation or writes. */
   associate?(input:import('./associations.ts').AssociationInput,signal:AbortSignal):Promise<import('./associations.ts').AssociationDecision>;
-  /** 侧栏 Muse 对话：一条消息对应一个后台任务，只回文字、候选和可选的生成提议；对话任务本身不生成、不消费。见 docs/generation-api.md「侧栏对话」 */
-  chat?(input:ChatInput,progress:(stage:ChatStage)=>void):Promise<ChatReply>;
+  /** 侧栏 Muse 对话：问答与委托按可用能力分流，只回文字、候选和可选的生成提议；对话本身不派发媒体生成。见 docs/generation-api.md「侧栏对话」 */
+  summarize?:import('./chatMemory.ts').Summarize;
+  answer?(input:ChatInput):Promise<ChatReply>;
+  chat?(input:ChatInput,progress:(stage:ChatStage)=>void,read?:import('./workspaceAgent.ts').ReadAgent):Promise<ChatReply>;
   /** 只查原任务，不重新派发。未知任务返回 null */
   chatStatus?(taskId:string):Promise<{status:'running';stage?:ChatStage}|{status:'done';reply:ChatReply}|{status:'failed'}|null>;
 }
 export const chatStages=['已收到','看参考','写回复'] as const;
 export type ChatStage=typeof chatStages[number];
 /** proposal 只是提议：用户在确认卡上选定并确认后，才由工作台走 /api/takes/render 派发一次 */
-export type ChatReply={edit?:import('../shared/editing.ts').EditProposal;text:string;candidates:{label:string;text:string}[];
+export type ChatReply={plan?:import('../shared/workspaceAgent.ts').AgentPlan;target?:import('../shared/workspaceAgent.ts').Target;edit?:import('../shared/editing.ts').EditProposal;text:string;candidates:{label:string;text:string}[];
   proposal?:{prompt:string;seconds:number|null;aspect:string;refs:number[]}};
 /** 委托内容顺序：可信控制信息 → 规则正文 → 创作数据 */
 export type ChatInput={
+  agent?: ReturnType<typeof import('./workspaceAgent.ts').instruction>;
   control:{requestId:string;taskId:string;conversationId:string;mode:import('../shared/model.ts').ChatMode;writeBack:'candidates'};
   /** 聊天模式为 null；长视频模式只含共同规则和唯一选定模式的全文，由服务端从校验过的规则包读取 */
   rules:null|{version:string;mode:'long-take'|'director';files:Record<string,string>};
-  data:{text:string;refs:import('../shared/model.ts').ChatRef[];history:{role:'user'|'muse';text:string}[]};
+  data:{memory?:import('./chatMemory.ts').Summary;context?:import('../shared/workspaceAgent.ts').Context;text:string;refs:import('../shared/model.ts').ChatRef[];history:{role:'user'|'muse';text:string}[]};
 };
 let host:ProductionHost|undefined;
 export function installHost(service:ProductionHost){host=service;}

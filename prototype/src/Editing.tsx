@@ -101,6 +101,7 @@ export function EditComposer({node,edges,byId,media,close,heading,history,connec
         <label className="cut-opt"><input type="checkbox" checked={optimize} onChange={()=>change({optimize:!optimize})}/>{t('自动审片优化')}</label>
       </>}
       label={edit?t('剪出新版'):t('开始剪辑')} submit={review}
+      reason={warning||(!sources.length?'no_video':!prompt.trim()?'no_brief':actions.pending?'saving':'')}
       disabled={!!warning||!sources.length||!prompt.trim()||actions.pending}>
       {warning&&<small role="status">{warning}</small>}
     </NodeComposer>

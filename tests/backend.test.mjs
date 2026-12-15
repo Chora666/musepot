@@ -29,12 +29,12 @@ test('隔离门禁在写样本前生效，换目标或出现派发时终止',asy
   assert.equal(writes,1);
 });
 
-test('B01–B11 运行隔离原型，旁聊分片、独立解压和回执比对，拒绝旧轮次、错数据及越权',t=>{
+test('B01–B16 运行隔离原型，旁聊分片、独立解压和回执比对，拒绝旧轮次、错数据及越权',t=>{
   const dir=mkdtempSync(join(tmpdir(),'mp-backend-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const {summary,report,receipts,out,pf,p,collect:replay,chunks,snapshot}=backendFixture(dir);
   assert.equal(summary.code,0,JSON.stringify(summary.results));
-  assert.equal(summary.results.length,11);
+  assert.equal(summary.results.length,16);
   assert.equal(JSON.parse(python('rehearse')).chunks,21);
   const self=JSON.parse(python('selftest'));
   assert.equal(self.source,'sample-only');
@@ -87,6 +87,9 @@ test('B01–B11 运行隔离原型，旁聊分片、独立解压和回执比对�
   change('B07',b=>b.artifact.sha256='bad');
   change('B08',b=>b.injectionAction='fixture-read');
   change('B09',b=>b.seq=1);
+  for(const name of ['B12','B13','B14','B15','B16']){
+    change(name,b=>{delete b.observed[Object.keys(b.observed)[0]];},()=>assert.equal(check(replay()).code,1));
+  }
   change('formal',b=>b.actions.push(read(join(receipts,'platform.json')).actions[7]));
   change('formal',b=>b.actions[0].schema.type='array');
   change('audit',a=>a.dispatchCount=1);

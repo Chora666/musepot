@@ -1,3 +1,4 @@
+import { validDirection } from '../shared/direction.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -65,6 +66,8 @@ function encode(table: TableName, patch: Record<string, unknown>) {
     const t = cols[k];
     if (!t) continue; // 忽略未知字段
     if (v === undefined) continue;
+    if (table==='projects' && k==='direction' && v!=null && !validDirection(v))
+      throw Object.assign(Error('无效的题材或导演风格'),{status:400});
     if (t === 'json') out[k] = v == null ? null : JSON.stringify(v);
     else if (t === 'bool') out[k] = v ? 1 : 0;
     else out[k] = v as string | number | null;
@@ -157,7 +160,11 @@ export function update<T extends TableName>(table: T, id: string, patch: Record<
   const keys = Object.keys(enc);
   const sets = keys.map((k) => `"${k}" = ?`);
   const args: (string | number | null)[] = keys.map((k) => enc[k]);
-  if (!patch.__noTouch) { sets.push('updated_at = ?'); args.push(Date.now()); }
+  // Agent 用版本判断能否撤销。建图后同一毫秒内的手改也必须让版本向前走。
+  if (!patch.__noTouch) {
+    sets.push(table==='canvas_nodes'||table==='shots'?'updated_at = MAX(updated_at + 1, ?)':'updated_at = ?');
+    args.push(Date.now());
+  }
   if (sets.length) db.prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return get(table, id);
 }

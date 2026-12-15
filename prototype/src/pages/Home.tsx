@@ -90,7 +90,7 @@ export function Home() {
   };
 
   return (
-    <div className="page">
+    <div className="page home-page">
       <header className="home-masthead">
         <div className="home-masthead-main">
           <h1 className="h1 musepot-home-masthead">

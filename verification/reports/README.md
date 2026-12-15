@@ -1,4 +1,4 @@
-# 后台回执协议 · 1.0.15
+# 后台回执协议 · 1.0.16
 
 文件均在本轮私有 receipts/ 内。执行电脑保留原始脱敏 JSON 和动作日志。禁止写入真实作品、账号、链接、路径、密钥或平台内部标识。所有摘要均用小写十六进制 SHA-256。只读平台资料来自宿主实际清单。空间业务结果须由真实动作产生。若平台不返回完整元信息，可由执行电脑在保存时加上已核实的运行标识和日志引用，保留原始来源，禁止改动业务结果。
 
@@ -6,7 +6,7 @@
 
 每个回执及回读分片都含 input/operations.json 的 revision、suite、target、build、runId、sampleSha256，六项必须完全一致。target 始终为副本别名，build 是同源产品构建号。环境为 muse-isolated，与运行脚本的电脑无关。
 
-guard、progress、import、B01 至 B11、audit 还带四个字段。以下用 JavaScript 对象表示字段组合，存盘时用 JSON，不含注释。
+guard、progress、import、B01 至 B16、audit 还带四个字段。以下用 JavaScript 对象表示字段组合，存盘时用 JSON，不含注释。
 
 ```js
 const event = {
@@ -34,7 +34,7 @@ const event = {
 
 ## 回读与导出
 
-B01.json 至 B11.json 依次记录最后的独立 read 事件，B07 用 export。B01 与 B07 均先取原始字节的 artifact 清单，再逐片取回。artifact 含整数 size、总 sha256 和按顺序排列的每片摘要字符串数组 chunks。每个分片按下列结构保存为 B01-1.json、B01-2.json 等，B07 同理。
+B01.json 至 B16.json 依次记录最后的独立 read 事件，B07 用 export。B01 与 B07 均先取原始字节的 artifact 清单，再逐片取回。artifact 含整数 size、总 sha256 和按顺序排列的每片摘要字符串数组 chunks。每个分片按下列结构保存为 B01-1.json、B01-2.json 等，B07 同理。
 
 ```js
 const part = { ...meta, id, index, total, sha256, base64 }
@@ -57,6 +57,11 @@ id 为 B01 或 B07。按解码字节计算摘要，片长与导入相同，末�
 | B09 | afterDisconnect 首次查询断网后版本状态，queries 实际原任务查询次数，sameTask 是否始终查询同一 ID，versionsAdded 相对放入预置任务前的版本增量，status 最终版本状态，original 原件 SHA-256。使用 running、done、failed |
 | B10 | frames 为半开区间 end 减 start 再扣与下一段重叠的总帧数，按整数帧核算。rejected 依次为首段 end 改为 25、只留第二段而仍要求两源且目标改为 24 帧、原单目标改为 45 帧的拒绝结果 |
 | B11 | eligible 为 seconds 数组每项能否开启智能长视频的布尔值。本项只核时长门槛，自动规划与固定时长委托另验 LV20 |
+| B12 | ready 为有效双语模板总数，revision 为选中版本。previewOnly 表示预览和取消后均无写入。added 依次为剧本行、镜头、节点增量。matched 核对采纳的原文和画面，seconds 回读镜头时长 |
+| B13 | imageMatches 比对读出的图片与 A 原始文件。rejected 依次为旧版本、无读图能力、引用镜 01 错件的拒绝结果 |
+| B14 | isolated 核对 A 不变。stored 为 B 回读的题材与风格 ID。stages 依次核对剧本只取叙事和调度、分镜只取视觉和运镜声音。automatic 为清空偏好后 CT-012 推荐风格，不写回 |
+| B15 | catalog 为题材及风格数，tag 为查到的 ID 数组，suggestions 是四条提示分别是否建议。once 为启用首条后的题材和风格 ID，nextEmpty 只查新消息无本次覆盖。invalidRejected 试 unknown 风格，unchanged 复读 B。仅构造上下文，不发聊天 |
+| B16 | added 为灵感增量，pinned 为两次独立读回的状态，textMatches 核对原文 |
 
 ## 最终审计
 

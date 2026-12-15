@@ -96,7 +96,7 @@ export function Sheet({ open, onClose, children, wide }: { open: boolean; onClos
   const ref=useModal(open);
   if (!open) return null;
   return createPortal(<dialog className="sheet-root" ref={ref}
-    onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
+    onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className={'sheet' + (wide ? ' wide' : '')}>{children}</div>
   </dialog>,document.body);
 }

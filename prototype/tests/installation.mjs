@@ -1,0 +1,153 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium,webkit} from 'playwright';
+
+async function preview(t,file,language=''){
+  const server=spawn(process.execPath,['install/preview.mjs',file,language],{stdio:['ignore','pipe','inherit']});
+  t.after(()=>server.kill());
+  const [addr]=await once(server.stdout,'data');
+  return addr.toString().trim();
+}
+
+test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返工、窄屏及减动效',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'musepot-install-page-'));
+  const file=join(dir,'report.json');
+  const report=JSON.parse(readFileSync('../MUSE-REPORT.json','utf8'));
+  const save=()=>writeFileSync(file,JSON.stringify(report));
+  function append(step,result,item='阶段结论'){
+    report.progress.push({step,result,item,at:new Date().toISOString(),evidence:'private-evidence',counts:'0',next:'private-next'});
+    save();
+  }
+  save();
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const root=await preview(t,file);
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
+  p.setDefaultTimeout(7500);
+  const urls=new Set();
+  p.on('request',r=>urls.add(r.url()));
+  await p.goto(root);
+  const wait=value=>p.getByText(value,{exact:true}).waitFor();
+  await wait('0%');
+  assert.ok(await p.locator('#notice').isVisible());
+  assert.equal(await p.locator('details').evaluate(d=>d.open),false);
+  await p.locator('summary').click();
+  assert.equal(await p.locator('li').count(),10);
+  append('0','通过');
+  append('1.1','通过');
+  append('1.2','通过');
+  append('1.3','通过');
+  append('2','进行中','F12');
+  await wait('40%');
+  assert.equal(await p.locator('li.running').count(),1);
+  assert.equal(await p.locator('details').evaluate(d=>d.open),true);
+  assert.doesNotMatch(await (await fetch(root+'progress.json')).text(),/private-|F12/);
+  assert.equal((await fetch(root+'report.json')).status,404);
+  const mobile=await webkit.launch();
+  t.after(()=>mobile.close());
+  for(const lang of ['zh','en']){
+    const url=await preview(t,file,lang);
+    const zh=lang==='zh';
+    for(const width of [1440,375,320]){
+      const desktop=width===1440;
+      const page=await (desktop?browser:mobile).newPage({locale:zh?'en-US':'zh-CN',isMobile:!desktop,
+        viewport:{width,height:desktop?900:812},reducedMotion:'reduce',colorScheme:width===320?'dark':'light'});
+      await page.goto(url);
+      await page.getByText('40%',{exact:true}).waitFor({timeout:4000});
+      assert.equal(await page.locator('html').getAttribute('lang'),zh?'zh-CN':'en');
+      assert.equal(await page.locator('h1').innerText(),zh?'工作台烹饪中…':'Cooking up your studio…');
+      assert.match(await page.locator('#notice').innerText(),zh?/几小时.*\s+.*稍后/:/several hours.*\s+.*check back/);
+      await page.getByText(zh?'查看进度报告':'Progress report',{exact:true}).click();
+      assert.equal(await page.locator('li').count(),10);
+      assert.equal(await page.locator('li.running b').innerText(),zh?'进行中':'In progress');
+      if(!zh)assert.doesNotMatch(await page.locator('body').innerText(),/\p{Script=Han}/u);
+      assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      if(process.env.REFERENCE&&width!==320){
+        if(desktop)await page.locator('summary').click();
+        await page.screenshot({path:`../screenshots/${zh?'':'en/'}${desktop?'desktop':'mobile'}/install.png`,fullPage:true});
+      }
+      if(desktop){
+        await page.route('**/progress.json',route=>route.fulfill({status:503}));
+        await page.reload();
+        const reconnect=page.getByRole('button',{name:zh?'重新连接':'Reconnect'});
+        await reconnect.waitFor({timeout:4000});
+        assert.equal(await page.locator('h1').innerText(),zh?'进度同步中断':'Progress updates paused');
+        assert.ok(await page.locator('#notice').isHidden());
+        await page.unroute('**/progress.json');
+        await reconnect.click();
+        await page.getByText('40%',{exact:true}).waitFor({timeout:4000});
+        assert.ok(await page.locator('#notice').isVisible());
+        assert.equal(await page.locator('html').getAttribute('lang'),zh?'zh-CN':'en');
+      }
+      await page.close();
+    }
+  }
+  assert.equal(await p.locator('#percent').textContent(),'40%');
+  writeFileSync(file,'{');
+  await wait('重新连接');
+  assert.ok(await p.locator('#notice').isHidden());
+  assert.equal(await p.locator('#percent').textContent(),'40%');
+  append('1.2','失败');
+  await p.getByRole('button',{name:'重新连接'}).click();
+  await wait('30%');
+  await wait('需修复');
+  assert.ok(await p.locator('#notice').isHidden());
+  append('1.2','通过');
+  await p.reload();
+  await wait('40%');
+  assert.ok(await p.locator('#notice').isVisible());
+  assert.deepEqual([...urls],[root,root+'progress.json']);
+});
+
+test('MP-084 无交流语言时仅取设备首选，受限和未核实不提示等待',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage({locale:'en-US'});
+  await p.addInitScript(()=>Object.defineProperty(navigator,'languages',{value:['en-US','zh-CN']}));
+  let state='limited';
+  await p.route('**/progress.json',route=>route.fulfill({json:{current:0,
+    rows:Array.from({length:10},(_,i)=>({state:i?'waiting':state,at:null,total:0,passed:0}))}}));
+  const url=await preview(t,'--sample');
+  for(state of ['limited','pending']){
+    await p.goto(url);
+    await p.getByText('Installation needs attention').waitFor({timeout:4000});
+    assert.ok(await p.locator('#notice').isHidden());
+  }
+});
+
+test('MP-084 宿主切换入口后才替换安装页，满格本身不跳转',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage({locale:'zh-CN'});
+  p.setDefaultTimeout(7500);
+  // Intercept the whole origin to test the host contract without a working studio or network.
+  const root='http://127.0.0.1:5188/studio/';
+  let entryReady=false;
+  await p.route('**/*',route=>{
+    const url=route.request().url();
+    if(url===root+'install.html')return route.fulfill({path:'install/index.html',contentType:'text/html; charset=utf-8'});
+    if(url===root+'progress.json')return route.fulfill({json:{current:-1,entryReady,
+      rows:Array.from({length:10},()=>({state:'done',at:Date.now(),total:1,passed:1}))}});
+    if(url===root)return route.fulfill({contentType:'text/html',body:'<main>Studio</main>'});
+    return route.abort();
+  });
+  await p.clock.install();
+  await p.goto(root+'install.html');
+  await p.getByText('100%',{exact:true}).waitFor();
+  assert.ok(await p.locator('#notice').isHidden());
+  assert.equal(p.url(),root+'install.html');
+  entryReady=true;
+  await p.clock.fastForward(11000);
+  await p.getByText('Studio',{exact:true}).waitFor();
+  assert.equal(p.url(),root);
+  assert.equal(await p.locator('#bar').count(),0);
+  await p.reload();
+  assert.equal(p.url(),root);
+});

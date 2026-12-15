@@ -39,11 +39,14 @@ function Opening({enter}: {enter:(ready:boolean)=>void}) {
   },[page,id,attempt,enter]);
   if(state==='fast')return null;
   const failed=state==='error';
+  const restoring=page==='canvas'&&id;
   return <main className="studio-opening">
     <section>
       {!reduced&&<MusePotPotSvg mood={failed?'idle':'cooking'} width={93}/>}
       <MusePotLogoSvg height={32}/>
-      <div role={failed?'alert':'status'}>{failed?t('暂时无法打开工作台，请检查连接'):page==='canvas'&&id?t('正在恢复画布…'):t('正在打开工作台…')}</div>
+      <div role={failed?'alert':'status'} aria-label={!failed&&!restoring?t('正在打开工作台…'):undefined}>
+        {failed?t('暂时无法打开工作台，请检查连接'):restoring?t('正在恢复画布…'):t('烹饪中…')}
+      </div>
       {failed&&<button className="btn primary" onClick={()=>{setState('waiting');retry(n=>n+1);}}>{t('重试')}</button>}
     </section>
   </main>;

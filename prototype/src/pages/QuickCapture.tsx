@@ -8,6 +8,7 @@ import { CategorySelect } from '../categories';
 
 import { keepPart, removeParts, voiceParts, wave } from '../dictation';
 import { VoiceButton } from './VoiceButton';
+import { DraftAssistant } from '../ai';
 
 type Part = { status: 'pending' | 'silent' | 'failed' | 'interrupted' | 'done'; text?: string };
 const inFlight = new Set<string>();
@@ -221,6 +222,7 @@ export function QuickCapture({ autoFocus, onSaved, scopeProjectId }: { autoFocus
         <button className="icon-btn" disabled={busy || pending} onClick={() => void clearVoice()} title={t('移除录音')} aria-label={t('移除录音')}><Icon name="trash" size={16} /></button>
       </div>}
       <div className="capture-tools">
+        <DraftAssistant text={draft.text} projectId={scopeProjectId} disabled={locked} update={text => up({text})} />
         {(!hasAudio || (busy && !saving)) && <VoiceButton key={key} busy={busy} begin={() => {
           if (capture(key).busy) return false;
           setBusy(true); return true;

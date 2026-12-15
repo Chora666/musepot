@@ -3,6 +3,8 @@ import type { TableName } from '../shared/model.ts';
 import { db, get, insert, list, restore, softDelete, tx, update } from './db.ts';
 
 export function checkScene(table: TableName, data: Record<string, unknown>, id?: string) {
+  if (table==='messages' && 'memory' in data)
+    throw Object.assign(new Error('会话摘要只读'),{status:409});
   if (table === 'shots' && ('canvas_group' in data || (id && 'project_id' in data && get('shots',id)?.project_id!==data.project_id)))
     throw Object.assign(new Error('请从画布管理分镜组'), {status:409});
   if (table !== 'shots' && table !== 'script_elements') return;

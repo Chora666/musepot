@@ -183,6 +183,8 @@ for(const skin of ['paper','darkroom'])test('电脑 '+skin+'：模式芯片 → 
   const p=await open(t,1440,skin);
   const panel=p.locator('.muse-panel');await panel.waitFor();
   await chooseMode(p,'一镜到底');
+  // 上一主题上画布后视口已定位到成片，先让参考卡回到视野内。
+  await p.keyboard.press('f');
   await p.getByRole('group',{name:'雨衣背影'}).click({position:{x:40,y:40}});
   await panel.locator('.muse-chip.selref',{hasText:'雨衣背影'}).waitFor();
   await box(p).fill('把这段拍成 20 秒长视频');await box(p).press('Enter');
@@ -215,7 +217,8 @@ for(const skin of ['paper','darkroom'])test('电脑 '+skin+'：模式芯片 → 
   await panel.locator('.muse-cand.muse-film.done').waitFor();
   await p.waitForFunction(n=>document.querySelectorAll('.node').length===n+1,cards);
   assert.equal(await takes(),before+1,'上画布不派发');
-  await p.locator('.muse-panel .muse-head').click({position:{x:120,y:26}});
+  // 标题会切换到对话列表，撤销前留在当前成片。
+  await film.locator('.muse-pass').click();
   await p.keyboard.press('Meta+z');
   await p.waitForFunction(n=>document.querySelectorAll('.node').length===n,cards);
   await panel.locator('.muse-cand.muse-film:not(.done)').waitFor();

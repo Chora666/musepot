@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-005",
+  "category": "visual",
+  "slug": "cinematic",
+  "title": {
+    "zh": "电影感短片",
+    "en": "Cinematic short"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "adapted",
+    "author": "MusePot",
+    "sources": [
+      {
+        "url": "https://github.com/sonlovinbot-team/Muse-animated-short-film/blob/72561de52eb8e9ee240f5f79d0485e8d584912a8/references/04-mega-prompts.md",
+        "revision": "72561de52eb8e9ee240f5f79d0485e8d584912a8",
+        "file": "references/04-mega-prompts.md",
+        "license": "MIT",
+        "notice": "MIT License\n\nCopyright (c) 2026 Đặng Hữu Sơn (sonlovinbot)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "changes": "将物理动作检查和每镜多通道提示改写为构图、声音、运镜与检查项。无固定模型、首尾帧、画幅指令或原片素材。"
+      }
+    ]
+  },
+  "summary": {
+    "zh": "用光线和人物走位完成一次叙事转折。",
+    "en": "Tell a turning point through light and blocking."
+  },
+  "rules": {
+    "writing": {
+      "zh": "按时间写出手、道具和环境之间的因果。",
+      "en": "Order the physical interaction between hands, props and surroundings."
+    },
+    "framing": {
+      "zh": "交代主光方向，用前景隔开远近两层。",
+      "en": "Place the key light and separate planes with foreground detail."
+    },
+    "camera": {
+      "zh": "每镜只安排一种有动机的运动。",
+      "en": "Give each shot one motivated move."
+    },
+    "sound": {
+      "zh": "区分现场声与音乐，标出进入时机。",
+      "en": "Separate location sound from score and cue each entrance."
+    },
+    "editing": {
+      "zh": "用一次光线变化衔接两个景别。",
+      "en": "Bridge two shot sizes with a change of light."
+    },
+    "continuity": {
+      "zh": "核对道具受力和人物位置，沿用已确认的造型。",
+      "en": "Check forces on props and actor positions against approved designs."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "让人物的决定改变环境，写清触发动作。",
+      "en": "Let a choice transform the space through a specific action."
+    },
+    "shots": {
+      "zh": "按动作顺序写画面、机位、环境声与配乐，检查每一步是否可拍。",
+      "en": "Sequence action, camera, ambience and score. Check that each step is filmable."
+    }
+  },
+  "checks": [
+    {
+      "zh": "每束变化的光都能找到来源吗？",
+      "en": "Can you trace every change of light to a source?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "老放映员为最后一位观众开场。",
+      "en": "An old projectionist starts a show for the last patron."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "先建立空间和等待",
+        "en": "Establish space and anticipation"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "内景 放映室 黄昏",
+            "en": "INT. PROJECTION BOOTH – DUSK"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "老人穿好胶片，透过小窗看见一位观众坐下。",
+            "en": "The old man threads the film. Through the port he sees one patron sit down."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 5,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "横移",
+            "en": "Track right"
+          },
+          "visual": {
+            "zh": "胶片盘后露出小窗和一排空座。",
+            "en": "The reel clears to reveal a port and empty seats."
+          },
+          "sound": {
+            "zh": "胶片擦过导轮",
+            "en": "Film brushes the guide"
+          },
+          "ai_prompt": {
+            "zh": "夕照从左侧照进放映室，从胶片盘后向右滑到老人肩后，小窗外有人落座。",
+            "en": "Dusk enters the booth from the left. Slide right past a reel to the man's shoulder as one patron sits beyond the port."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "用一个动作改变光线",
+        "en": "Change the light with a gesture"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "老人按下开关，银幕的光映亮那张脸。",
+            "en": "He flicks the switch. Screen light reaches the patron."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 2,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "开关压下，齿轮转动。",
+            "en": "The switch drops. Gears turn."
+          },
+          "sound": {
+            "zh": "咔哒，马达启动",
+            "en": "Click and motor start"
+          },
+          "ai_prompt": {
+            "zh": "夕阳下拇指按到底，放映机齿轮开始转动，白光划过机壳。",
+            "en": "In sunset light a thumb pushes the switch home. Gears spin and white light grazes the housing."
+          }
+        },
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "慢推",
+            "en": "Push in"
+          },
+          "visual": {
+            "zh": "光束从唯一的观众头顶穿过。",
+            "en": "A beam passes over the lone patron."
+          },
+          "sound": {
+            "zh": "马达隔墙变闷",
+            "en": "Motor muffled by the wall"
+          },
+          "ai_prompt": {
+            "zh": "从银幕一侧推向空座间的观众，背后光束掠过头顶，反光照亮眼睛。",
+            "en": "Push from the screen toward a lone patron among empty seats. A beam passes overhead and reflected light catches the eyes."
+          },
+          "music": {
+            "zh": "钢琴单音进入",
+            "en": "One piano note enters"
+          }
+        }
+      ]
+    }
+  ]
+}

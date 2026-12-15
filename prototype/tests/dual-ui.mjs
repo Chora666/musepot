@@ -308,7 +308,8 @@ for(const width of [1280,390,320]){
     await p.getByRole('tab',{name:'写作'}).click();
     await p.locator('.script-add').waitFor();
     assert.equal((await tabs.first().boundingBox()).y,y);
-    assert.equal(await p.locator('.script-add .btn').count(),4);
+    assert.deepEqual(await p.locator('.script-add .btn').allTextContents(),['模板','场景标题','动作','角色','对白']);
+    assert.equal(await btn(p.locator('.script-add'),'创作模板').count(),1);
     await check(p,'U5',width);
     await btn(p,'更多剧本元素').click();await btn(p,'备注').waitFor();
     assert.equal(await p.locator('.menu button').count(),6);

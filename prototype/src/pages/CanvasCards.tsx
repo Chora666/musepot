@@ -313,6 +313,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
         {isVideo&&<VideoDuration label={t('目标时长（秒）')} value={d.params?.duration} onChange={duration=>setD({params:{...d.params,duration:duration??undefined}})}/>}
         {isVideo&&!whitebox&&<LongSwitch seconds={d.params?.duration} enabled={d.autoLongVideo} change={autoLongVideo=>setD({autoLongVideo})}/>}
         </>}
+    reason={unavailable?'service_unavailable':uploading?'uploading':creating||active||n.data.status==='running'?'running':''}
     disabled={creating || (!!base&&uploading) || !!active || unavailable || n.data.status === 'running'} submit={submit}
     label={t(active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
           {pendingSource(v,source)&&<SourceReview node={v} source={source}/>}

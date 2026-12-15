@@ -1,11 +1,15 @@
-// 侧栏 Muse 对话：一条用户消息 = 一个后台任务，回复只是候选。
-// 对话任务本身不生成、不消费。第 2 期的生成提议只有在确认卡上确认后，才经 studio.render 派发一次；
+// 侧栏 Muse 对话：普通问答与后台委托分流，回复只是候选。
+// 对话任务本身不派发媒体生成。第 2 期的生成提议只有在确认卡上确认后，才经 studio.render 派发一次；
 // 写回画布只在用户点击后新建卡和连线。
 import { execFile } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { compact, recall } from './chatMemory.ts';
 import { z } from 'zod';
+import { Location, Destination, Plan } from '../shared/workspaceAgent.ts';
+import { snapshotContext, queryFor, instruction } from './workspaceAgent.ts';
+import { checkTarget, previewPlan } from './agentPlans.ts';
 import type { ChatMessage, ChatMode, ChatProposal, ChatRef, CanvasNode } from '../shared/model.ts';
 import { checkTakeBudget, skillFiles, verifyBundle } from '../../tools/video-workbench.mjs';
 import { aspects, type Spec } from '../shared/studio.ts';
@@ -23,6 +27,7 @@ const run = promisify(execFile);
 for (const m of list('messages', { status: 'running' })) update('messages', m.id, { status: 'failed', stage: null, error: '任务中断，请核对' });
 
 const Reply = z.object({
+  plan:Plan.optional(), target:Destination.optional(),
   edit: z.strictObject({
     prompt: z.string().trim().min(1).max(4000),
     seconds: z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable(),
@@ -42,6 +47,7 @@ type ReplyIn = z.infer<typeof Reply>;
 export const chatModes = ['chat', 'long-take', 'director'] as const;
 const Mode = z.enum(chatModes);
 const Send = z.object({
+  context: Location.optional(),
   conversation_id: z.string().nullish(),
   text: z.string().max(8000),
   refs: z.array(z.object({ kind: z.enum(['node', 'resource']), id: z.string() })).max(12).default([]),
@@ -137,6 +143,7 @@ function proposalOf(reply: ReplyIn, user: ChatMessage): ChatProposal | undefined
 function done(id: string, reply: ReplyIn) {
   const m = get('messages', id) as ChatMessage;
   const user = get('messages', m.reply_to!) as ChatMessage;
+  if(m.deleted_at||user.deleted_at||get('conversations',m.conversation_id)?.deleted_at)throw bad('对话已删除',404);
   const edit = reply.edit;
   if (edit) {
     const refs = edit.refs.map(i=>user.refs[i]);
@@ -145,25 +152,35 @@ function done(id: string, reply: ReplyIn) {
           !r.canvas_id||r.canvas_id!==refs[0].canvas_id)) throw Error('edit refs');
   }
   const proposal = proposalOf(reply, user);
-  return update('messages', id, { status: 'done', stage: null, error: null, text: reply.text, reply: { candidates: reply.candidates, ...(edit ? { edit } : {}), ...(proposal ? { proposal } : {}) } });
+  if(reply.plan&&(proposal||edit||reply.candidates.length))throw Error('Ambiguous plan');
+  const target=reply.target?checkTarget(user.context!,reply.target):undefined;
+  const preview=reply.plan?previewPlan(id,m.task_id,user.context!,reply.plan):undefined;
+  const saved=update('messages', id, { status: 'done', stage: null, error: null, text: reply.text, reply: { target, preview, candidates: reply.candidates, ...(edit ? { edit } : {}), ...(proposal ? { proposal } : {}) } });
+  const host=getHost();
+  if(host?.summarize)void compact(user,host.summarize.bind(host));
+  return saved;
 }
 
 function dispatch(muse: ChatMessage, user: ChatMessage, rules: ChatInput['rules']) {
   const host = getHost();
-  const history = list('messages', { conversation_id: user.conversation_id })
-    .filter(m => m.id !== user.id && m.id !== muse.id && (m.role === 'user' || m.status === 'done') && m.text)
-    .slice(-20).map(m => ({ role: m.role, text: m.text }));
+  const context=user.context??undefined;
+  const mode=rules?.mode??'chat';
+  const agent=context?instruction(context,user.text,mode,!!host?.answer):undefined;
+  if(agent?.path!=='answer'&&!host?.chat)throw bad('对话服务未连接，请检查 Muse 工作台连接',409);
   const input: ChatInput = {
     control: { requestId: muse.request_id!, taskId: muse.task_id!, conversationId: user.conversation_id, mode: rules?.mode ?? 'chat', writeBack: 'candidates' },
-    rules,
-    data: { text: user.text, refs: user.refs, history },
+    rules, ...(agent ? { agent } : {}),
+    data: { ...(context ? { context } : {}), text: user.text, refs: user.refs, ...recall(user) },
   };
   const progress = (stage: ChatStage) => {
     if (chatStages.includes(stage) && get('messages', muse.id)?.status === 'running') update('messages', muse.id, { stage });
   };
   void (async () => {
     try {
-      const reply = Reply.parse(await host!.chat!(structuredClone(input), progress));
+      const fast=agent?.path==='answer';
+      const reply = Reply.parse(fast?await host!.answer!(structuredClone(input)):
+        await host!.chat!(structuredClone(input),progress,context?queryFor(muse,context,user.refs):undefined));
+      if(fast&&(reply.plan||reply.edit||reply.proposal))throw Error('Read only');
       if (get('messages', muse.id)?.status === 'running') done(muse.id, reply);
     } catch {
       if (get('messages', muse.id)?.status === 'running') update('messages', muse.id, { status: 'failed', stage: null, error: '没收到回复' });
@@ -188,7 +205,14 @@ export async function send(body: unknown) {
   const prior = existing();
   if (prior) return prior;
   if (!text.trim() && !refs.length) throw bad('消息是空的');
-  if (!getHost()?.chat) throw bad('对话服务未连接，请检查 Muse 工作台连接', 409);
+  const loc=parsed.data.context;
+  if(loc){
+    for(const ref of refs){
+      if(ref.kind!=='node')continue;
+      const board=get('canvas_nodes',ref.id)?.canvas_id;
+      if(!board||!loc.canvasId||board!==loc.canvasId)throw bad('请回到原画布，核对素材版本',409);
+    }
+  }
   const snaps = await Promise.all(refs.map(snapshot));
   const existingConv = parsed.data.conversation_id ? get('conversations', parsed.data.conversation_id) : undefined;
   const chosen = existingConv && !existingConv.deleted_at ? modeOf(existingConv.id) : mode ?? 'chat';
@@ -202,7 +226,13 @@ export async function send(body: unknown) {
     if (c && modeOf(c.id) !== chosen) throw bad('模式已切换，请重新发送', 409);
     if (!c) c = insert('conversations', { title: title(text, snaps), mode: chosen });
     else if (c.title === '新对话' && !list('messages', { conversation_id: c.id }).length) c = update('conversations', c.id, { title: title(text, snaps) })!;
-    const user = insert('messages', { conversation_id: c.id, role: 'user', status: 'done', text: text.trim(), refs: snaps, request_id: request_id + ':u' }) as ChatMessage;
+    if(loc&&snaps.some(r=>{
+      if(r.kind!=='node')return false;
+      const n=get('canvas_nodes',r.id);
+      return !n||n.deleted_at||n.canvas_id!==loc.canvasId||n.updated_at!==r.version;
+    }))throw bad('请回到原画布，核对素材版本',409);
+    const context=loc?snapshotContext(loc,snaps):undefined;
+    const user = insert('messages', { context, conversation_id: c.id, role: 'user', status: 'done', text: text.trim(), refs: snaps, request_id: request_id + ':u' }) as ChatMessage;
     const muse = museFor(user, request_id);
     update('conversations', c.id, {});
     dispatch(muse, user, rules);
@@ -254,7 +284,6 @@ export async function resend(id: string, body: { request_id?: string }) {
   if (!/^[\w-]{8,64}$/.test(request_id)) throw bad('消息格式有误');
   const same = list('messages', { request_id }, true);
   if (same.length) return same[0];
-  if (!getHost()?.chat) throw bad('对话服务未连接，请检查 Muse 工作台连接', 409);
   const rules = await rulesFor(modeOf(museRow(id).conversation_id));
   return tx(() => {
     const m = museRow(id);
@@ -299,6 +328,7 @@ export function apply(id: string, body: { index?: number; canvas_id?: string; x?
     const canvas_id = body.canvas_id ?? refs.find(r => r.canvas_id && !get('canvases', r.canvas_id)?.deleted_at)?.canvas_id;
     const canvas = canvas_id && get('canvases', canvas_id);
     if (!canvas || canvas.deleted_at) throw bad('请先打开一张画布', 409);
+    if(user?.context?.projectId&&canvas.project_id!==user.context.projectId)throw bad('请回到原画布，核对素材版本',409);
     const source = appliedSource(refs,canvas.id);
     const at = Number.isFinite(body.x) && Number.isFinite(body.y) ? { x: body.x!, y: body.y! } : undefined;
     // 候选可以先在侧栏改一改再上画布；只接受纯文字
@@ -420,6 +450,7 @@ export function applyTake(id: string, body: { canvas_id?: string; x?: number; y?
     const canvas_id = body.canvas_id ?? refs.find(r => r.canvas_id && !get('canvases', r.canvas_id)?.deleted_at)?.canvas_id;
     const canvas = canvas_id && get('canvases', canvas_id);
     if (!canvas || canvas.deleted_at) throw bad('请先打开一张画布', 409);
+    if(user?.context?.projectId&&canvas.project_id!==user.context.projectId)throw bad('请回到原画布，核对素材版本',409);
     const source = appliedSource(refs,canvas.id);
     const at = Number.isFinite(body.x) && Number.isFinite(body.y) ? { x: body.x!, y: body.y! } : undefined;
     const { spec } = take;

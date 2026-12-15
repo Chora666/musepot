@@ -77,6 +77,10 @@ function flush(d: Draft): Promise<boolean> {
   return d.saving;
 }
 
+export function pendingFields(table:TableName,id:string) {
+  return pending.get(prefix+table+':'+id)?.patch;
+}
+
 export async function flushAll() {
   const results = await Promise.all([...pending.values()].map(flush));
   return results.every(Boolean) && !pending.size;

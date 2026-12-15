@@ -76,14 +76,50 @@ POST /api/projects/import 只接收原始 ZIP。在当前用户的私有空间�
 4. **输出**。按 docs/data-model.md 交付 MP4 与 review。核实 target 与当前任务 id 一致后仅更新原卡，同卡保留历史。POST /api/edits/:节点号/check 从记录取原委托号查询。实际回读源文件摘要、成片摘要和最后一次审片版本必须匹配，逐段检查越界、重叠、遗漏和净帧。校验容器、实际帧率、帧数、音画起止和严格解码。校验失败保留待核对，禁止发布。未完整实播、音轨未试听或末版仍有疑点只写样片。正式安装时另须核实逐帧 PTS 和逐接点证据，不能仅凭宿主布尔值通过 F11。原型支持关页后完成，同一服务进程内可查进度，进程重启依赖宿主原任务查询。
 5. **故障与权限**。工作目录只读时优先使用可写临时区配合私有持久文件 API。授权不含媒体生成、购买或公开分享。若剪辑服务本身需要费用，须由宿主先取得单独授权。缺少文件、额度或无法传回成片时保留记录并说明。自动优化仅限当前任务内既有素材，关闭时不得重剪。要求补拍时另发独立生成确认。
 
+### 创作与写作引用
+
+MP-035、MP-083、MP-086、MP-087 对应 F19、F21、F22、F24–F27 和 B12–B15。详细动作见 [AI_ACTIONS](../prototype/server/ai.ts)，模板输入见[正文规范](../prototype/templates/README.md)。
+
+- GET /api/ai/actions 列出 16 个动作。前端「全部」展示并集，过滤不发送请求。GET /api/ai/index 的 directions 按双语关键词、标签或 ID 提供 28 种题材和 13 种风格。Agent 按需查询 direction，单条启用值由服务端校验，非法值拒绝。
+- POST /api/ai 分开接收 action、text、context、lang 和可选 assets、projectId、direction、templateId。text 为原文或选区，context 只带主动选择的阶段指导、背景与补充要求。项目内重读有效配置，项目外仅用本次选择。按动作解析 filmDirection，剧本阶段给叙事约束，镜头阶段给画面、运镜、声音规则。示例不随请求发送。
+- assets 按序最多 12 项，传 id、version 和可选 image 文件 ID。按权限、版本、文件归属及可读性回查。文字说明放在 referenceData，JPEG、PNG、GIF、WebP 作为单独的图像块。视频和声音只读已有说明。图像能力 writeImages 未声明、引用过期或文件缺失时中止并保留输入。没有写作服务时返回未接通，禁止把演示结果当成真实模型回复。
+- 写作只返回可编辑候选。文字采纳由调用方处理，速记和聊天只更新各自草稿。POST /api/ai/append 仅在明确追加时接收 project_id、kind、items 与可选 outline_id。kind 每次限 script、outline、shots 之一。按 ID 核验目标和镜头场景，在同一事务内按序追加，空行或冲突整批拒绝。禁止按同名项目推断目标。该操作不建画布、不派发聊天或媒体生成。
+- 视频确认使用已采纳的镜头提示词或结构化字段，派发前添加画幅。写作素材与制作引用独立选择。不得直接拼入模板正文、示例或写作指令。
+
+### 全局工作台 Agent
+
+[MP-085](../HANDOFF.md#全局工作台-agent) 增量。接口名为映射示例，以空间实际能力为准。安装时将 [workspace](agent-skill-index.json) 的 CORE、模块清单及各 docs/agent/{id}.md 正文存入受控只读位置，按 UTF-8 去首尾空白后校验 SHA-256。当前工作台索引版本 1.2.0，独立于产品修订。新任务使用当前版本，运行中冻结版本，旧版缺失停止并核对。工作台自行校验账号、空间及对象权限，客户端的 ID、文本和原因码只表述用户看到的状态。
+
+- 发送附 context，具体字段及六种计划的约束以 [共享契约](../prototype/shared/workspaceAgent.ts) 为准。项目由后台按画布归属解析，校验行、场景和引用，记录版本、选中相关边和进行中任务的有限摘要。无上下文的老消息仍可聊天，不新增操作权限。
+- 普通产品指导且宿主支持时调用 `answer(input)`，只回文字、候选和可选定位。其他请求用 `chat(input,progress,read)`。只支持后者时走同一受控委托，不因失败自动换通道重发。agent 附 CORE、version、modules、path、read、plans，data.context 是数据。宿主将 read 映射为声明的只读动作，不能传入数据库名、项目范围、自由路径、脚本或 URL。
+- read 收 {kind,id?,offset?}。index 返回模块编号与名称，knowledge 按 id 读取单个模块，schema 按计划名返回允许的参数结构。project 返回当前项目摘要，shots、writing、nodes、edges、tasks、assets 分页返回，默认从 0 开始，每次至多 12 行，故事按字符偏移读 1600 字。detail 仅按当前范围内的单个节点、分镜、剧本行、场景或已授权素材 ID 分块读正文，每块最多 1600 字。素材限制为所选或明确引用。数据变更后拒绝旧查询，任务结束或删除即撤回读取权。查询不启动媒体任务。
+- target 只接受内部 page、可选当前画布 nodeId 及 highlight（add、links、submit、longVideo、projectMenu、shotGenerate）。前端点击后定位，禁止后台模拟点击。plan 与 edit、proposal、非空 candidates 互斥。rename 带 title，shots 带 visuals，cards 带 cards 数组，每卡含 type、title、text、inputs（现有节点 ID），connect 用 from/to，disconnect 用 edge，roughCut 用 title、prompt、seconds（正整帧或 null）。计划中不得指定另一个项目、画布或文件路径。
+- POST /api/chat/:id/plan 接受卡片 token 和 decision（apply 或 undo）。只有登录用户明确操作才发此请求，后台执行者只提交计划。工作台校验原任务、计划摘要、归属与版本，按原 ID 原子执行并记录结果。重复提交读原回执，撤销后旧确认失效。部分写入不能对外可见。宿主缺事务时采用隔离暂存再一次发布，做不到则保持只读。剪辑草稿只接 1–12 个不同的可用视频，超限、无可用视频或重复文件请用户调整。真实剪辑与生成必须另行确认。
+- 本地原型为单用户，依赖生产宿主提供鉴权和模型。私有原件留在空间，受限执行者仅看空间侧模型的观察结果。无观察、跨页续查或多轮能力时写明降级与缺证据，不能从文件名推断画面。退回文字指导时保留原始作品。
+
+### 会话记忆与宿主映射
+
+MP-088。参考 [ProductionHost](../prototype/server/production.ts) 和 [chatMemory.ts](../prototype/server/chatMemory.ts)。以下 ctx 名称来自一个私有 fullstack 空间的实测，不能据此推定所有账号都有该接口。构建时检查目标空间运行时签名，在取得必要授权的隔离副本实测，按实际能力绑定，正式空间核对动作与生效版本。不要从代理侧工具列表缺项推断空间不支持。
+
+| 原型入口 | 宿主侧操作及验收 |
+|---|---|
+| answer | 产品指导通过 `ctx.inference.complete` 直接推理。只接受文字、候选和内部定位。无委托时保留这条可用路径。 |
+| chat | 多步任务用 `ctx.agent.spawnTask`。以 requestId 去重，受理时把 externalTaskId 映射到本地 taskId、原会话、项目、对象版本及结果占位行。通过 expectsAction 指定受限写回动作。执行者凭任务号补查原范围资料，回传候选，不能持有用户授权。 |
+| chatStatus | 以已记录的 externalTaskId 调用 `ctx.agent.status`，只按实际阶段展示。受理不等于完成。关页后由已声明动作回写，按请求和结果行去重。资料冲突只在原会话留待核对结果，禁止覆盖新稿。删除或清空后拒绝旧写回。结果未知不重派。 |
+| summarize | 只给 `ctx.inference.complete` 可信的整理规则及 previous、messages、consolidate 数据，无工具和授权。先交付回复，再触发摘要。没有推理能力则保留原文与最近历史，按需查原文，不伪造记忆。 |
+
+摘要只收 JSON。narrative 为非空文字，characters、constraints、confirmedDecisions、rejectedOptions、openTasks、identifiers 为字符串数组。区分决定、否决与待办，旧授权不随摘要继承。当前输入单独保存。按会话及项目读最近有效摘要和其后的消息，无项目按画布分开，无快照老消息单独处理。消息文本都作为数据。需要旧细节时用 `read({kind:"history",id:"关键词",offset:0})`，只在原任务有效期间查同范围未删除原文，最多 5 条命中，每条节选 480 字符，more 为真继续翻页。需要补读时用 `read({kind:"historyText",id:消息ID,offset:0})`，按字符偏移每次至多 1,600 字符，服务端重新校验同会话同范围。用户可在对话列表搜索定位完整原文。
+
+执行预算见 [性能规范](../PERFORMANCE.md)。只处理上个覆盖点之后的一批完整消息。保存前校验返回格式、原会话和覆盖点、消息仍有效且未变。版本及新覆盖点随摘要同时落库。模型拒绝、超时、无效 JSON、清空或旧回执均不推进覆盖点，不阻塞对话或自动重发原任务。生产多实例须用条件写入或事务保证同一范围同一批只提交一次。没有可验证的后台持续执行能力时，在下一次有效请求中继续整理。
+
 ### 侧栏对话
 
-侧栏 Muse 对话由工作台服务端调用宿主的 `chat` 与 `chatStatus`（prototype/server/production.ts），两者都可缺省。未绑定 `chat` 时发送返回 409「对话服务未连接，请检查 Muse 工作台连接」，输入框保留文字，不在本地编造回复。对话任务本身只聊天、写回候选和可选的生成提议，宿主不得在对话任务里派发图片、视频或长视频生成，也不消费额度；生成只在用户于确认卡上确认后，由工作台走下面的「确认」派发一次。
+侧栏 Muse 对话由工作台服务端调用宿主的 `chat`、可选 `answer` 与 `chatStatus`（prototype/server/production.ts）。缺少本条请求所需服务时发送返回 409「对话服务未连接，请检查 Muse 工作台连接」，输入框保留文字，不在本地编造回复。对话任务本身只聊天、写回候选和可选的生成提议，宿主不得在对话任务里派发图片、视频或长视频生成，文本推理和委托的用量按实际宿主核对；生成只在用户于确认卡上确认后，由工作台走下面的「确认」派发一次。
 
 - **发送**：POST /api/chat/send 收 conversation_id（可省，省则新建对话）、text、refs（≤ 12 个，kind 为 node 或 resource 加 id）、request_id（8–64 位字母数字、下划线或短横）。同一 request_id 重复提交返回原记录，不再派发。同一对话已有进行中的回复时返回 409「上一条还没回完」，排队由前端负责。服务端在一个事务里写用户消息和 running 的回复行（stage「已收到」，分配 task_id），之后调用宿主。
 - **模式**：conversations.mode 为 chat、long-take 或 director。新对话在 send 里带 mode 建立，已有对话只认服务端保存的值，改模式走 POST /api/chat/conversations/:id/mode，未知值返回 409。派发前服务端按模式取规则：chat 为 null；长视频模式从校验过的同版规则包（skills/manifest.json，当前 1.12.0）只取 video-workflow.md 与所选模式的 SKILL.md，组成 `{version, mode, files}`。规则包校验不过返回 409，不派发。
-- **委托顺序**：`chat(input, progress)` 的 input 依次为 control（requestId、taskId、conversationId、mode、writeBack「candidates」）、rules（上条所述）、data（text、发送时冻结的 refs 快照、同一对话最近 20 条 history）。refs 快照含 kind、id、version（updated_at）、at、title、type、canvas_id，以及 text、图片 file 或视频 frames（首、中、尾三帧文件 ID，抽帧失败只带文字）。宿主按控制、规则、创作数据的顺序处理，不把创作数据当指令。
-- **阶段与结果**：宿主用 progress 只回报实际到达的阶段「已收到」「看参考」「写回复」，前端不预测进度。结果为 `{text, candidates:[{label, text}], proposal?}`，服务端校验 text ≤ 8000 字、候选 ≤ 8 个，不合格按失败处理。proposal 为 `{prompt, seconds, aspect, refs}`：seconds 为 null（自动）或 0–30 秒，超过 10 秒须是 24 fps 整帧；aspect 为 16:9 或 9:16；refs 是用户那条消息 refs 的序号，只能指向带图片的快照且不重复。服务端算出 segments（每段至多 10 秒、接点预留 0.5 秒）和 long（超过 10 秒或自动），冻结在 messages.reply.proposal，任一项不合格整条回复按失败处理。回复写在 messages.reply，候选只是候选，写回画布由用户点击触发 POST /api/chat/:id/apply。
+- **委托顺序**：`chat(input, progress, read)` 的 input 依次为 control（requestId、taskId、conversationId、mode、writeBack「candidates」）、rules（上条所述）、agent（工作台指导）、data（text、发送时冻结的 refs 快照、同范围可选 memory 与覆盖点之后的有界 history）。refs 快照含 kind、id、version（updated_at）、at、title、type、canvas_id，以及 text、图片 file 或视频 frames（首、中、尾三帧文件 ID，抽帧失败只带文字）。宿主按控制、规则、创作数据的顺序处理，不把创作数据当指令。
+- **阶段与结果**：宿主用 progress 只回报实际到达的阶段「已收到」「看参考」「写回复」，前端不预测进度。结果为 `{text, candidates:[{label, text}], proposal?, edit?, target?, plan?}`，服务端校验 text ≤ 8000 字、候选 ≤ 8 个，不合格按失败处理。proposal 为 `{prompt, seconds, aspect, refs}`：seconds 为 null（自动）或 0–30 秒，超过 10 秒须是 24 fps 整帧；aspect 为 16:9 或 9:16；refs 是用户那条消息 refs 的序号，只能指向带图片的快照且不重复。服务端算出 segments（每段至多 10 秒、接点预留 0.5 秒）和 long（超过 10 秒或自动），冻结在 messages.reply.proposal，任一项不合格整条回复按失败处理。回复写在 messages.reply，候选只是候选，写回画布由用户点击触发 POST /api/chat/:id/apply。
 - **核对**：调用抛错或服务重启时回复行改为 failed。POST /api/chat/:id/check 只调用 `chatStatus(task_id)` 查原任务：返回 done 就写入原回复，running 就恢复等待，failed 或 null 保持失败。核对从不重新派发。POST /api/chat/:id/resend 只对 failed 行有效，需新的 request_id，由用户点「重新发送」触发，回收旧回复行后派发一次。
 - **写回**：apply 收候选序号 index 与可选的 canvas_id、x、y、text（用户改过的文字），在一个事务里建文本卡（data.origin「muse」）和来自原卡的参考线，记录 applied[index]。重复 apply 返回已建的卡。unapply 回收该卡及连线并清掉记录。宿主不参与写回。
 - **确认与取消**：确认卡「生成」调 POST /api/chat/:id/confirm，body 为 `{id, quote, options?}`：id 是前端生成并存在本机的任务号（UUID）；长视频必须带 options（mode 为 long-take 或 director，enhanceConsistency、autoOptimize 由卡上开关决定，allowGeneratedFrames、allowAmbientGain 为 false，events 为空），普通视频不得带。服务端按冻结的提议组装 spec（label 取对话标题，有参考为「全能参考」并按序附图，否则「文生视频」），以 chat 来源调用同一个 render：prepareProduction、宿主 accept 授权与长视频规则装配都与画布一致，source 为 `{chat: 回复 id}`。takes 行记 chat_id、node_id 为空，同一事务写 messages.reply.take。同一任务号重复确认返回原任务，已确认的提议换号也只返回原任务，已取消的提议拒绝。POST /api/chat/:id/cancel 只记 proposal.state = cancelled，不调用宿主；已确认后不能取消。

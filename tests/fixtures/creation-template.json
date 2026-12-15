@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "user-format-check",
+  "revision": 1,
+  "category": "content",
+  "slug": "format-check",
+  "title": { "zh": "格式测试", "en": "Format test" },
+  "summary": { "zh": "用开灯动作检查剧本与分镜的对应关系。", "en": "Check script-to-shot mapping with a lamp." },
+  "origin": { "kind": "original", "author": "MusePot" },
+  "rules": {
+    "writing": { "zh": "按因果顺序写。", "en": "Keep cause before effect." },
+    "framing": { "zh": "开关和灯同框。", "en": "Frame the switch and lamp together." },
+    "camera": { "zh": "固定机位。", "en": "Lock off the camera." },
+    "sound": { "zh": "保留开关声。", "en": "Keep the click." },
+    "editing": { "zh": "亮灯后再切。", "en": "Cut after the light comes on." },
+    "continuity": { "zh": "台灯一直在左边。", "en": "Keep the lamp on the left." }
+  },
+  "instructions": {
+    "script": { "zh": "用动作交代变化。", "en": "Show the change through action." },
+    "shots": { "zh": "每镜记录可见动作。", "en": "Describe visible action in each shot." }
+  },
+  "checks": [{ "zh": "灯是否在按下开关后才亮？", "en": "Does the light come on only after the switch is pressed?" }],
+  "example": {
+    "premise": { "zh": "一盏台灯被打开。", "en": "Someone turns on a desk lamp." },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": { "zh": "交代初始状态。", "en": "Establish the initial state." },
+      "script": [
+        { "kind": "scene", "text": { "zh": "室内，夜。", "en": "INT. ROOM — NIGHT" } },
+        { "kind": "action", "text": { "zh": "手靠近开关。", "en": "A hand reaches for the switch." } }
+      ],
+      "shots": [{
+        "visual": { "zh": "桌左的灯未亮，手伸入画面。", "en": "A hand reaches towards an unlit lamp on the left." },
+        "shot_size": { "zh": "近景", "en": "Close-up" },
+        "camera_move": { "zh": "固定", "en": "Static" },
+        "duration": 2,
+        "ai_prompt": { "zh": "固定近景，手伸向左侧未亮的台灯。", "en": "Static close-up. A hand reaches for the unlit lamp on the left." }
+      }]
+    },
+    {
+      "goal": { "zh": "显示动作的结果。", "en": "Show the result." },
+      "script": [{ "kind": "action", "text": { "zh": "开关按下，灯亮了。", "en": "The switch clicks and the lamp lights up." } }],
+      "shots": [{
+        "visual": { "zh": "手按开关，灯亮。", "en": "The hand presses the switch and the lamp comes on." },
+        "shot_size": { "zh": "近景", "en": "Close-up" },
+        "camera_move": { "zh": "固定", "en": "Static" },
+        "sound": { "zh": "咔哒", "en": "Click" },
+        "duration": 3,
+        "ai_prompt": { "zh": "同机位，手按下开关后左侧台灯亮起。", "en": "Same framing. The lamp on the left lights up after the switch is pressed." }
+      }]
+    }
+  ]
+}

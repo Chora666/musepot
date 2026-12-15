@@ -2,6 +2,8 @@
 // Explicit polish templates (e.g. #six-part-shot-prompt) NEVER auto-inject on image/video generation dispatch.
 // Default LV tier is ALWAYS Strict (#lv-strict); Light (#lv-light) is explicit user-requested draft mode only.
 
+import { directionIndex } from './agentDirection.ts';
+
 export type LvTierId = 'strict' | 'light';
 export type LvLoadPolicy = 'always-on' | 'strict-always' | 'conditional-repair' | 'conditional-auto-duration';
 
@@ -336,6 +338,7 @@ export function querySkillIndex(opts?: { tag?: string; tier?: string; mode?: str
     defaultTier: LV_TIERS.defaultTier,
     tiers: tier ? LV_TIERS.tiers.filter((t) => t.id === tier) : LV_TIERS.tiers,
     templates,
+    directions: directionIndex(opts?.tag),
     gates,
   };
 }

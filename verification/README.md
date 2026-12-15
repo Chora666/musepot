@@ -13,7 +13,7 @@ python3 -B verification/scripts/sidechat.py rehearse
 
 - 第一条应为 sample-only，6 镜、17 秒、已采用 1–3、6 个原件。对照 [输入摘要](fixtures/input.json)。
 - 第二条应为 offline-only，6 个文件、21 片。离线检查缺片拒绝、重复片确认、冲突拒绝、乱序补传、重组和分片回读。可以另在临时目录用第 3 步的命令生成离线计划及输入，目标和构建写 offline-only，绝不用于空间。
-- 再读[能力核对稿](host-adapter/ASK-MUSE.md)、[场景](scenarios/cases.json)和[回执协议](reports/README.md)。按实际环境返回一份脱敏 MD，列出修订号、工具版本、命令、退出码、摘要、能否取动作清单及回执、传输限制与未测项。未知限制保持未知。离线成功时 B01–B11 的空间状态仍为未测。
+- 再读[能力核对稿](host-adapter/ASK-MUSE.md)、[场景](scenarios/cases.json)和[回执协议](reports/README.md)。按实际环境返回一份脱敏 MD，列出修订号、工具版本、命令、退出码、摘要、能否取动作清单及回执、传输限制与未测项。未知限制保持未知。离线成功时 B01–B16 的空间状态仍为未测。
 - 轻量包附[功能编号](../docs/feature-map.md)和[交付检查](../ACCEPTANCE.md)供查表。其中指向原型、完整安装稿、Skill、截图和维护工具的路径仅适用于完整仓库。不能用验证包安装产品。单文件稿接收者应从同版仓库取得原始脚本与样本，复制粘贴可能改变字节摘要。
 
 **只获准检查附件就到这里停止。** 以下各步只适用于已获相应授权的空间实测。向用户列清缺少哪些权限，已经获得的授权无需重问。不得擅自生成、付费、联网调用外部服务、修改正式库或删除空间。
@@ -44,7 +44,7 @@ node verification/scripts/verify.mjs --preflight ../run/plan.json ../run/receipt
 ## 4. 只在获准且预检一致时执行
 
 1. 用 input/begin.json 和原字节 tables.json 建立会话，再逐片传入 file-*.json。先试一片并核 ACK，断点只补缺片，冲突立即停止。取得 progress.json 后，执行 `python3 -B verification/scripts/sidechat.py pending ../run/plan.json ../run/receipts`。退出码 2 时按 missing 列表补片并重查，1 时停止，0 时核对完整性。由接收方再次核验实际字节后经产品实际导入逻辑提交两轮，分别保留 ID 映射。禁止把新一次提交当网络重试。
-2. 按 operations.json 顺序执行 B01–B11。每次动作前复核目标、构建、权限与禁用状态。B01 结束原写入会话，在新会话独立读取持久化记录及原件。B07 取回产品实际导出的 ZIP。对两份文件都先取清单，再按序号取片，失败仅重取缺片。不得用输入替代回读或在执行电脑重打 ZIP。B08、B09 仅对隔离预置任务注入固定回执。无能力的项和依赖项记录受限。
+2. 按 operations.json 顺序执行 B01–B16。每次动作前复核目标、构建、权限与禁用状态。B01 结束原写入会话，在新会话独立读取持久化记录及原件。B07 取回产品实际导出的 ZIP。对两份文件都先取清单，再按序号取片，失败仅重取缺片。不得用输入替代回读或在执行电脑重打 ZIP。B08、B09 仅对隔离预置任务注入固定回执。B12–B16 在原副本继续核对模板、引用、题材、Agent 和置顶，使用产品内置目录和固定输入，禁止派发模型。无能力的项和依赖项记录受限。
 3. 每次外发尝试在应用派发边界先持久化计数，再拒绝外发。出现非零派发、串库、破坏数据、权限变化或禁用失效立即停止并保留现场。完成后独立只读审计，另用平台清单核对正式版业务动作及 schema，排除所有临时动作。没有正式版访问权可记录受限。不能仅凭助手自述断言宿主真实。
 4. 将[协议](reports/README.md)列出的原始脱敏回执保留在 receipts/。关闭再打开界面的证据与新会话数据查询分别记录。只做了独立查询时，界面重开仍为未测。
 
@@ -57,6 +57,6 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 上一条失败就停止。比对器从 observed.json 同级的 receipts/ 重新计算，禁止用 --template 或历史汇总代填。0 表示附件与标准一致、应用派发计数为零且正式动作检查一致。1 表示证据错误、实测不符或违规派发。2 表示场景受限、正式清单无法核对或应用计数未知。平台级计数始终为 null。检查 differences 和 details 的字段、类型与摘要，禁止回传敏感原文。摘要能识别文件变化，无法认证平台身份，须人工对照原始动作日志。
 
-完整仓库交付时将 plan.json 和 observed.json 分别嵌入工作副本 MUSE-REPORT.json 的 backend.plan 和 backend.report，报告与 receipts/ 同级。运行 `node tools/muse-check.mjs ../run/MUSE-REPORT.json`。缺少整套证据时两个字段保持 null，填 backend.blocked 写明原因、影响和下一步。B 项独立于 194 项交付检查。按 MP 编号修复并复验，不能在同一报告拼接旧轮次。副本删除须单独授权。不要提交实际回执或私有材料。
+完整仓库交付时将 plan.json 和 observed.json 分别嵌入工作副本 MUSE-REPORT.json 的 backend.plan 和 backend.report，报告与 receipts/ 同级。运行 `node tools/muse-check.mjs ../run/MUSE-REPORT.json`。缺少整套证据时两个字段保持 null，填 backend.blocked 写明原因、影响和下一步。B 项独立于 235 项交付检查。全局 Agent 的 GA1–GA8 与 MP-088 会话 T01–T05 由同版完整仓库 T17 另验，B05 的连线回执不能替代。按 MP 编号修复并复验，不能在同一报告拼接旧轮次。副本删除须单独授权。不要提交实际回执或私有材料。
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。

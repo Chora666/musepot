@@ -3,6 +3,7 @@ import '../composer.css';
 import '../musepot.css';
 import { MusePotDotGrid, MusePotFxOverlay, MusePotHeaderBrand, MusePotMarkSvg, useMusePotTheme, type MusePotFxHandle } from '../MusePot';
 import { CaptureButton } from './QuickCapture';
+import { DirectionPicker } from '../DirectionPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { pendingSource } from '../SourceReview';
@@ -1289,8 +1290,9 @@ export function CanvasPage({ id }: { id: string }) {
         <button className="icon-btn" onClick={()=>leaveCanvas(returnTo)} aria-label={t(returnLabel)} ><Icon name="back" size={18} /></button>
         <MusePotHeaderBrand cooking={anyCooking} />
         <CanvasTitle c={canvas} />
+        {canvas?.project_id&&<DirectionPicker key={canvas.project_id} pid={canvas.project_id} text="" badge/>}
         <CaptureButton />
-        {!linkSource && <button className="btn canvas-action" aria-label={t('管理连线')} disabled={nodes.length < 2} onClick={() => setListOpen(true)}><Icon name="list" size={18} /><span className="desk-only">{t('管理连线')}</span></button>}
+        {!linkSource && <button className="btn canvas-action" data-agent-action="links" data-reason={nodes.length<2?'need_two_nodes':''} aria-label={t('管理连线')} disabled={nodes.length < 2} onClick={() => setListOpen(true)}><Icon name="list" size={18} /><span className="desk-only">{t('管理连线')}</span></button>}
         <div className="canvas-buttons">
           {tools.map(tool => <button key={tool.icon} className={'icon-btn' + (tool.icon==='select'?' select-tool':'') + (tool.icon === 'select' && selectMode ? ' on' : '')}
             aria-label={t(tool.label)} onClick={tool.fn}><Icon name={tool.icon} size={21} /></button>)}
@@ -1409,6 +1411,7 @@ export function CanvasPage({ id }: { id: string }) {
             history={()=>setHistory(single.id)} focus={focusOn} close={()=>setEditing(false)}
             heading={children=><TextHeading n={single} title={single.title} menu={()=>nodeMenu(single)}>{children}</TextHeading>}/>:
           single?.type==='text'?<TextComposer key={single.id} node={single} projectId={canvas?.project_id||undefined} close={()=>setEditing(false)}
+            create={async text=>{if(!await addNode('text',undefined,{text}))throw Error('草稿未保存');}}
             heading={modes=><TextHeading n={savedNodes?.find(n=>n.id===single.id)??single} title={single.title}
               menu={()=>nodeMenu(single)} source={sources?.[single.id]}>{modes}</TextHeading>}/>:
           single && <MediaComposer base={outputTake} branch={async data=>{

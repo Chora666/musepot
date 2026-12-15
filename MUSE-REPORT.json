@@ -1,5 +1,5 @@
 {
-  "version": "1.0.15",
+  "version": "1.0.16",
   "target": "",
   "build": "",
   "effective": false,
@@ -81,6 +81,22 @@
       "blocked": ""
     },
     {
+      "id": "MP-084",
+      "step": "0",
+      "name": "安装进度与旁聊回退",
+      "checks": [
+        "I1",
+        "L1",
+        "desktop/install.png",
+        "mobile/install.png",
+        "en/desktop/install.png",
+        "en/mobile/install.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
       "id": "MP-002",
       "step": "0",
       "name": "核定安装或升级版本",
@@ -138,7 +154,9 @@
         "L2",
         "L3",
         "desktop/startup.png",
-        "mobile/startup.png"
+        "mobile/startup.png",
+        "en/desktop/startup.png",
+        "en/mobile/startup.png"
       ],
       "implementation": "",
       "readback": "",
@@ -155,10 +173,15 @@
         "V2",
         "P1",
         "P2",
+        "F23",
         "desktop/home.png",
         "mobile/home.png",
         "en/desktop/home.png",
-        "en/mobile/home.png"
+        "en/mobile/home.png",
+        "desktop/home-agent.png",
+        "mobile/home-agent.png",
+        "en/desktop/home-agent.png",
+        "en/mobile/home-agent.png"
       ],
       "implementation": "",
       "readback": "",
@@ -300,6 +323,7 @@
       "checks": [
         "F14",
         "T8",
+        "F26",
         "desktop/project-home.png",
         "mobile/project-home.png",
         "desktop/project-canvases.png",
@@ -372,6 +396,7 @@
       "checks": [
         "T13",
         "F4",
+        "F25",
         "desktop/inspector.png",
         "mobile/inspector.png",
         "desktop/composer.png",
@@ -529,10 +554,13 @@
       "name": "首页速记与附件",
       "checks": [
         "F1",
+        "F22",
         "desktop/home.png",
         "mobile/home.png",
         "en/desktop/home.png",
-        "en/mobile/home.png"
+        "en/mobile/home.png",
+        "desktop/quick-note.png",
+        "mobile/quick-note.png"
       ],
       "implementation": "",
       "readback": "",
@@ -560,6 +588,7 @@
       "checks": [
         "F1",
         "F14",
+        "F20",
         "desktop/ideas.png",
         "mobile/ideas.png",
         "desktop/idea-detail.png",
@@ -660,6 +689,7 @@
       "checks": [
         "T2",
         "S3",
+        "F24",
         "desktop/outline.png",
         "mobile/outline.png",
         "desktop/shots.png",
@@ -679,6 +709,7 @@
         "T1",
         "T8",
         "S2",
+        "F24",
         "desktop/script.png",
         "mobile/script.png"
       ],
@@ -700,16 +731,80 @@
       "blocked": ""
     },
     {
+      "id": "MP-083",
+      "step": "2",
+      "name": "双语创作模板与个人模板",
+      "checks": [
+        "F24",
+        "F25",
+        "desktop/template.png",
+        "mobile/template.png",
+        "en/desktop/template.png",
+        "en/mobile/template.png",
+        "desktop/script.png",
+        "mobile/script.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-086",
+      "step": "2",
+      "name": "影视题材",
+      "checks": [
+        "F26",
+        "F27",
+        "desktop/direction.png",
+        "mobile/direction.png",
+        "en/desktop/direction.png",
+        "en/mobile/direction.png",
+        "desktop/shots.png",
+        "mobile/shots.png",
+        "en/desktop/shots.png",
+        "en/mobile/shots.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-087",
+      "step": "2",
+      "name": "导演风格",
+      "checks": [
+        "F26",
+        "F27",
+        "desktop/direction.png",
+        "mobile/direction.png",
+        "en/desktop/direction.png",
+        "en/mobile/direction.png",
+        "desktop/template.png",
+        "mobile/template.png",
+        "en/desktop/template.png",
+        "en/mobile/template.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
       "id": "MP-035",
       "step": "2",
       "name": "写作辅助、润色与采纳",
       "checks": [
         "T7",
         "F3",
+        "F19",
+        "F25",
         "desktop/story.png",
         "mobile/story.png",
         "desktop/script.png",
-        "mobile/script.png"
+        "mobile/script.png",
+        "desktop/writing.png",
+        "mobile/writing.png",
+        "en/desktop/writing.png",
+        "en/mobile/writing.png"
       ],
       "implementation": "",
       "readback": "",
@@ -722,6 +817,7 @@
       "checks": [
         "F3",
         "T7",
+        "F26",
         "desktop/composer.png",
         "mobile/composer.png",
         "en/desktop/composer.png",
@@ -740,6 +836,8 @@
       "checks": [
         "F15",
         "T2",
+        "F24",
+        "F26",
         "desktop/shot-basic.png",
         "mobile/shot-basic.png",
         "desktop/shot-advanced.png",
@@ -796,6 +894,7 @@
       "checks": [
         "F9",
         "F14",
+        "F25",
         "desktop/library-empty.png",
         "mobile/library-empty.png",
         "desktop/library.png",
@@ -1173,8 +1272,44 @@
       "name": "侧栏对话、队列与引用",
       "checks": [
         "T17",
+        "F21",
         "desktop/muse.png",
-        "mobile/muse.png"
+        "mobile/muse.png",
+        "desktop/home-agent.png",
+        "mobile/home-agent.png",
+        "en/desktop/home-agent.png",
+        "en/mobile/home-agent.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-085",
+      "step": "3.4",
+      "name": "全局工作台 Agent 与按需索引",
+      "checks": [
+        "T17",
+        "F27",
+        "desktop/workspace-agent.png",
+        "mobile/workspace-agent.png",
+        "en/desktop/workspace-agent.png",
+        "en/mobile/workspace-agent.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-088",
+      "step": "3.4",
+      "name": "Agent 会话列表、记忆与原文检索",
+      "checks": [
+        "T17",
+        "desktop/agent-history.png",
+        "mobile/agent-history.png",
+        "en/desktop/agent-history.png",
+        "en/mobile/agent-history.png"
       ],
       "implementation": "",
       "readback": "",
@@ -1502,6 +1637,21 @@
       "observed": "",
       "evidence": "",
       "followUp": "待验证",
+      "agentEvidence": {
+        "GA1": "",
+        "GA2": "",
+        "GA3": "",
+        "GA4": "",
+        "GA5": "",
+        "GA6": "",
+        "GA7": "",
+        "GA8": "",
+        "T01": "",
+        "T02": "",
+        "T03": "",
+        "T04": "",
+        "T05": ""
+      },
       "dispatchCount": null,
       "queueVerified": false,
       "snapshotVerified": false,
@@ -1860,6 +2010,105 @@
       "alignmentVerified": false,
       "packageVerified": false,
       "isolationVerified": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "F19",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F20",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F21",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F22",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F23",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F24",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F25",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F26",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "F27",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopEvidence": "",
+      "mobileEvidence": "",
       "dispatchCount": null
     },
     {
@@ -2241,6 +2490,70 @@
       "dispatchCount": null,
       "blockedEvidence": "",
       "controlEvidence": ""
+    },
+    {
+      "id": "desktop/install.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/quick-note.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/home-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/writing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/template.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/direction.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/agent-history.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/workspace-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
     },
     {
       "id": "desktop/startup.png",
@@ -2631,6 +2944,70 @@
     },
     {
       "id": "desktop/editing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/install.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/quick-note.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/home-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/writing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/template.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/direction.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/agent-history.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/workspace-agent.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -3057,6 +3434,70 @@
       "followUp": "待验证"
     },
     {
+      "id": "en/desktop/install.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/startup.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/home-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/writing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/template.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/direction.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/agent-history.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/workspace-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "en/desktop/home.png",
       "status": "未测",
       "environment": "",
@@ -3082,6 +3523,70 @@
     },
     {
       "id": "en/desktop/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/install.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/startup.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/home-agent.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/writing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/template.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/direction.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/agent-history.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/workspace-agent.png",
       "status": "未测",
       "environment": "",
       "observed": "",

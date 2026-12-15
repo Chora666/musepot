@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-009",
+  "category": "commercial",
+  "slug": "product",
+  "title": {
+    "zh": "产品广告",
+    "en": "Product ad"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "用一次可复现的操作展示卖点。",
+    "en": "Demonstrate one benefit with a repeatable action."
+  },
+  "rules": {
+    "writing": {
+      "zh": "只选用户确认的一个功能，先展示使用困境。",
+      "en": "Choose one verified feature and first show the problem."
+    },
+    "framing": {
+      "zh": "手与产品同框，保留能判断尺寸的参照。",
+      "en": "Frame hand and product together for scale."
+    },
+    "camera": {
+      "zh": "关键操作期间不要遮挡接触面。",
+      "en": "Keep the contact point visible throughout use."
+    },
+    "sound": {
+      "zh": "把产品实际发出的声音放在前景。",
+      "en": "Bring the real product sound forward."
+    },
+    "editing": {
+      "zh": "操作到结果保持连续，结尾留产品全貌。",
+      "en": "Keep action and outcome continuous and finish on the full product."
+    },
+    "continuity": {
+      "zh": "以实物为准，颜色、结构和标记不能漂移。",
+      "en": "Match the actual object in color, construction and markings."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "围绕一次使用写困境、操作和可见结果，省略无依据的承诺。",
+      "en": "Write a problem, a demonstration and an observable result without unsupported claims."
+    },
+    "shots": {
+      "zh": "拆出手的路径和产品响应，保留验证功能的完整过程。",
+      "en": "Trace hand movement and product response. Keep the proof intact."
+    }
+  },
+  "checks": [
+    {
+      "zh": "静音播放还能理解功能吗？",
+      "en": "Is the feature clear on mute?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一只手提着菜，另一只手也能打开水杯。",
+      "en": "A shopper opens a bottle with one hand while carrying groceries."
+    },
+    "aspect": "9:16"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "给功能一个使用理由",
+        "en": "Motivate the feature"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "左手提菜，右手拿着合盖的杯子。",
+            "en": "Groceries in the left hand, a closed bottle in the right."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 3,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "轻跟",
+            "en": "Follow"
+          },
+          "visual": {
+            "zh": "菜袋和蓝杯同时入画。",
+            "en": "A grocery bag and blue bottle share the frame."
+          },
+          "sound": {
+            "zh": "纸袋摩擦",
+            "en": "Paper rustle"
+          },
+          "ai_prompt": {
+            "zh": "竖屏跟随步行者停下，左手满袋蔬菜，右手蓝杯盖朝上，拇指移向按钮。",
+            "en": "Follow a walker coming to a stop. A full grocery bag hangs left, a blue bottle upright on the right. Thumb approaches the button."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "完整展示操作",
+        "en": "Show the full operation"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "拇指按下按钮，杯盖弹开。他单手喝水。",
+            "en": "A thumb presses the button. The lid flips up. He drinks one-handed."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 5,
+          "shot_size": {
+            "zh": "近景",
+            "en": "Tight"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "按钮、铰链和杯口始终可见。",
+            "en": "Button, hinge and spout stay in sight."
+          },
+          "sound": {
+            "zh": "弹扣声",
+            "en": "Latch click"
+          },
+          "ai_prompt": {
+            "zh": "蓝色翻盖杯侧面，拇指按键，盖子向后翻开，手腕抬起喝水，再放低露出整个杯身。",
+            "en": "Side view of the blue bottle. Thumb depresses the latch, lid swings back, wrist lifts for a sip then lowers to show the full bottle."
+          }
+        }
+      ]
+    }
+  ]
+}

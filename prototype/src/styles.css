@@ -130,6 +130,8 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r); color: var(--fg2); flex: none; }
 .icon-btn:hover { background: var(--bg2); color: var(--fg); }
 .icon-btn.on { color: var(--accent); }
+.idea-pin[aria-pressed=true], .pin-mark { color: var(--accent-ink); background: var(--accent); border-radius: var(--r); }
+.pin-mark { display: inline-flex; align-items: center; justify-content: center; padding: 3px; flex: none; }
 @media (pointer: coarse) { .btn { min-height: var(--tap); } .icon-btn { width: var(--tap); height: var(--tap); } }
 .input, .select, .textarea { width: 100%; background: var(--edit); border: 1px solid transparent; border-radius: var(--r); padding: 10px 12px; outline: none; font-size: 16px; }
 .input:focus, .textarea:focus, .select:focus { border-color: var(--accent); }
@@ -251,7 +253,8 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 .home-shortcut-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .home-shortcut-title { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-shortcut-foot svg { color: var(--fg3); flex: none; }
-@media (min-width: 900px) {
+.home-page { container: home / inline-size; }
+@container home (min-width: 792px) {
   .home-deck { --home-deck-h: 180px; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(320px, 1.45fr); gap: 16px; margin-top: 20px; align-items: start; }
   .home-deck > .home-shortcut { height: var(--home-deck-h); }
   .home-deck > .capture-box { grid-column: auto; margin-top: 0; height: var(--home-deck-h); display: flex; flex-direction: column; padding: 14px 16px 10px; }
@@ -259,7 +262,8 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
   .home-deck > .capture-box:has(.thumbs, audio, .voice-candidate) { height: auto; min-height: var(--home-deck-h); }
   .home-deck > .capture-box:has(.thumbs, audio, .voice-candidate) textarea { flex: 0 0 auto; min-height: 52px; max-height: 112px; }
 }
-@media (max-width: 767px) {
+@container home (max-width: 650px) {
+  .home-masthead .musepot-home-logo { height: min(36px, 19cqi); }
   .home-masthead { padding: 10px 0 14px; gap: 8px; }
   .home-masthead-main { gap: 6px; }
   .home-masthead-meta { position: static; width: 100%; justify-content: space-between; margin-top: 4px; }
@@ -269,9 +273,18 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
   .home-entry-glyph { width: 80px; height: 48px; }
   .home-shortcut-title { font-size: 15px; }
 }
+@container home (max-width: 305px) {
+  .home-shortcut-foot svg { display: none; }
+  .home-shortcut-title { text-align: center; font-size: 14px; white-space: normal; }
+  .home-shortcut-stage .home-entry-glyph { max-width: 100%; }
+}
+@container home (max-width: 255px) {
+  .home-deck { grid-template-columns: minmax(0, 1fr); }
+}
 .capture-box { background: var(--edit); border-radius: var(--r); padding: 14px 14px 8px; margin-top: 18px; }
 .capture-box textarea { font-size: 17px; min-height: 52px; }
-.capture-tools { display: flex; align-items: center; gap: 2px; margin-top: 6px; }
+.capture-box { container: capture / inline-size; min-width: 0; }
+.capture-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 6px; }
 .recent-projects { position: relative; container-type: inline-size; margin-top: 20px; }
 .resume-banner {
   position: relative; width: 100%; height: clamp(164px, 21cqi, 248px); display: flex; align-items: center;
@@ -348,11 +361,11 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 .voice-actions .icon-btn.on { color: var(--accent-ink); background: var(--accent); border-radius: var(--r); }
 .voice-pending, .voice-silent { font-size: 13px; margin-inline: 4px; }
 .voice-silent { opacity: .8; }
-@media (max-width: 480px) {
+@container capture (max-width: 400px) {
   .capture-tools:has(.voice-meter) > button:not(.voice-mic, .primary) { display: none; }
 }
 .capture-tools .muted { white-space: nowrap; }
-@media (max-width: 420px) {
+@container capture (max-width: 400px) {
   .capture-tools .draft-saved { display: none; }
 }
 

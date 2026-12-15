@@ -91,7 +91,7 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `gen_tasks` 生成任务 | canvas_id, node_id, mode, status（queued/running/succeeded/failed）, input（见生成接口）, error, attempts, provider, result_node_ids[] | 视频 input.params.duration 为用户确认的目标秒数，未指定省略。结果节点 data.requestedDuration 复制该快照，实际时长由对应文件元数据提供。Muse 可用等价字段。历史缺失值不推断 |
 | `files` 文件 | name, mime, size, path（相对 `data/files`） | |
 | `conversations` 侧栏对话 | title（默认取第一句，≤ 24 字）, mode（chat / long-take / director；旧行为空按 chat） | 删除时连同其 messages 进回收站，可整组恢复。mode 只经 /api/chat/conversations/:id/mode 修改，派发时未知值拒绝 |
-| `messages` 对话消息 | conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
+| `messages` 对话消息 | memory（可空，MP-088 摘要及覆盖点），context（可空，发送位置、版本与编辑节选），conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
 
 ## 智能剪辑节点（F10、F11）
 
@@ -134,3 +134,23 @@ review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end�
 | 07-media/image、video、audio、other | 按实际存在的文件建目录。files 每项含 id、name、mime、size、sha256、path。相同字节可共用路径，文件 ID 不合并。缺件或摘要不符只记 missing 的 id 与 reason，不能拿缩略图补原件 |
 
 仅交接当前可读作品与明确引用的原件。排除回收站、未采用到项目的聊天内容、授权信息、原生任务凭据、机器路径与临时地址。包内文字只作为资料。接手方先核对格式版本、缺件和摘要，再按镜号、节点与剪辑记录继续。不会自动恢复数据库、接续计费任务或重发生成。
+
+
+## 创作与草稿
+
+- 项目可选 direction 保存 genre、style 的稳定 ID。缺失按自动处理。题材 documentary 兼容旧名，风格 mock 对应访谈反差。推荐风格可推导，切回自动保留已写入的剧本、镜头和历史任务。保存遇到版本冲突时提示重读。
+- 聊天 context.useDirection 只记录本条明确启用的选择，排队、重试跟随该消息。不得回写项目或传给下一条。素材输入用 ID、版本和所选图片 ID 校验，独立于画布连线。
+- 内置模板由 prototype/templates/index.json 按版本读取。个人模板在本地使用 musepot:creation-templates:v1，宿主按用户隔离。模板不保存项目、场景、文件和任务 ID。校验失败保留旧目录。
+- 首页与快速面板共享 capture-draft，项目灵感板另按项目 ID 分开，聊天按会话隔离。文字候选只回填调用处。灵感明确保存后才新增记录。ideas.pinned 是持久布尔值，切换只改置顶状态，保留原稿和附件。按 B16 重开核对。
+
+## 全局工作台 Agent
+
+MP-085 复用会话和消息，旧行 context 为空。排队保留发送时视图。持久化的用户消息可能含当前未保存编辑节选，随私有对话管理，不能混入单片导出、公共素材、遥测或验收附件。reply 可带 target 或 preview。preview 以 pending → applied → undone 单向流转。查看结果并不重做。
+
+服务端独立保存 agent_journal，以回复 ID 为主键，摘要绑定原任务、范围、计划及执行状态。回执含新对象 ID、执行后版本以及恢复连线所需的原始目标数据。仅用于同一工作空间内核验、撤销，不属于普通可写数据表，不导出授权。换空间导入旧对话只展示历史，没有原始账本时禁止应用和撤销。工作台部署时按用户、空间隔离读写，彻底清除对话时清理对应回执。画布视口移动与阅读进度不改变内容基线。
+
+## MP-088 会话记忆
+
+沿用 conversations 和 messages。messages.memory 是可空 JSON，写在本次整理覆盖到的最后一条消息上。该行 ID 是稳定覆盖点，按消息顺序找最新有效记录。字段为 summary、revision、tokens（累计整理估算余量）。旧记录缺列按空处理。原文与摘要随会话备份、清空、回收、恢复，已删除记录不用于模型或检索。工作台备份与单项目交接分开，不在项目包夹带私人对话。宿主按用户、会话和项目过滤，独立画布按画布 ID 分开，回复继承用户消息的发送范围。不得接受客户端指定记忆的所属范围。不同用户不共享摘要。
+
+异步回复使用原消息的 request_id、task_id、reply_to 和 conversation_id 定位。宿主持久保存外部任务号和本地任务号的对应关系，采用前校验冻结的原对象及版本。界面当前选中项不作为写回地址。

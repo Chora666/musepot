@@ -25,7 +25,7 @@ const {checkTimeline}=await from('editing');
 const {longFor}=await import('../../prototype/shared/longVideo.ts');
 const read=id=>readFileSync(join(FILES_DIR,get('files',id).path));
 const hash=id=>digest(read(id));
-const shots=()=>list('shots').sort((a,b)=>a.sort-b.sort);
+const shots=()=>list('shots',{project_id:a.id}).sort((a,b)=>a.sort-b.sort);
 const original=i=>list('takes',{shot_id:shots()[i-1].id})[0].file;
 const count=table=>list(table).length;
 const rejected=(fn,status)=>{
@@ -160,7 +160,67 @@ const actions={
     return {frames:verify(cuts),rejected:[rejected(()=>verify([{...cuts[0],end:25},cuts[1]])),
       rejected(()=>verify([cuts[1]],24)),rejected(()=>verify(cuts,targetFrames+1))]};
   },
-  B11({seconds}){return {eligible:seconds.map(s=>longFor(s))};}
+  B11({seconds}){return {eligible:seconds.map(s=>longFor(s))};},
+  async B12({creationId}){
+    const {templateCatalog,readBuiltin,templatePath,templatePreview}=await import('../../prototype/shared/creationTemplates.ts');
+    const {appendCandidates}=await from('ai');
+    const load=file=>JSON.parse(readFileSync(new URL('../../prototype/templates/'+file,import.meta.url)));
+    const ready=templateCatalog.parse(load('index.json')).entries.filter(x=>x.status==='ready');
+    const before=['script_elements','shots','canvas_nodes'].map(count);
+    const preset=ready.map(x=>readBuiltin(x,load(templatePath(x)))).find(t=>t.id===creationId);
+    const {script,shots:cut}=templatePreview(preset,'zh').beats[0];
+    const delta=()=>['script_elements','shots','canvas_nodes'].map((table,i)=>count(table)-before[i]);
+    const previewOnly=delta().every(n=>n===0);
+    appendCandidates({project_id:b.id,kind:'script',items:[script[0]]});
+    appendCandidates({project_id:b.id,kind:'shots',items:[cut[0]]});
+    const line=list('script_elements',{project_id:b.id})[0], shot=list('shots',{project_id:b.id})[0];
+    return {ready:ready.length,revision:preset.revision,previewOnly,added:delta(),
+      matched:line.text===script[0].text&&shot.visual===cut[0].visual,seconds:shot.duration};
+  },
+  async B13({saveShot}){
+    const {writingAssets}=await from('ai');
+    const image=original(saveShot);
+    const asset=list('assets',{kind:'reference'}).find(r=>r.files.includes(image));
+    const ref={id:asset.id,version:asset.updated_at,image};
+    const {images}=await writingAssets([ref],true);
+    const rejected=[];
+    for(const [item,canRead] of [[{...ref,version:ref.version-1},true],[ref,false],[{...ref,image:original(1)},true]]){
+      try{await writingAssets([item],canRead);rejected.push(false);}
+      catch(e){if(e.status!==409)throw e;rejected.push(true);}
+    }
+    return {imageMatches:digest(Buffer.from(images[0].source.data,'base64'))===hash(image),rejected};
+  },
+  async B14({direction,creationId}){
+    const {resolveDirection}=await import('../../prototype/shared/direction.ts');
+    const prior=get('projects',a.id).direction;
+    patchRow('projects',b.id,{direction});
+    const value=get('projects',b.id).direction;
+    const script=resolveDirection(value,'','zh','script'),shot=resolveDirection(value,'','zh','shots');
+    return {isolated:JSON.stringify(prior)===JSON.stringify(get('projects',a.id).direction),
+      stored:[value.genre,value.style],stages:[!!(script.story&&script.staging&&!script.camera&&!script.visual),
+        !!(shot.visual&&shot.camera&&shot.sound&&!shot.story&&!shot.staging)],automatic:resolveDirection({},'','zh','shots',creationId).style};
+  },
+  async B15({prompts,directionTag,direction}){
+    const {directionIndex,directionSuggestion}=await import('../../prototype/shared/agentDirection.ts');
+    const {Location}=await import('../../prototype/shared/workspaceAgent.ts');
+    const context={page:'shots',lang:'zh',buttons:[],projectId:b.id};
+    const values=prompts.map(text=>directionSuggestion(text,get('projects',b.id).direction));
+    const chosen=Location.parse({...context,useDirection:values[0]}).useDirection;
+    const current=get('projects',b.id).direction;
+    return {catalog:['genre','style'].map(k=>directionIndex(k).length),tag:directionIndex(directionTag).map(x=>x.id),
+      suggestions:values.map(Boolean),once:[chosen.genre,chosen.style],nextEmpty:!Location.parse(context).useDirection,
+      invalidRejected:!Location.safeParse({...context,useDirection:{style:'unknown'}}).success,
+      unchanged:current.genre===direction.genre&&current.style===direction.style};
+  },
+  B16({ideaText}){
+    const before=count('ideas');
+    const {id}=insert('ideas',{text:ideaText,category:'故事'});
+    const pinned=[true,false].map(value=>{
+      patchRow('ideas',id,{pinned:value});
+      return get('ideas',id).pinned;
+    });
+    return {added:count('ideas')-before,pinned,textMatches:get('ideas',id).text===ideaText};
+  }
 };
 try{
   const report=await collect(p,{inspect,audit,observe:async(id,input,sample)=>({

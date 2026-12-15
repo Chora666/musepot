@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-003",
+  "category": "narrative",
+  "slug": "emotional",
+  "title": {
+    "zh": "情感短片",
+    "en": "Emotional short"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "adapted",
+    "author": "MusePot",
+    "sources": [
+      {
+        "url": "https://github.com/sonlovinbot-team/Muse-animated-short-film/blob/72561de52eb8e9ee240f5f79d0485e8d584912a8/references/02-story-and-script.md",
+        "revision": "72561de52eb8e9ee240f5f79d0485e8d584912a8",
+        "file": "references/02-story-and-script.md",
+        "license": "MIT",
+        "notice": "MIT License\n\nCopyright (c) 2026 Đặng Hữu Sơn (sonlovinbot)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "changes": "改写人物意愿、代价、逐段情绪和声音动机。示例独立创作，去除固定秒数和关键帧要求。"
+      }
+    ]
+  },
+  "summary": {
+    "zh": "把一段关系写进一个日常习惯。",
+    "en": "Reveal a relationship through a daily habit."
+  },
+  "rules": {
+    "writing": {
+      "zh": "先确定谁想靠近谁、难处和代价，再用一个小动作承载变化。",
+      "en": "Identify who seeks closeness, the obstacle and cost. Express the shift in a small gesture."
+    },
+    "framing": {
+      "zh": "用两人之间的空隙表现关系。",
+      "en": "Show the relationship through the gap between people."
+    },
+    "camera": {
+      "zh": "情绪转折时留在接收者脸上。",
+      "en": "Stay with the recipient at the turning point."
+    },
+    "sound": {
+      "zh": "让熟悉的旋律随人物态度改变。",
+      "en": "Let a familiar tune change with the relationship."
+    },
+    "editing": {
+      "zh": "等动作完成再切反应。",
+      "en": "Wait for the gesture to finish before cutting to the reaction."
+    },
+    "continuity": {
+      "zh": "沿用已确认的人物造型和环境，只改变关系中的距离。",
+      "en": "Carry approved character designs and setting across beats. Vary interpersonal distance."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "每段确定一种情绪和一个可见选择，对白尽量短。",
+      "en": "Give each beat an emotion and a visible choice. Keep lines short."
+    },
+    "shots": {
+      "zh": "按情绪变化拆镜，写清动作如何传给下一个人。",
+      "en": "Cut on emotional shifts and trace how one gesture reaches another person."
+    }
+  },
+  "checks": [
+    {
+      "zh": "拿掉配乐，还能看出关系改变吗？",
+      "en": "Is the change clear without music?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "闹别扭的父女在早餐摊分一把伞。",
+      "en": "After an argument a father and daughter share an umbrella at breakfast."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "用距离写僵局",
+        "en": "Use distance to show a standoff"
+      },
+      "script": [
+        {
+          "kind": "scene",
+          "text": {
+            "zh": "外景 早餐摊 雨天",
+            "en": "EXT. BREAKFAST STALL – RAIN"
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "女儿站在伞外，父亲哼到一半停住。",
+            "en": "His daughter stands outside the umbrella. He stops humming halfway through a tune."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "中景",
+            "en": "Medium"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "伞沿隔开两张侧脸。",
+            "en": "An umbrella rim separates two profiles."
+          },
+          "sound": {
+            "zh": "雨声和半句哼唱",
+            "en": "Rain and half a tune"
+          },
+          "ai_prompt": {
+            "zh": "水彩动画，灰雨里父亲撑红伞，右侧短发女儿离伞沿一步，二人背向彼此。",
+            "en": "Watercolor animation. In grey rain a father holds a red umbrella. His short-haired daughter stands one step to the right, facing away."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "用回应代替和解宣言",
+        "en": "Answer the gesture without explaining it"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "父亲把伞偏过去。女儿接上后半句，把他拉进来。",
+            "en": "He tilts the umbrella. She hums the missing notes and pulls him under."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 6,
+          "shot_size": {
+            "zh": "近景",
+            "en": "Tight"
+          },
+          "camera_move": {
+            "zh": "轻移",
+            "en": "Drift"
+          },
+          "visual": {
+            "zh": "女儿先抿嘴，接着伸手拉父亲的衣袖。",
+            "en": "She presses her lips together, then pulls his sleeve."
+          },
+          "sound": {
+            "zh": "雨打伞面，哼唱接续",
+            "en": "Rain hits the canopy. Humming resumes."
+          },
+          "ai_prompt": {
+            "zh": "水彩动画，红伞向右斜，镜头停在短发女儿脸上，她哼起歌，拉住父亲的袖口。",
+            "en": "Watercolor animation. The red canopy tips right. Hold on the short-haired daughter as she starts humming and tugs her father's cuff."
+          }
+        }
+      ]
+    }
+  ]
+}

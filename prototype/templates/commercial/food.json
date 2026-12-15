@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-010",
+  "category": "commercial",
+  "slug": "food",
+  "title": {
+    "zh": "美食广告",
+    "en": "Food ad"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "用声音、断面和热气表现口感。",
+    "en": "Convey texture through sound, a cross section and steam."
+  },
+  "rules": {
+    "writing": {
+      "zh": "只写一种主要质感及其形成过程。",
+      "en": "Trace one dominant texture and how it forms."
+    },
+    "framing": {
+      "zh": "侧逆光照出边缘，给热气留暗背景。",
+      "en": "Rim light the edge against a dark background for steam."
+    },
+    "camera": {
+      "zh": "动作前靠近，断开时保持稳定。",
+      "en": "Move in before the break and hold steady through it."
+    },
+    "sound": {
+      "zh": "突出加工声与第一声脆响的差异。",
+      "en": "Contrast preparation sounds with the first crack."
+    },
+    "editing": {
+      "zh": "在质地改变时切镜，留出观察断面的时间。",
+      "en": "Cut at a texture change and hold on the cross section."
+    },
+    "continuity": {
+      "zh": "切前切后核对焦斑、缺口与份量。",
+      "en": "Match browning, broken edges and portion size across cuts."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "按加工、变化、入口前一刻写，少用味觉形容词。",
+      "en": "Write the preparation, transformation and moment before tasting using sensory evidence."
+    },
+    "shots": {
+      "zh": "标明食物哪一面朝向镜头、声音落在哪一刻。",
+      "en": "Specify the side facing camera and the instant of each sound."
+    }
+  },
+  "checks": [
+    {
+      "zh": "脆响和裂纹是否同步？",
+      "en": "Does the crack coincide with the split?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一只锅贴从铁锅到露出薄脆的底。",
+      "en": "A potsticker leaves the pan and reveals its crisp base."
+    },
+    "aspect": "9:16"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "建立热度",
+        "en": "Establish heat"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "水汽散去，铲子探入锅贴底部。",
+            "en": "Steam thins and a spatula slips under a dumpling."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 3,
+          "shot_size": {
+            "zh": "近景",
+            "en": "Tight"
+          },
+          "camera_move": {
+            "zh": "推进",
+            "en": "Push in"
+          },
+          "visual": {
+            "zh": "铁锅里最后一点水收干。",
+            "en": "The last water evaporates in the pan."
+          },
+          "sound": {
+            "zh": "水沸声转成油响",
+            "en": "Bubbling turns to sizzling"
+          },
+          "ai_prompt": {
+            "zh": "暗背景侧逆光，推向一只五道褶的锅贴，水汽渐薄，铲子从左下探入。",
+            "en": "Rim light against darkness. Push toward a five-pleat dumpling as steam clears and a spatula slips in from lower left."
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "让质地发声",
+        "en": "Make texture audible"
+      },
+      "script": [
+        {
+          "kind": "action",
+          "text": {
+            "zh": "铲子翻起锅贴，筷尖轻压，金黄薄边裂开。",
+            "en": "The spatula tilts the dumpling. Chopsticks press and the golden edge cracks."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "大特写",
+            "en": "Extreme close-up"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "底部的薄脆断开，热气穿过裂缝。",
+            "en": "The crisp base splits and steam slips through."
+          },
+          "sound": {
+            "zh": "一声清脆断裂",
+            "en": "A single sharp crack"
+          },
+          "ai_prompt": {
+            "zh": "五褶锅贴在铲上转向镜头，金色锅巴朝前，筷尖压裂薄边，停在断面。",
+            "en": "The five-pleat dumpling tilts on the spatula, gold crust toward camera. A chopstick splits the edge. Hold on the fracture."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ export const TABLES = {
   idea_links: { a_id: 'text', b_id: 'text' },
   project_ideas: { project_id: 'text', idea_id: 'text', note: 'text' },
   series: { title: 'text', logline: 'text' },
-  projects: { series_id: 'text', title: 'text', type: 'text', stage: 'text', cover: 'text', overview: 'json', story: 'text', source_idea_id: 'text', last_opened_at: 'int', resume: 'json' },
+  projects: { direction: 'json', series_id: 'text', title: 'text', type: 'text', stage: 'text', cover: 'text', overview: 'json', story: 'text', source_idea_id: 'text', last_opened_at: 'int', resume: 'json' },
   story_versions: { project_id: 'text', story: 'text' },
   outline_nodes: { project_id: 'text', sort: 'real', title: 'text', location: 'text', characters: 'text', event: 'text', emotion: 'text', function: 'text', duration: 'real', idea_ids: 'json', collapsed: 'bool' },
   script_elements: { project_id: 'text', outline_id: 'text', sort: 'real', kind: 'text', text: 'text' },
@@ -23,7 +23,7 @@ export const TABLES = {
   files: { name: 'text', mime: 'text', size: 'int', path: 'text', sha256: 'text' },
   // 侧栏 Muse 对话：对话不按画布分开；消息里的引用是发送时的快照
   conversations: { title: 'text', mode: 'text' },
-  messages: { conversation_id: 'text', role: 'text', text: 'text', refs: 'json', status: 'text', stage: 'text', task_id: 'text', request_id: 'text', reply_to: 'text', reply: 'json', applied: 'json', error: 'text' },
+  messages: { memory: 'json', context: 'json', conversation_id: 'text', role: 'text', text: 'text', refs: 'json', status: 'text', stage: 'text', task_id: 'text', request_id: 'text', reply_to: 'text', reply: 'json', applied: 'json', error: 'text' },
 } as const satisfies Record<string, Record<string, ColType>>;
 
 export type TableName = keyof typeof TABLES;
@@ -42,7 +42,7 @@ export interface ResumePoint {
   tab: string; time: number; scene?: string; row?: string; field?: string; start?: number; end?: number;
   scroll?: number; focus?: boolean; canvas?: string; viewport?: Viewport; selected?: string[]; width?: number; height?: number;
 }
-export interface Project extends Base { series_id: string | null; title: string; type: string; stage: string; cover: string | null; overview: Overview; story: string; source_idea_id: string | null; last_opened_at: number | null; resume: ResumePoint | null }
+export interface Project extends Base { direction?: import('./direction').Direction | null; series_id: string | null; title: string; type: string; stage: string; cover: string | null; overview: Overview; story: string; source_idea_id: string | null; last_opened_at: number | null; resume: ResumePoint | null }
 export interface OutlineNode extends Base { project_id: string; sort: number; title: string; location: string; characters: string; event: string; emotion: string; function: string; duration: number | null; idea_ids: string[]; collapsed: boolean }
 export interface ScriptElement extends Base { project_id: string; outline_id: string | null; sort: number; kind: string; text: string }
 export interface Shot extends Base { title?: string; canvas_group?: {canvas_id:string; node_ids:string[]; output?:string} | null; studio?: import('./studio').Settings; chosen?: string | null; project_id: string; sort: number; duration: number | null; visual: string; shot_size: string; camera_move: string; action: string; dialogue: string; sound: string; music: string; transition: string; ai_prompt: string; note: string; sound_asset_ids: string[]; outline_id: string | null; review_token: string | null }
@@ -101,9 +101,10 @@ export interface ChatProposal {
 }
 export interface Conversation extends Base { title: string; mode: ChatMode | null }
 export interface ChatMessage extends Base {
+  context?: import('./workspaceAgent').Context | null;
   conversation_id: string; role: 'user' | 'muse'; text: string; refs: ChatRef[];
   status: 'pending' | 'running' | 'done' | 'failed'; stage: string | null; task_id: string | null;
-  request_id: string | null; reply_to: string | null; reply: { candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
+  request_id: string | null; reply_to: string | null; reply: { target?:import('./workspaceAgent').Target; preview?:import('./workspaceAgent').Preview; candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
   /** 候选序号 → 上画布后新建的节点 id（appliedNodeId），防止重复采用 */
   applied: Record<string, string>; error: string | null;
 }

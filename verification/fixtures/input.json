@@ -36,5 +36,18 @@
     10,
     11,
     25
-  ]
+  ],
+  "creationId": "CT-012",
+  "direction": {
+    "genre": "documentary",
+    "style": "mock"
+  },
+  "directionTag": "#style-still",
+  "prompts": [
+    "用悬疑刑侦，克制定机",
+    "不要悬疑刑侦",
+    "导出悬疑刑侦",
+    "伪纪录片，访谈反差"
+  ],
+  "ideaText": "雨夜那张票"
 }

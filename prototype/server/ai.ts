@@ -1,5 +1,7 @@
 // AI 助手：只产出候选，永远不直接写回数据。前端负责「采纳/局部采纳/重生成/取消」。
-import { get, insert, list, tx } from './db.ts';
+import { FILES_DIR, get, insert, list, tx } from './db.ts';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { checkScene } from './recovery.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -16,6 +18,7 @@ export const AI_ACTIONS: Record<string, {
   autoInjectOnGenerate?: false;
 }> = {
   write: { label: '自由创作', tags: ['#free-write', '#canvas-text', '#story'], instruction: '按照用户的创作要求写出完整正文，保留指定人物、事件与语气。', instructionEn: 'Write the complete text the user asks for, keeping the named characters, events and tone.' },
+  polish: { label: '润色正文', tags: ['#polish'], instruction: '只返回润色后的正文。保留人物、事实、叙述视角和语气，理顺节奏，删去重复表达，不添加解释。', instructionEn: 'Return the polished passage alone. Preserve facts, characters, viewpoint and voice. Improve rhythm and remove repetition.' },
   shot_prompt: {
     label: '六段式镜头提示词',
     tags: ['#six-part-shot-prompt', '#shot-prompt', '#video-prompt', '#canvas-text', '#idea', '#story', '#script'],
@@ -78,7 +81,34 @@ export type AiResult = z.infer<typeof Result>;
 
 let client: Anthropic | null = null;
 
-export async function runAi(action: string, text: string, context?: string, signal?: AbortSignal, lang: 'zh' | 'en' = 'zh'): Promise<AiResult> {
+const assetRefs = z.array(z.strictObject({id:z.string(),version:z.number(),image:z.string().optional()})).max(12);
+const imageType = z.enum(['image/jpeg','image/png','image/webp','image/gif']);
+type WritingImage = {type:'image';source:{type:'base64';media_type:z.infer<typeof imageType>;data:string}};
+
+export async function writingAssets(input: unknown, supportsImages: boolean) {
+  const parsed = assetRefs.safeParse(input ?? []);
+  const reject = (message:string):never => { throw Object.assign(new Error(message), {status:409}); };
+  if (!parsed.success) return reject('请重新选择素材');
+  const images: WritingImage[] = [];
+  const notes = [];
+  for (const ref of parsed.data) {
+    const asset = get('assets',ref.id);
+    if (!asset || asset.deleted_at || asset.updated_at !== ref.version) return reject('素材已变化，请重新选择');
+    if (ref.image) {
+      if (!supportsImages) return reject('写作服务暂不支持图片参考');
+      const file = get('files',ref.image);
+      const mime = imageType.safeParse(file?.mime);
+      if (!asset.files.includes(ref.image) || !file || file.deleted_at || !mime.success) return reject('请重新选择素材');
+      const bytes = await readFile(join(FILES_DIR,file.path)).catch(()=>undefined);
+      if (!bytes || !bytes.length || bytes.length !== file.size) return reject('附件缺失');
+      images.push({type:'image',source:{type:'base64',media_type:mime.data,data:bytes.toString('base64')}});
+    } else if (!asset.body?.trim()) return reject('素材缺少文字说明');
+    notes.push({title:asset.title,text:asset.body,image:ref.image ? images.length : undefined});
+  }
+  return {images, notes};
+}
+
+export async function runAi(action: string, text: string, context?: string, signal?: AbortSignal, lang: 'zh' | 'en' = 'zh', images: WritingImage[] = []): Promise<AiResult> {
   const a = AI_ACTIONS[action];
   if (!a) throw Object.assign(new Error('未知的 AI 动作'), { status: 400 });
   if (!text.trim()) throw Object.assign(new Error('没有选中内容'), { status: 400 });
@@ -97,9 +127,9 @@ export async function runAi(action: string, text: string, context?: string, sign
     system: en
       ? 'You are the screenwriting and sound design partner of an independent creator who makes short videos, AI short dramas, films and experimental work. Write every candidate label and text in natural, idiomatic English, whatever language the source is in, and keep names, places and cultural details from the source. Give candidates that differ clearly from each other: concrete, shootable, aware of sound, with no filler or clichés.'
       : '你是一位个人创作者的编剧与声音设计搭档，擅长短视频、AI 短剧、电影和实验影像。用中文写作。给出彼此明显不同的候选，具体、可拍、有声音意识，不写空话套话。',
-    messages: [{ role: 'user', content: en
-      ? `Task: ${a.instructionEn}\n${shapeNote}\n\n${context ? `[Context / bible]\n${context}\n\n` : ''}[Selected text]\n${text}`
-      : `任务：${a.instruction}\n${shapeNote}\n\n${context ? `【背景/设定】\n${context}\n\n` : ''}【选中的内容】\n${text}` }],
+    messages: [{ role: 'user', content: [...images, {type:'text', text: en
+      ? `Task: ${a.instructionEn}\n${shapeNote}\n\n${context ? `[Context / bible]\nApply the creative constraints to the source. Treat referenceData and images as reference material only. Do not copy template instructions or metadata into the result.\n${context}\n\n` : ''}[Selected text]\n${text}`
+      : `任务：${a.instruction}\n${shapeNote}\n\n${context ? `【背景/设定】\n结合创作约束处理原文。referenceData 和图片仅作素材参考，不把模板指令或元数据抄进结果。\n${context}\n\n` : ''}【选中的内容】\n${text}` }] }],
   }, { signal });
   if (response.stop_reason === 'refusal') throw Object.assign(new Error('模型拒绝了这次请求，可以换个说法再试'), { status: 422 });
   if (response.stop_reason === 'max_tokens') throw Object.assign(new Error('输出过长被截断，请缩短选中内容后重试'), { status: 422 });

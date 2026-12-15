@@ -7,6 +7,7 @@ import { nav, useRoute, setQuery } from './router';
 import { LongSwitch } from './LongVideo';
 import { longFor } from '../shared/longVideo';
 import { DurationInput, VideoDuration } from './DurationInput';
+import { TemplateButton } from './TemplateButton';
 import { canvasMedia, type Media } from '../shared/canvasInputs';
 import { Dialog, Review, ShotRename, Versions, src, useTakes } from './Takes';
 import { aspects, shotSpec, suggest, number, roles, issue, type Settings, type Role, type Analysis } from '../shared/studio';
@@ -236,7 +237,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
         {longVideo?t('长视频'):prefs.target!=null?(prefs.target?tn('{n} 秒',Number(prefs.target)):t('自动')):<Icon name="timer" size={17}/>}</button>}</>:<button className="v-summary" onClick={toggle}>
         {t(spec.video?'视频':'图片')} · {spec.aspect}{spec.video&&prefs.target!=null?' · '+(prefs.target?tn('{n} 秒',Number(prefs.target)):t('自动')):''}
       </button>}
-      <button className={'btn '+(open?'primary':'line')} disabled={pending} onClick={review}>
+      <button className={'btn '+(open?'primary':'line')} data-agent-action={open?'shotGenerate':undefined} data-reason={pending?'running':''} disabled={pending} onClick={review}>
         {pending?<span className="spinner" aria-hidden="true"/>:<Icon name={failed?'refresh':'ai'} size={17}/>}
         {t(pending?history.find(x=>x.status==='running')?.stage||'生成中':failed?'重试':spec.video?'生成视频':'生成图片')}</button>
     </div>
@@ -302,6 +303,7 @@ export function Studio(props:Props) {
         onChange={scene=>setQuery({scene:scene||null,at:null,resume:null})}/>
       <span className="sub">{tn('{n} 镜', rows.length)} · {tn('{n} 秒', Number(rows.reduce((n,x)=>n+(x.duration||0),0).toFixed(2)))}</span>
       <div className="grow"/>
+      <TemplateButton projectId={p.id} scene={scene || undefined} compact />
       <button className="btn line" onClick={add}><Icon name="plus" size={17}/>{t('加一镜')}</button>
     </div>
     <div className="v-grid">{rows.map((row,i)=><ShotCard key={row.id} {...props} row={row} all={all} takes={takes} open={current===row.id}

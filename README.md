@@ -38,6 +38,10 @@ These recordings use the local prototype with simulated Muse replies, video gene
 
 ### Agent on the canvas
 
+Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
+
+Ask Muse why a control is disabled on your current page, or ask it to arrange adopted video shots in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
+
 > Suggest two camera angles.
 
 Select the platform still and press `M` to ask Muse. Like the idea of filming a reflection from ground level? Click **+** or drag the suggestion onto the [canvas](docs/showcase/en-canvas.png). Muse creates a text card and connects it to the still. The other idea stays in the conversation. One undo removes the card and its connection.
@@ -66,6 +70,9 @@ Connect two existing clips to an **Edit node** and describe the cut. Once you co
 
 ## From a first idea to the next scene
 
+- **[AI assistant](screenshots/en/desktop/writing.png)** · Tap the sparkles in a quick note or chat to browse all 16 actions. Try “Polish text”. The result stays in your draft until you save or send it.
+- **[Creative templates](screenshots/en/desktop/template.png)** · Choose from 12 templates in the script, storyboard or Agent. Load a script and append the shots you want. Confirm video generation to put them on the canvas.
+- **[Genre and direction](screenshots/en/mobile/direction.png)** · Set a project’s genre and camera style from the storyboard or canvas. To try a handheld look for one message, accept the Agent’s suggestion for that message alone.
 - **Ideas** · Save “a ticket with no date” once. Turn it into a scene from the project board or ask Muse to draft a six-part shot prompt.
 - **Outline and script** · Link the station scene in the outline to its screenplay heading. Jump to the dialogue “Will you come back?” and filter the storyboard by scene.
 - **Characters and series bible** · Record Xiaoyu’s short hair and yellow raincoat in the series bible. Each episode inherits those details and keeps its own additions separate.
@@ -94,6 +101,8 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 </details>
 
 ## Set up MusePot in Muse
+
+Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. The percentage counts verified steps. After handover, open the studio directly.
 
 Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the link, attach the full handoff ZIP for the same revision.
 

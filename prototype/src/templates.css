@@ -1,0 +1,26 @@
+.ct-library { border:0; margin:0; padding:12px 0 0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; overflow-wrap:anywhere }
+.ct-library [role=alert] { color:var(--danger) }
+.ct-library .select { max-width:100%; justify-self:start }
+.ct-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 8px }
+.ct-groups section { grid-column:span 2 }
+.ct-groups section:has(.ct-grid > :nth-child(2):last-child) { grid-column:span 1 }
+.ct-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:8px; margin-top:4px }
+.ct-grid button { display:flex; flex-direction:column; justify-content:space-between; align-items:start; text-align:left; gap:6px; border:1px solid var(--line); background:var(--bg); border-radius:var(--r); padding:12px }
+.ct-grid button:is(:hover,:focus-visible) { border-color:var(--accent); color:var(--accent) }
+.ct-grid .sub { font-size:12px; line-height:1.5 }
+.ct-library .textarea { width:100%; max-width:none }
+.ct-tools .btn.line { border-color:var(--ps-border-strong) }
+.ct-actions { margin-left:auto }
+@media(max-width:480px) {
+  .ct-tools .btn, .ct-actions { flex-grow:1 }
+}
+.ct-section { border-top:1px solid var(--line); min-width:0 }
+.ct-section summary { cursor:pointer; padding:10px 0 }
+.ct-file { position:relative; justify-self:start; overflow:hidden }
+.ct-file input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer }
+.ct-file:focus-within { outline:2px solid var(--accent) }
+@media(max-width:767px) {
+  .ct-groups { display:flex; flex-direction:column }
+  .ct-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ct-grid button { padding:9px; font-size:14px }
+}

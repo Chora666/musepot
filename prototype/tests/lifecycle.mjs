@@ -73,10 +73,11 @@ test('F8 根据成片实际使用的连线追踪变化，循环不扩散至无�
   assert.equal(changedInputs(cards,media,takes).size,0);
 });
 
-for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
-  test('L1–L3 首屏、暖导航、断网重试 '+width,async t=>{
+for(const locale of ['zh-CN','en-US'])for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
+  test('L1–L3 首屏、暖导航、断网重试 '+locale+' '+width,async t=>{
+    const zh=locale==='zh-CN';
     const browser=await engine.launch();t.after(()=>browser.close());
-    const p=await browser.newPage({viewport:{width,height},locale:'zh-CN',isMobile:width<500,hasTouch:width<500});
+    const p=await browser.newPage({viewport:{width,height},locale,isMobile:width<500,hasTouch:width<500});
     p.setDefaultTimeout(5000);
     if(width<500)await p.addInitScript(()=>localStorage.setItem('musepot-skin','"darkroom"'));
     let release,reads=0;
@@ -86,9 +87,10 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
     const launch=p.locator('.studio-opening');
     await launch.waitFor();
     assert.equal(await launch.locator('.mood-cooking').count(),1);
+    assert.equal(await launch.getByRole('status',{name:zh?'正在打开工作台…':'Opening your studio…'}).innerText(),zh?'烹饪中…':'Cooking…');
     assert.equal(await p.locator('html').getAttribute('data-musepot'),width<500?'darkroom':'paper');
     await p.waitForTimeout(230);
-    if(process.env.REFERENCE)await p.screenshot({path:'../screenshots/'+(width<500?'mobile':'desktop')+'/startup.png',animations:'disabled'});
+    if(process.env.REFERENCE)await p.screenshot({path:'../screenshots/'+(zh?'':'en/')+(width<500?'mobile':'desktop')+'/startup.png',animations:'disabled'});
     release();await p.locator('.app').waitFor();
     assert.equal(reads,1);
     await p.evaluate(()=>{location.hash='/projects';});
@@ -98,7 +100,18 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
     await p.route('**/api/t/projects',route=>route.abort(),{times:1});
     await p.reload();
     await launch.getByRole('alert').waitFor();assert.equal(await launch.locator('.musepot-svg').count(),0);
-    await launch.getByRole('button',{name:'重试'}).click();
+    assert.doesNotMatch(await launch.innerText(),/烹饪|Cooking/);
+    await launch.getByRole('button',{name:zh?'重试':'Retry'}).click();
+    await p.locator('.app').waitFor();
+
+    const canvas=insert('canvases',{title:'回到画布'});
+    const hold=new Promise(r=>release=r);
+    await p.route('**/api/t/canvases/'+canvas.id,async route=>{await hold;await route.continue();});
+    await p.goto(root+'/#/canvas/'+canvas.id);
+    await p.reload();
+    try {
+      await launch.getByText(zh?'正在恢复画布…':'Restoring your canvas…',{exact:true}).waitFor();
+    } finally {release();}
     await p.locator('.app').waitFor();
   });
 }

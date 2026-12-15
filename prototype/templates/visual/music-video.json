@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "id": "CT-008",
+  "category": "visual",
+  "slug": "music-video",
+  "title": {
+    "zh": "音乐 MV",
+    "en": "Music video"
+  },
+  "revision": 1,
+  "origin": {
+    "kind": "original",
+    "author": "MusePot"
+  },
+  "summary": {
+    "zh": "让重复的画面随乐句变化。",
+    "en": "Change a repeated image with the musical phrase."
+  },
+  "rules": {
+    "writing": {
+      "zh": "给主歌和副歌各一个动作动词。",
+      "en": "Choose a distinct verb for verse and chorus."
+    },
+    "framing": {
+      "zh": "先收紧空间，在强拍放开。",
+      "en": "Compress the space and release it on a downbeat."
+    },
+    "camera": {
+      "zh": "速度变化只跟随乐句转折。",
+      "en": "Change camera speed at phrase boundaries."
+    },
+    "sound": {
+      "zh": "标注拍速、拍号和每段小节数。",
+      "en": "Specify tempo, meter and bars per section."
+    },
+    "editing": {
+      "zh": "根据节拍计算秒数，留一次反拍。",
+      "en": "Calculate seconds from beats and leave one offbeat accent."
+    },
+    "continuity": {
+      "zh": "重复段保留一个固定的视觉标记。",
+      "en": "Keep one visual marker through repeated phrases."
+    }
+  },
+  "instructions": {
+    "script": {
+      "zh": "按乐段写动作和颜色变化，不代写现有歌词。",
+      "en": "Write motion and color by section without quoting existing lyrics."
+    },
+    "shots": {
+      "zh": "每镜给拍数与时长，未知拍速时标明估算。",
+      "en": "Give beats and seconds per shot. Flag an assumed tempo."
+    }
+  },
+  "checks": [
+    {
+      "zh": "镜头总秒数和小节数相符吗？",
+      "en": "Does the running time match the bars?"
+    }
+  ],
+  "example": {
+    "premise": {
+      "zh": "一双红鞋把洗衣房变成舞台。",
+      "en": "Red shoes turn a laundromat into a stage."
+    },
+    "aspect": "16:9"
+  },
+  "beats": [
+    {
+      "goal": {
+        "zh": "在主歌积累节奏",
+        "en": "Build pulse in the verse"
+      },
+      "script": [
+        {
+          "kind": "music",
+          "text": {
+            "zh": "120 BPM，四四拍，两小节主歌。",
+            "en": "120 BPM, 4/4, two bars of verse."
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "红鞋随滚筒轻点，最后半拍抬脚。",
+            "en": "Red shoes tap with the drum and lift on the last upbeat."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "特写",
+            "en": "Close-up"
+          },
+          "camera_move": {
+            "zh": "固定",
+            "en": "Locked"
+          },
+          "visual": {
+            "zh": "红鞋在圆形滚筒前打拍子。",
+            "en": "Red shoes mark time in front of a round washer."
+          },
+          "sound": {
+            "zh": "鞋底点地",
+            "en": "Sole taps"
+          },
+          "ai_prompt": {
+            "zh": "低机位看红鞋，蓝色洗衣房里滚筒匀转，八拍内脚尖轻点，最后半拍抬脚。",
+            "en": "Low view of red shoes below a spinning washer in blue light. Tap for eight beats, lifting on the last upbeat."
+          },
+          "music": {
+            "zh": "120 BPM，底鼓八拍",
+            "en": "120 BPM, eight beats of kick"
+          }
+        }
+      ]
+    },
+    {
+      "goal": {
+        "zh": "在副歌释放空间",
+        "en": "Open up on the chorus"
+      },
+      "script": [
+        {
+          "kind": "music",
+          "text": {
+            "zh": "副歌两小节，贝斯加入。",
+            "en": "Two bars of chorus. Bass enters."
+          }
+        },
+        {
+          "kind": "action",
+          "text": {
+            "zh": "第一拍落脚，舞者在成排滚筒间旋转。",
+            "en": "On beat one the foot lands and the dancer spins between rows of washers."
+          }
+        }
+      ],
+      "shots": [
+        {
+          "duration": 4,
+          "shot_size": {
+            "zh": "全景",
+            "en": "Wide"
+          },
+          "camera_move": {
+            "zh": "快速拉远",
+            "en": "Fast pullback"
+          },
+          "visual": {
+            "zh": "滚筒灯随舞步依次亮起。",
+            "en": "Washer lights come on in step."
+          },
+          "sound": {
+            "zh": "第一拍重踏",
+            "en": "Stomp on one"
+          },
+          "ai_prompt": {
+            "zh": "红鞋落地即拉远，八拍展示舞者转身，洗衣机圆灯逐排亮起，终拍定住。",
+            "en": "Pull back on the red shoe landing. Over eight beats the dancer spins, circular lights ripple down the row and the dancer freezes on the last beat."
+          },
+          "music": {
+            "zh": "同速八拍，贝斯入场",
+            "en": "Eight beats at the same tempo with bass"
+          }
+        }
+      ]
+    }
+  ]
+}

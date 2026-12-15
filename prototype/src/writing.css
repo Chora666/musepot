@@ -1,0 +1,33 @@
+.writing-rail {flex:1; min-width:0; gap:4px}
+.writing-chip {display:flex; align-items:center; flex:none; gap:6px; height:36px; border-radius:var(--r); padding:3px 7px; background:var(--edit); font-size:13px}
+.writing-chip img {width:26px;height:26px;object-fit:cover;border-radius:var(--r)}
+.writing-chip span,.writing-options :is(b,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.writing-chip span {max-width:112px}
+.writing-options {max-height:52dvh;overflow-y:auto}
+.writing-options button {display:grid;grid-template-columns:44px minmax(0,1fr) 22px;gap:12px;align-items:center;text-align:left;width:100%;padding:8px;border-radius:var(--r)}
+.writing-options button:hover,.writing-options [aria-pressed=true] {background:var(--edit);color:var(--accent)}
+.writing-options img {width:44px;height:44px;object-fit:cover;border-radius:var(--r)}
+.writing-options small {color:var(--fg2)}
+.writing-prompt {margin-top:10px;padding:10px 12px 4px;background:var(--edit);border:1px solid var(--line);border-radius:var(--r)}
+.writing-prompt:focus-within {border-color:var(--accent)}
+.writing-prompt textarea.plain {display:block;max-width:none;min-height:78px;max-height:max(90px,28dvh);font-size:16px;line-height:1.55;field-sizing:content;overflow-y:auto}
+.writing-prompt textarea::placeholder {color:var(--fg2);opacity:1}
+.writing-prompt .writing-rail {margin-left:-6px}
+.writing-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.writing-actions .btn {padding:5px 6px;min-height:44px;background:var(--edit);white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+.writing-actions .btn:disabled {opacity:.72}
+.writing-actions .btn:hover:not(:disabled),.writing-actions .btn.line {color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
+@media (max-width:680px) {
+  .writing-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.writing-groups {gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:8px 0}
+.writing-groups button {padding:8px 12px;color:var(--fg2);min-height:40px}
+.writing-groups [aria-pressed=true] {color:var(--fg);box-shadow:inset 0 -2px var(--accent)}
+@media (max-width:480px) {
+  .row.writing-groups {justify-content:space-between;gap:0}
+  .writing-groups button {padding-inline:4px;font-size:14px;min-height:44px;min-width:44px}
+}
+.text-composer .open-assistant {margin-left:auto;white-space:nowrap}
+.text-composer .gen-fields {min-height:0}
+.text-composer .gen-fields .composer-text {min-height:0;flex:1}
+.text-composer.node-composer {overflow-y:auto}

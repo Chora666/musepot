@@ -1,13 +1,15 @@
 import { t, tn, locale, getLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '../Studio';
+import { DirectionPicker } from '../DirectionPicker';
 import { DurationInput } from '../DurationInput';
 import { position, resumeLink, resumeLabel, shotsLink, useProjectPosition } from '../resume';
 import { useDraft, flushAll } from '../drafts';
 import { api, db, fileUrl, invalidate, q, run, uploadFile, useQuery } from '../api';
 import { nav, useRoute } from '../router';
 import { AutoText, Icon, MoreButton, Select, showMenu, Sheet, useLocal } from '../ui';
-import { openAi, type AiApply } from '../ai';
+import { openAi, appendStructured } from '../ai';
+import { TemplateButton } from '../TemplateButton';
 import { pickIdea, toCanvas } from '../pickers';
 import { CaptureButton, QuickCapture } from './QuickCapture';
 import { DownloadButton } from '../DownloadButton';
@@ -21,16 +23,6 @@ import type { Asset, Canvas, BibleEntry, Idea, OutlineNode, Project, ProjectIdea
 const WRITING = [['script', '剧本'], ['story', '故事'], ['outline', '大纲']] as const;
 const MATERIALS = [['overview', '概览'], ['board', '灵感板'], ['bible', '设定']] as const;
 const TABS = [['shots', '分镜'], ['canvases', '画布'], ['script', '写作'], ['overview', '资料']] as const;
-
-/** 把 AI 结构化候选追加为大纲/分镜/剧本行 */
-async function appendStructured(projectId: string, r: AiApply, scene?: string) {
-  if (r.kind === 'text') return;
-  const table = r.kind === 'outline' ? 'outline_nodes' : r.kind === 'shots' ? 'shots' : 'script_elements';
-  if (!await flushAll()) throw new Error('请先处理未保存的草稿');
-  await api('/api/ai/append', { body: { ...r, project_id: projectId, outline_id: scene } });
-  invalidate(`/api/t/${table}`);
-  nav(`/projects/${projectId}/${r.kind === 'outline' ? 'outline' : 'script'}${r.kind === 'shots' ? '?mode=shots' + (scene ? '&scene=' + encodeURIComponent(scene) : '') : ''}`);
-}
 
 function ProjectHome({ p }: { p: Project }) {
   const base = '/projects/' + p.id;
@@ -113,10 +105,11 @@ export function ProjectPage({ id, tab }: { id: string; tab: string }) {
         {home ? <h1 className="h2 grow ellipsis">{p.title}</h1> : tab==='overview' ?
           <input className="plain grow" value={p.title} onChange={(e) => edit({ title: e.target.value })} onBlur={() => { if (!p.title.trim()) edit({ title: t('未命名项目') }); }} aria-label={t('项目名')} /> :
           <button className="ellipsis grow" title={t('项目首页')} onClick={()=>nav('/projects/'+id,true)}>{p.title}</button>}
+        {shotsMode&&<DirectionPicker key={id} pid={id} text="" badge/>}
         <CaptureButton />
         {!shotsMode && !home && tab !== 'canvases' &&
           <button className="icon-btn" aria-label={t('上画布')} title={t('上画布')} onClick={() => toCanvas({ source: 'project', id })}><Icon name="canvas" /></button>}
-        <button className="icon-btn" aria-label={t('项目菜单')} onClick={()=>setMenu(true)}><Icon name="more" /></button>
+        <button className="icon-btn" data-agent-action="projectMenu" aria-label={t('项目菜单')} onClick={()=>setMenu(true)}><Icon name="more" /></button>
       </div>
       {renaming && <RenameProject project={renaming} close={() => setRenaming(null)} />}
       <Sheet open={menu} onClose={()=>setMenu(false)}>
@@ -419,13 +412,13 @@ function FreeScript({ p, scenes }: { p: Project; scenes: OutlineNode[] }) {
   return (
     <div className="writer">
       {rows.map((el, i) => <ScriptEl scenes={scenes} key={el.id} el={el} autoFocus={focusId === el.id} onEnter={() => insertAfter(i, NEXT_KIND[el.kind] ?? 'action')} onRemove={() => { setFocusId(rows[i - 1]?.id ?? null); void db.remove('script_elements', el.id, '已删除元素'); }} projectId={p.id} />)}
-      <div className="row script-add">
+      <div className="row wrap script-add">
+        <TemplateButton projectId={p.id} />
         {SCRIPT_KINDS.slice(0,4).map(([k, l]) => <button key={k} className="btn" onClick={() => insertAfter(rows.length - 1, k)}><Icon name="plus" size={14} />{t(l)}</button>)}
         <MoreButton label={t('更多剧本元素')} items={()=>SCRIPT_KINDS.slice(4).map(([k,label])=>({label,fn:()=>insertAfter(rows.length-1,k)}))} />
-        <button className="icon-btn" title={t('AI 润色（含六段式镜头提示词）')} aria-label={t('AI 润色')} disabled={!rows.some(r => r.text.trim())} onClick={() => openAi({
+        <button className="icon-btn" title={t('AI 助手')} aria-label={t('AI 助手')} onClick={() => openAi({
           text: rows.map(r => r.text).filter(Boolean).join('\n'),
           projectId: p.id,
-          action: 'shot_prompt',
           structured: true,
           modes: ['new-idea', 'copy'],
           onApply: (r) => (r.kind !== 'text' ? appendStructured(p.id, r) : undefined),
