@@ -1,0 +1,1221 @@
+{
+  "version": "1.0.0",
+  "target": "",
+  "build": "",
+  "effective": false,
+  "private": false,
+  "rounds": [
+    {
+      "round": 0,
+      "name": "读取和隔离",
+      "build": "",
+      "records": "",
+      "evidence": "",
+      "next": "",
+      "repoSync": "",
+      "changes": "",
+      "commit": ""
+    },
+    {
+      "round": 1,
+      "name": "从空库到画布",
+      "build": "",
+      "records": "",
+      "evidence": "",
+      "next": "",
+      "repoSync": "",
+      "changes": "",
+      "commit": ""
+    },
+    {
+      "round": 2,
+      "name": "完整创作与恢复",
+      "build": "",
+      "records": "",
+      "evidence": "",
+      "next": "",
+      "repoSync": "",
+      "changes": "",
+      "commit": ""
+    },
+    {
+      "round": 3,
+      "name": "生成与媒体",
+      "build": "",
+      "records": "",
+      "evidence": "",
+      "next": "",
+      "repoSync": "",
+      "changes": "",
+      "commit": ""
+    },
+    {
+      "round": 4,
+      "name": "交付前复核",
+      "build": "",
+      "records": "",
+      "evidence": "",
+      "next": "",
+      "repoSync": "",
+      "changes": "",
+      "commit": ""
+    }
+  ],
+  "progress": [],
+  "checks": [
+    {
+      "id": "T1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T6",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T7",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T8",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T9",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "durationVerified": false,
+      "mismatchVerified": false
+    },
+    {
+      "id": "T10-image",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "authorized": false,
+      "dispatchCount": null,
+      "mediaVerified": false,
+      "nativeTask": false
+    },
+    {
+      "id": "T10-video",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "durationMode": "",
+      "requestedSeconds": null,
+      "sentSeconds": null,
+      "actualSeconds": null,
+      "authorized": false,
+      "dispatchCount": null,
+      "mediaVerified": false,
+      "nativeTask": false
+    },
+    {
+      "id": "T11",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "T12",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "desktopShareOpened": null,
+      "desktopSaved": false,
+      "macSaved": false,
+      "macFilesPerSave": null,
+      "phoneSaved": false
+    },
+    {
+      "id": "T13",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "editVerified": false,
+      "typesVerified": false
+    },
+    {
+      "id": "T14",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "cancelVerified": false,
+      "extendVerified": false,
+      "undoVerified": false
+    },
+    {
+      "id": "T15",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "workspaceName": "",
+      "productCopyVerified": false
+    },
+    {
+      "id": "T16",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "authorized": false,
+      "nativeTask": false,
+      "singleConfirmation": false,
+      "reviewVerified": false,
+      "mediaVerified": false,
+      "writebackVerified": false,
+      "segments": null,
+      "targetFrames": null,
+      "actualFrames": null
+    },
+    {
+      "id": "T17",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "dispatchCount": null,
+      "queueVerified": false,
+      "snapshotVerified": false,
+      "applyVerified": false,
+      "checkVerified": false
+    },
+    {
+      "id": "T18",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "confirmCount": null,
+      "dispatchCount": null,
+      "rulesVerified": false,
+      "cancelVerified": false,
+      "repeatVerified": false,
+      "filmApplyVerified": false
+    },
+    {
+      "id": "F1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F6",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "F7",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "storyboard": false,
+      "canvas": false,
+      "quick": false,
+      "modesVerified": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "V1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "V2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "V3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false
+    },
+    {
+      "id": "V4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "layoutVerified": false,
+      "fieldsVerified": false,
+      "focusVerified": false
+    },
+    {
+      "id": "V5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "S1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "S2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "S3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "S4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "S5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "P1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "samplesMs": []
+    },
+    {
+      "id": "P2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "samplesMs": []
+    },
+    {
+      "id": "P3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "panFps": [],
+      "pinchFps": [],
+      "dragFps": [],
+      "shortestRunSec": null,
+      "longestPauseMs": null
+    },
+    {
+      "id": "P4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "P5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "P6",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "fileBytes": null,
+      "coldReadyMs": null,
+      "coldRequests": null,
+      "warmRequests": null
+    },
+    {
+      "id": "LV1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV6",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null
+    },
+    {
+      "id": "LV7",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV8",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV9",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV10",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV11",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV12",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV13",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV14",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV15",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV16",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV17",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV18",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV19",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "LV20",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "skillVersion": "",
+      "dispatchCount": null,
+      "blockedEvidence": "",
+      "controlEvidence": ""
+    },
+    {
+      "id": "desktop/home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/ideas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/idea-detail.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/projects.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/overview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/board.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/story.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/outline.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/script.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/bible.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/library.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/canvases.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/canvas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/connections.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/extend.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/inspector.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/confirm.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/video.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/video-preview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/long-video.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/long-director.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/long-auto.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/darkroom.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/muse.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/muse-gen.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/ideas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/idea-detail.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/projects.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/overview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/board.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/story.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/outline.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/script.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/bible.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/library.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/canvases.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/canvas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/connections.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/extend.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/inspector.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/confirm.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/video.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/video-preview.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/long-video.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/long-director.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/long-auto.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/darkroom.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/muse.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/muse-gen.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "interactions/context.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "interactions/adopt.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "interactions/source.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/canvas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/home.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/shots.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/canvas.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    }
+  ]
+}

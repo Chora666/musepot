@@ -1,0 +1,77 @@
+.generation-setting,.video-duration {
+  display:inline-flex;align-items:center;flex:none;color:var(--fg2);font-size:14px;
+  min-height:44px;font-variant-numeric:tabular-nums
+}
+.generation-setting {padding-inline:6px;white-space:nowrap}
+.generation-choice {position:relative;display:inline-flex;align-items:center;flex:none;color:var(--fg)}
+.generation-choice select {
+  appearance:none;cursor:pointer;background:transparent;border:0;border-radius:var(--r);
+  color:inherit;font:inherit;font-size:14px;letter-spacing:0;font-variant-numeric:tabular-nums;
+  height:44px;padding:0 23px 0 7px
+}
+.generation-choice option {background:var(--bg);color:var(--fg)}
+.generation-choice svg {position:absolute;right:5px;color:var(--fg2);pointer-events:none}
+.generation-choice:hover select {background:var(--edit)}
+.generation-choice:focus-within svg {color:var(--accent)}
+.composer-controls .generation-choice + .generation-choice:before,
+.composer-controls .video-duration:before {
+  content:"";height:14px;width:1px;background:var(--line);margin-right:5px
+}
+.video-duration {gap:3px}
+.video-duration input.plain.duration {
+  width:44px;text-align:right;font-size:16px;background:transparent;
+  color:var(--fg);border:none;box-shadow:none;padding:0;min-height:40px
+}
+.video-duration button {
+  display:grid;place-items:center;width:30px;height:22px;min-height:0;
+  border-radius:var(--r);color:var(--fg);touch-action:manipulation
+}
+.video-duration button:disabled {opacity:.32}
+.video-duration button:enabled:hover {background:var(--edit);color:var(--accent)}
+@media(max-width:540px){
+  .generation-setting {padding-inline:3px}
+  .generation-choice select {padding-left:4px;padding-right:25px}
+  .video-duration button {width:36px}
+}
+.lv-toggle:disabled[aria-checked=true] {opacity:1;color:var(--fg);cursor:default}
+.lv {border-top:1px solid var(--line);padding-top:10px}
+.lv-toggle,.lv label,.lv summary {display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.lv summary {display:list-item;line-height:44px}
+.lv-toggle {flex:none;gap:6px;white-space:nowrap;font-size:14px;color:var(--fg)}
+.lv-toggle:disabled {color:var(--fg3);opacity:.55;cursor:not-allowed}
+.composer-controls:has(.lv-toggle),.v-line:has(.lv-toggle) {flex-wrap:wrap;row-gap:0}
+@media(max-width:540px){
+  .composer-controls .lv-toggle {order:1}
+  .composer-controls:has(.lv-toggle) .video-duration {margin-left:auto}
+  .composer-controls:has(.lv-toggle) .video-duration:before {display:none}
+  .composer-controls:has(.lv-toggle) .run-generation {order:2}
+  .composer-controls:has(.lv-toggle) .lv-toggle {padding-left:4px}
+  .composer-controls:has(.lv-toggle)::after {content:"";flex-basis:100%}
+}
+.lv-toggle i {width:38px;border-radius:var(--r);padding:2px;background:var(--edit);border:1px solid var(--line);transition:background-color 120ms ease,border-color 120ms ease}
+.lv-toggle i:before {content:"";display:block;width:14px;height:14px;border-radius:var(--r);background:var(--fg3);transition:transform 120ms steps(2),background-color 120ms ease}
+.lv-toggle[aria-checked=true] i {background:var(--ps-pill-bg,var(--edit));border-color:var(--ps-pill-border,var(--accent))}
+.lv-toggle[aria-checked=true] i:before {transform:translateX(18px);background:var(--accent)}
+.composer-controls .lv-toggle {margin-left:6px;color:var(--fg);gap:8px}
+.composer-controls .lv-toggle i {width:32px;padding:2px}
+.composer-controls .lv-toggle i:before {width:12px;height:12px}
+.composer-controls .lv-toggle[aria-checked=true] i {background:var(--ps-pill-bg,var(--edit));border-color:var(--ps-pill-border,var(--accent))}
+.composer-controls .lv-toggle[aria-checked=true] i:before {transform:translateX(14px);background:var(--accent)}
+.composer-controls .video-duration input.plain.duration {text-align:center;font-size:14px}
+.composer-controls .video-duration input:placeholder-shown + .duration-unit {display:none}
+.composer-controls .video-duration input:placeholder-shown::placeholder {color:var(--fg);opacity:1}
+.composer-controls .video-duration {gap:0}
+.composer-controls .video-duration input:not(:placeholder-shown) {text-align:right;padding-right:4px}
+@media(max-width:540px){
+  .composer-controls .lv-toggle {margin-left:0}
+  .composer-controls .video-duration input.plain.duration {font-size:16px}
+}
+.lv-modes {display:flex;gap:8px;margin:8px 0}
+.lv-modes label {flex:1;background:var(--edit);border:1px solid var(--line);border-radius:var(--r);min-height:44px;justify-content:center;gap:6px;color:var(--fg2);font-family:var(--ps-mono,ui-monospace,"SF Mono",Menlo,"PingFang SC",sans-serif);font-size:13.5px;letter-spacing:.03em;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease}
+.lv-modes label:hover {border-color:var(--ps-pill-border,var(--fg3));color:var(--fg)}
+.lv-modes input {accent-color:var(--accent)}
+.lv-modes label:has(:checked) {border-color:var(--ps-pill-border,var(--accent));background:var(--ps-pill-bg,var(--edit));color:var(--ps-pill-fg,var(--fg));font-weight:600}
+.lv p {font-size:14px;line-height:1.55;color:var(--fg2);margin:4px 0}
+.lv input[type=checkbox] {width:17px;height:17px;accent-color:var(--accent)}
+/* 确认窗里的选项开关排成设置列表：文字靠左，滑轨统一靠右对齐 */
+.lv > .lv-toggle,.lv details .lv-toggle {width:100%;justify-content:space-between;font-size:15px;background:none;border:0;padding:0}

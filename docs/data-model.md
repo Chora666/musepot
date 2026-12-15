@@ -1,0 +1,61 @@
+# 数据模型
+
+MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动时按它建表，新增字段会自动 `ALTER TABLE` 补列。
+
+每张表都有：`id TEXT PK`、`created_at`、`updated_at`（毫秒时间戳）、`deleted_at`（软删除；撤销时清空）。`json` 列存 JSON 字符串，`bool` 列存 0/1。
+
+## MusePot 对接
+
+当前原型字段见 prototype/shared/model.ts、studio.ts。takes 保存普通与长视频候选、输入快照、options、stage 和交付摘要 delivery，旧行新增列留空。侧栏对话确认的任务另记 chat_id（来源回复），node_id 先为空，成片上画布时才挂到新卡；撤销上画布不清 node_id，从回收站恢复卡即恢复成片。shot.chosen 表示已采用版本。画布按稳定来源关联素材，引用保留文件、媒体类型、用途、顺序及版本。每次确认只新增一条任务，内部规划与制作共用同一 id。画布 data.autoLongVideo 和分镜 studio.autoLongVideo 只记自动时长下的开关偏好，缺省视为开；固定时长由秒数决定，改秒数或切图片即删除该偏好。旧字段 data.longVideo 不再读取。画布 data.skipReferences 表示「无参考」，只影响本次生成输入，保留连线和原稿。shots.canvas_group 记录分镜组 {canvas_id,node_ids,output?}，shots.title 为组名，takes.from_shot 标记由分镜发起的任务。旧首尾帧连线 kind=first/last 和引用 role 保留在库中，读取时按普通参考处理。快速生成开关仅本次使用。确认时再选模式。自动规划的 durationMode=auto，目标秒数与帧数初始为空，生产前冻结规划依据 durationReason、实际目标与用量，保留自动来源。工作台私有保存冻结快照、授权与审片证据，浏览器不得提供授权或审片结论。delivery 保存 seconds、frames、sha256、version、revision。成片校验通过才切换下游，失败保留前版。恢复前核对原生任务与调用记录，状态不明不得重发。
+
+## 实体
+
+工作台在私有服务端按版本保存已校验的清单、共同规则、自动定时规则与两套模式正文，升级整体切换，已确认任务保留旧版。长视频任务需要在宿主保存请求唯一标识、来源与版本、规则版本及实际附带的各份摘要、冻结输入与授权上限、实际占用、阶段记录、剪辑修订、审片证据和成片引用。按请求去重，重开只读，回调重复不新增版本。详见 [skills/README.md](../skills/README.md)。一镜到底按检查项保存私有记录。LV12 按调用与修订分别保存独立候选清单、入选标识、逐行算式及取舍、源版本、参考帧、实际拟留区间及后续主拍逐次上限与预计损耗。LV13 保存提示原文、字节数、摘要、实际图文版本顺序、用途与回执可见范围。LV14 保存剪辑修订、成片哈希、段内与段间源区间、每处原片及成片实播、全片观看与试听结论。LV15 分轨保存同版音画源区间、采样与时间基、首尾偏移、事件与试听证据、底声跨接意图及判定。按音画切点并集拆分，改剪后重建。离线参考工具的 checkTakeBudget 按交付帧率计算已核实前缀和剩余主拍的硬缺口与净缺口，takeBudgetReady 将工作台候选 candidates（id、referenceFrame、ranges、future、continuous）与同一 revision 和 selected 下的 rows 依序核对 ID、参考帧、逐段区间与各次上限和损耗，复算 lastFrame、kept、remaining、hardGap、netGap。offset 为同源同时间基的 lastFrame 减 referenceFrame，任一为空则为 null。future 未拍项用预计损耗，收片复算时附 runs，按顺序列出互不相邻的最大连续区间 [入,出,可接布尔值]，无可用片段传空数组。逐项核对 total、longest、usable（合计、最长、最长可接），trimFrames 须等于 maxFrames 减 usable。锁定区间后转入 ranges，不重复记入 future。保留收片实测、计划前后差异及下一请求关联。盲审另存首份观察、成片哈希、封存与分批开放顺序。首拍 ranges 为空，末帧及无帧参考用 null。每次参考、区间或余量变化都更新修订。takeInputMatches 比对完整文本及有序图片版本标识，takeEvidenceComplete 对照工作台独立提供的硬切区间和复核记录。有声时同时比对 audioSpans 和 sync，示例仅覆盖单轨等速硬切。每行含画面与声音版本 picture、sound、换算成交付帧的音源区间 [start,end)、类别 kind（sync 同期或 bed 底声）。逐行附 offsetFrames（同源为音源起点减画面源起点，异源为 null）、status、listening、evidence。独立底声另核实清单 intent 与记录 noActionConflict。静音免试听须 audio 与 soundRequired 均为 false 并写 silenceReason。工具不验证实际播放或工具送达。
+
+一镜到底 LV14、LV16–LV19 在同一修订下另存以下记录。工作台独立建立清单，执行者按顺序逐项给证据。离线示例仅核对记录完整性，无法判断画面或实际修复效果。
+
+- 工作台给出成片 fps、原片清单 sources（逐个含 sha256、fps、frames）。逐片 sourcePlaybacks、每处 finalPlayback 和全片 fullPlayback 均含文件 sha256、fps、实际观看帧区间 [start,end)、speed=1、continuous=true、viewer（观看者及方式）、observed、evidence。剪点前一秒后四秒，原片开头四秒，向外取整并截至文件边界。
+- details 每项有 id、required，逐项给同名记录及 crop、sequence、observed、visibility、status。清晰且通过才可采信。非必需未知只能记待核实、usedForDecision=false 和 reason。无项目给空数组和 noDetails。
+- 工作台给每处 seams 的 frame、zones 区域标识序列、originalSha256（无分区修复为 null，修复时为本次母版摘要）。每条 cuts 另给 decision，逐区 zones 记录 id、motion、luma、chroma、texture、neighbors、status。分区修复须 autoOptimize=true，逐区补 before，另给 repair 含 originalSha256、beforePlayback、parameters、edges、outside、timing、audio、improved、noRegression。每次修复由工作台按冻结权限和实际编辑记录独立给出该接点的 ambienceAllowed 和 ambienceAdjusted。repair 必填 textureBands（静态区分尺度前后及邻帧峰值）、grain（编码后颗粒及清晰度），无适用区写依据。未调音须 ambienceAdjusted=false、audioUnchanged=true 并在 audio 留原轨一致证据或无声依据。调音须有声且两标志均为 true，repair.ambience 含 gain、shortWindow、longWindow、center、timbre、lag、listening 和 syncVerified=true，分别给增益参数、长短窗实测对照、中心包络、音色、采样时滞、实听及同步结论。保留修前后文件引用与每轮取舍，修复后重新验证成片摘要和全部接点。
+
+- LV19 把各段人物首中末、重现时的服饰及必要动作的每个阶段分别列为 required=true 的 details。每个有声接点即使未改音也给 soundReview，含 windows（多窗与中心对照）、cause（对照源声与剧情）、listening 和 status。未知不能通过。
+- 工作台独立给 timeline.post，含 masterSha256（初剪）、exports（按实际顺序的修复候选 SHA-256，含退回版）、required（初剪有已证实需处理的缺陷）、unresolved（当版未解决或必查待核实项 ID）。无须返工时 exports 与 report.rounds 均为空，交付摘要等于母版。每处局部修复的 originalSha256 指向同一母版。改点须另存新旧源帧映射。
+- report.rounds 逐轮含 masterSha256、sha256、target（问题 ID、帧与分区）、method（方案与参数）、before、after（同窗量测）、protectedAreas、playback、action、reason、evidence（独立记录位置）。通过要求无未决项，需修时仅限开启自动优化且有一至三轮，方案和导出物各异，前轮均退回，末轮采用且摘要匹配最终文件。失败或待核实另留逐项停手依据和样片记录。takeEvidenceComplete 只核对通过所需结构，宿主仍须独立核查方法差异、真实播放和缺陷处置。
+
+导演模式按修订号和成片 SHA-256 保存时间线、镜头源版本与区间、每个角色各次露出的起止及关键帧、固定依据、实际特征与身份、服饰、道具判断、每处接点的动作及实播证据。返工保留历史记录，旧版通过状态不继承。离线参考工具 tools/video-workbench.mjs 的 directorEvidenceComplete 对照独立的出镜清单和复核记录。events 为冻结的事件阶段标识序列，tracks 按物体各次露出列出 object 和工作台核实的首帧、各变化节点及末帧 frames。motion 按当前修订和哈希提供总评及证据，events 逐项附 label，tracks 逐段附 object、判定和 points。两类时间点均记录 frame、observed、evidence。确无事件或物体时用空数组并在 noEvents 或 noObjects 说明排查依据。帧号从成片第零帧起算，露出首尾帧均含。工具只核对记录完整性与顺序，无法判断画面。以下为本地参考应用现有实体。
+
+| 表 | 关键字段 | 说明 |
+|---|---|---|
+| `idea_categories` 自定义灵感类型 | name（唯一，不能与内置类型重名，≤12 字）, color（gray/sage/amber/blue/violet）, sort | 内置 16 类不入表。改名、删除走 `/api/categories/:id/rename`、`/remove`，会在同一事务里改写 `ideas.category` |
+| `ideas` 灵感 | text, title, category（内置 16 类或 `idea_categories.name`；按名称存储，内置类型存中文原值，英文界面只在显示时翻译）, status（未整理/待发展/已关联/已使用/已归档）, pinned, tags[], images[]→files, audio→files, scope_project_id | `scope_project_id` 不为空时表示项目专属灵感，灵感库默认不显示 |
+| `series` 系列 | title, logline | |
+| `story_versions` 故事历史 | project_id, story | 每次正文变化前在同一事务中保存，保留最近 30 版 |
+| `projects` 项目/作品 | series_id?（可空＝独立作品）, title, type, stage, cover→files, overview{logline,core,intent,theme,genre,mood,visual,sound,duration,references}, story（长文本）, source_idea_id, last_opened_at, resume? | resume 记录页签、模式、场景、行、字段、选区和滚动位置，或画布视图与选中节点。位置单独更新，不写故事历史 |
+| `outline_nodes` 大纲节点 | project_id, sort, title, location, characters, event, emotion, function, duration（秒）, idea_ids[], collapsed | 「场景」就是大纲节点 |
+| `script_elements` 剧本元素（自由模式） | project_id, sort, kind（scene/action/character/dialogue/narration/vo/sfx/music/transition/note）, text, outline_id?→outline_nodes | 场景标题可关联本项目的大纲节点 |
+| `shots` 分镜（分镜模式） | project_id, sort, duration, visual, shot_size, camera_move, action, dialogue, sound, music, transition, ai_prompt, note, sound_asset_ids[]→assets, outline_id?→outline_nodes, review_token? | 同一场景可关联多镜。场景内容变动时生成新的复核标记，确认当前标记或改绑后清空 |
+| `bible_entries` 设定 | owner_type（series/project）, owner_id, section（11 类）, title, body, images[] | 项目会继承所属系列的条目（只读显示） |
+| `assets` 素材 | kind（character/world/scene/sound/prop/reference）, title, body, tags[], files[]→files | 跨项目复用 |
+| `canvases` 画布 | title, project_id?, viewport{x,y,zoom} | 一个项目可以有多块画布；「上画布」时使用该项目的第一块画布，没有就新建 |
+| `canvas_nodes` 节点 | canvas_id, type（text/image/video/generate/whitebox）, x,y,w,h, title, data{...}, origin_key, source_snapshot? | `origin_key` 在同一画布内唯一（如 `shot:<id>`、`idea:<id>:gen`）。`source_snapshot` 保存上次同步或核对的源稿字段（title、text、prompt、duration），缺少基准的差异必须手动确认 |
+| `canvas_edges` 连线 | canvas_id, from_id, to_id, kind（ref 参考/first 首帧/last 尾帧）, ord | `ord` 决定喂给模型的参考图顺序 |
+| `gen_tasks` 生成任务 | canvas_id, node_id, mode, status（queued/running/succeeded/failed）, input（见生成接口）, error, attempts, provider, result_node_ids[] | 视频 input.params.duration 为用户确认的目标秒数，未指定省略。结果节点 data.requestedDuration 复制该快照，实际时长由对应文件元数据提供。Muse 可用等价字段。历史缺失值不推断 |
+| `files` 文件 | name, mime, size, path（相对 `data/files`） | |
+| `conversations` 侧栏对话 | title（默认取第一句，≤ 24 字）, mode（chat / long-take / director；旧行为空按 chat） | 删除时连同其 messages 进回收站，可整组恢复。mode 只经 /api/chat/conversations/:id/mode 修改，派发时未知值拒绝 |
+| `messages` 对话消息 | conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
+
+## 关联表
+
+| 表 | 关系 |
+|---|---|
+| `idea_links(a_id, b_id)` | 灵感 ↔ 灵感 互链（无方向）。合并灵感时，新灵感会和每条原灵感互链 |
+| `project_ideas(project_id, idea_id, note)` | 灵感 ↔ 项目，多对多。一条灵感可以被多个项目引用；转项目时自动写入一行，note 为「来源灵感」 |
+| `outline_nodes.idea_ids[]` | 大纲节点 → 灵感（轻量数组） |
+| `shots.sound_asset_ids[]` | 镜头 → 声音素材 |
+| `bible_entries.owner_*` | 设定 → 系列或项目（多态） |
+
+## 级联与撤销
+
+删除使用软删除。服务端在内部表 `trash_groups(kind,id,children)` 记录本次一起删除的记录。通过 `GET /api/trash` 查看回收站，通过 `POST /api/t/:table/:id/restore` 恢复整组。升级前已删除的记录没有分组，无法推断当时一并删除的关联。
+
+编辑器保存时通过 PATCH 的 `__base` 提交待修改字段的原值。服务器在同一事务里比较原值并更新，发现不同版本返回 409。打开时间等无关字段的更新不会导致正文冲突。

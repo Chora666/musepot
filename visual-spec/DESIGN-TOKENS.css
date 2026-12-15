@@ -1,0 +1,153 @@
+/* =========================================================================
+   MusePot Design Tokens (CSS Custom Properties Reference)
+   Switch skin globally by setting document.documentElement.dataset.musepot
+   to "paper" (default) or "darkroom".
+   ========================================================================= */
+
+:root {
+  --font-sans: "PingFang SC", system-ui, "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  --r: 2px;      /* the only corner radius: controls, cards, nodes, panels, tooltips */
+  --r-sm: 2px;
+  --tap: 44px;
+  --sidebar: 232px;
+  --sidebar-collapsed: 64px;
+  --nav-h: 60px;
+  /* 不随明暗变化的视频画面色（styles.css :root） */
+  --media-bg: #08090A;
+  --media-scrim: rgba(12, 16, 22, 0.74);
+  --media-line: rgba(255, 255, 255, 0.24);
+  --media-fg: #FFFFFF;
+  --media-shade: #000;
+  --media-placeholder: #24211A;
+  --media-placeholder-fg: #F6F0E0;
+}
+
+/* Skin 1: 明亮模式 (paper — Default, 双色油墨；未写入 data-musepot 时同此) */
+html[data-musepot="paper"],
+html:not([data-musepot]),
+.canvas-frame[data-musepot="paper"] {
+  /* 双色油墨：米白纸 + 墨黑结构 + Logo 的 Muse 蓝（选中、连线、焦点）与朱砂（主操作）。亮色模式的颜色只从这里取 */
+  --bg: #F3EEE3;
+  --bg2: #E9E3D5;
+  --edit: #EBE5D8;
+  --fg: #16161A;
+  --fg2: #4D4A44;
+  --fg3: #7E7A72;
+  --line: #D2CAB8;
+  --accent: #C53924;
+  --accent-ink: #FFFBF2;
+  --amber: #B86F19;
+  --blue: #3C607D;
+  --violet: #695A87;
+  --danger: #C93725;
+  --ps-ink: #16161A;
+  --ps-film: #1B1A1D;
+  --ps-border: #A69E8B;
+  --ps-border-strong: var(--ps-border);
+  --ps-sunken-hover: #DFD8C7;
+  --ps-accent-deep: #B8301B;
+  --ps-select: #006FF0;
+  --ps-select-soft: #5C9AEB;
+  --ps-select-deep: #0050B0;
+  --ps-select-tint: rgba(0, 111, 240, 0.14);
+  --ps-chip: #E2DBCB;
+  --ps-card: #FBF8F1;
+  --ps-card-inner: #F5F1E8;
+  --ps-card-border: #16161A;
+  --ps-ember: #C53924;
+  --ps-surface: #FBF8F1;
+  --ps-surface-border: #16161A;
+  --ps-surface-hover: #EFE9DC;
+  --ps-pill-bg: #16161A;
+  --ps-pill-fg: #F3EEE3;
+  --ps-pill-border: #16161A;
+  --ps-tip-bg: #16161A;
+  --ps-tip-fg: #F3EEE3;
+  --ps-tip-border: #16161A;
+  --ps-scrim: rgba(22, 22, 26, 0.42);
+  --ps-overlay-bg: rgba(22, 22, 26, 0.78);
+  --ps-overlay-fg: #FFFBF2;
+  --ps-overlay-border: rgba(243, 238, 227, 0.48);
+  --ps-shadow: rgba(22, 22, 26, 0.12);
+  --ps-hard: rgba(22, 22, 26, 0.3);
+  --ps-rail: var(--bg2);
+  --ps-rail-line: var(--line);
+  --ps-edge: var(--ps-select-soft);
+  --ps-edge-label: var(--fg2);
+  /* Logo 与生成进度砂锅的像素色（品牌资产） */
+  --logo-ink: #1F1D18;
+  --logo-pot: #1F1D18;
+  --logo-shot: #4A5435;
+  --logo-steam: #DF3E23;
+  --logo-fire: #DF3E23;
+  --logo-muse: #006FF0;
+  --pot-body: #181714;
+  --pot-steam: #E03C21;
+  --pot-flame: #E03C21;
+  color-scheme: light;
+}
+
+/* Skin 2: 黑暗模式 (darkroom) — 变量名与明亮模式逐个对应 */
+html[data-musepot="darkroom"],
+.canvas-frame[data-musepot="darkroom"] {
+  /* 双色油墨·夜版：与明亮模式同一分工——暖白墨做结构，Logo 的 Muse 蓝管选中、连线、焦点，朱砂只管主操作。变量名与明亮模式逐个对应，黑暗模式的颜色只从这里取 */
+  --bg: #0F0F12;
+  --bg2: #17171B;
+  --edit: #202025;
+  --fg: #EDE8DE;
+  --fg2: #B5AFA4;
+  --fg3: #88837A;
+  --line: #2D2D33;
+  --accent: #F0553A;
+  --accent-ink: #140A07;
+  --amber: #E0A33E;
+  --blue: #7FA8D8;
+  --violet: #B1A3C9;
+  --danger: #FF6B5A;
+  --ps-ink: #EDE8DE;
+  --ps-film: #08080A;
+  --ps-border: #4C4C54;
+  --ps-border-strong: #6C6C75;
+  --ps-sunken-hover: #2D2D34;
+  --ps-accent-deep: #C23A22;
+  --ps-select: #3B8BFF;
+  --ps-select-soft: #2F6CC4;
+  --ps-select-deep: #8CB8FF;
+  --ps-select-tint: rgba(59, 139, 255, 0.22);
+  --ps-chip: #232328;
+  --ps-card: #1A1A1E;
+  --ps-card-inner: #121215;
+  --ps-card-border: #3C3C43;
+  --ps-ember: #F0553A;
+  --ps-surface: #1C1C21;
+  --ps-surface-border: #4C4C54;
+  --ps-surface-hover: #25252B;
+  --ps-pill-bg: #EDE8DE;
+  --ps-pill-fg: #111113;
+  --ps-pill-border: #EDE8DE;
+  --ps-tip-bg: #EDE8DE;
+  --ps-tip-fg: #111113;
+  --ps-tip-border: #EDE8DE;
+  --ps-scrim: rgba(5, 7, 10, 0.71);
+  --ps-overlay-bg: rgba(10, 10, 12, 0.84);
+  --ps-overlay-fg: #FFFFFF;
+  --ps-overlay-border: rgba(237, 232, 222, 0.4);
+  --ps-shadow: rgba(0, 0, 0, 0.65);
+  --ps-hard: rgba(237, 232, 222, 0.14);
+  --ps-rail: #141417;
+  --ps-rail-line: #26262B;
+  --ps-edge: var(--ps-select-soft);
+  --ps-edge-label: var(--fg2);
+  /* Logo 与生成进度砂锅的像素色（品牌资产，夜版：暖白墨 + 朱砂火 + Muse 蓝） */
+  --logo-ink: #EDE8DE;
+  --logo-pot: #EDE8DE;
+  --logo-shot: #EDE8DE;
+  --logo-steam: #EDE8DE;
+  --logo-fire: #F0553A;
+  --logo-muse: #006FF0;
+  --pot-body: #EDE8DE;
+  --pot-steam: #EDE8DE;
+  --pot-flame: #F0553A;
+  color-scheme: dark;
+}

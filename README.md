@@ -1,0 +1,122 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-en-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-en-light.png" />
+  <img alt="MusePot — Built-in Infinite Canvas for Muse" src="docs/covers/musepot-cover-en-light.png" />
+</picture>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+# MusePot
+
+Hand this repository to your Muse to spin up your own private AI film studio inside your personal space — covering ideas, scripts, storyboards, a built-in infinite canvas, and smart long-video workflows that break past Muse's 10-second single-generation limit. Current release corresponds to Handoff Spec **1.0.0**.
+
+> Cover artworks for both English and Chinese (`2560×1280`, 2:1, dark & light themes, `< 1 MB` each) live in `docs/covers/` and switch automatically with your GitHub theme.
+
+## Try the Web Prototype First
+
+From the repository root with **Node 22.5+** and **FFmpeg**, run `npm ci` and `npm run prototype`, then open [http://127.0.0.1:5196/](http://127.0.0.1:5196/). The primary reference implementation is [prototype/](prototype/README.md); on first launch it initializes an isolated `prototype/data/` directory and preserves your work across restarts.
+
+1. **Break the 10-second cap**: In the [canvas video card bar](screenshots/en/mobile/composer.png), quick-generate video settings, or [storyboard](screenshots/en/desktop/shots.png) target duration, enter a duration between `> 10s` and `30s` to automatically enable **Smart Long Video** — or leave duration blank for **Auto** (enabled by default, toggleable). `<= 10s` stays on standard single-clip generation.
+2. **One confirmation for the full pipeline**: Enable Smart Long Video, click Generate, and in the [confirmation modal](screenshots/mobile/long-video.png) pick either **One-Take (Continuous Shot)** or [**Smart Director**](screenshots/mobile/long-director.png), optionally enabling **Auto Review & Fix**. Verify references and quota, then click **Confirm Generate**. In [**Auto Duration**](screenshots/mobile/long-auto.png), Muse plans pacing and target length from the story before generating.
+3. **Background chaining, editing, and QC**: Multi-segment generation, frame-accurate stitching, and continuity audits run in the background and deliver the final cut back to the originating card or shot. Generation services are bound by Muse during installation; when disconnected, inputs are preserved with an honest connection error. Running the standalone prototype locally does not grant access to your Muse account.
+4. **Ask Muse sidebar**: Click **Ask Muse** in the left sidebar or press `M` to open the [contextual chat panel](screenshots/desktop/muse.png) (tap the bottom-right button on mobile). Selected canvas cards attach automatically as references. Candidates only land on the canvas when you click `+` on the card edge or drag them onto the canvas (`⌘Z` undoes). Normal chat never dispatches generation or spends quota. To generate video from chat, switch the top mode chip to **One-Take** or **Smart Director** first: Muse replies with a [confirmation card](screenshots/desktop/muse-gen.png), dispatches once only after you choose a mode and click **Generate** (**Cancel** dispatches nothing), and delivered clips likewise enter the canvas only when you click `+`.
+
+## Hand MusePot to Your Muse
+
+This release bundles the built-in [long-video rule pack](skills/README.md) (`1.12.0`). Muse stores both rule sets on the studio server and injects the shared rules plus the chosen mode only when Smart Long Video is turned on (and appends the auto-duration rules only when planning an open duration) — no separate native skill install required.
+
+- **One-Take**: Recomputes continuous spliceable duration across every candidate before each next-segment call, re-plans remaining segments from actual motion, verifies exact prompt/image ordering, inspects inter-segment and intra-segment cuts at `1×` real-time playback with A/V sync, and flags distant obscured details rather than guessing. With Auto Review & Fix enabled, Muse repairs minor seams from existing footage (up to 3 rounds, no extra generation), keeps before/after versions, and audits localized lighting, motion, background texture, wardrobe consistency, and authorized ambient-audio smoothing.
+- **Smart Director**: Audits character identity and wardrobe on every shot, re-entry continuity, both sides of every reworked splice, action causality, and full trajectories of key props before delivery. Any unverified or failing cut is kept only as a rough take with issues listed.
+- **Production binding**: Installation binds the [studio server API](docs/generation-api.md) and validates `T16` independently on the active build.
+
+Attach the release ZIP (`MusePot-Muse-v1.0.0.zip`) or this pinned repository link (`https://github.com/Chora666/musepot/tree/v1.0.0`) in your Muse side chat and send:
+
+> Please work strictly from the MusePot repository and my explicit authorization without relying on past chats. Read `MUSE.md` first and report Round 0 checks, follow the prototype reproduction order in `HANDOFF.md` with screenshots and control-by-control verification, reproduce the UI/interactions before binding native capabilities, and verify against `V4`. Build a private "MusePot" space visible only to me in rounds. Load both bundled long-video rule sets on the studio server and complete the `LV1–LV20` zero-dispatch audit. Keep product copy separate from self-check logs — no drill switches or engineering labels in the UI. Start from a clean production database while preserving my other spaces (fictional sample testing is permitted only in an isolated builder copy). Installation authorization does not include generation, quota spend, or public sharing; bind production generation services and run `T16` only after separate per-round quota approval. Maintain a private working copy of `MUSE-REPORT.json` per the progress ledger in `MUSE.md`, use `npm run demo` with `docs/simulation.md` when available, self-check each round before advancing, and execute `ACCEPTANCE.md` item by item with evidence and untested items clearly marked. Report missing files immediately and stop if isolation cannot be guaranteed.
+
+*(Prefer Chinese? Switch to [简体中文 README](README.zh-CN.md) for the Chinese handoff prompt and full Chinese documentation.)*
+
+[Execution Entry (`MUSE.md`)](MUSE.md) · [Product Spec (`HANDOFF.md`)](HANDOFF.md) · [Performance (`PERFORMANCE.md`)](PERFORMANCE.md) · [Acceptance Checklist (`ACCEPTANCE.md`)](ACCEPTANCE.md) · [Simulation Guide](docs/simulation.md) · [Blank Report](MUSE-REPORT.json)
+
+### Standalone Handoff Tools
+
+Maintainers can run the zero-dependency handoff CLI from the repository root with Node 22+:
+
+```sh
+node tools/muse-check.mjs --bundle > ../MusePot-Muse-1.0.0.md
+node tools/muse-check.mjs --template > ../my-report.json
+# After filling in observed evidence in your copy:
+node tools/muse-check.mjs ../my-report.json
+```
+
+### Interface Language & Everyday Usage
+
+- **Automatic language matching**: The UI follows the OS/browser preferred language — Chinese in Chinese environments, English everywhere else, with no redundant language toggle in the UI. Writing assistant suggestions and exported Markdown follow the same language.
+- **First run**: Create a project, write a scene, marquee-select two nodes on the canvas and group them into a shot. The matching shot appears in the project view; clicking the group label selects all members. Drag nodes, close and reopen to verify layout and draft persistence.
+- **Mobile gestures**: Single-finger pan, two-finger pinch zoom. Tap a card to edit in the bottom sheet; tap empty space to dismiss; tap bottom-left `+` to add text, image, video, or quick generate. Drag a port to another card to connect, or drop on empty space to open [Create & Connect](screenshots/mobile/extend.png). Manage Connections lets you disconnect or rewire edges. Media cards display the latest take in place and only replace a shot's adopted cut on explicit backfill.
+- **Saving videos (Mac / Web / Mobile)**:
+  - **Mac client**: Once ready, click `Save Video → Open System Menu → Copy`, open Finder in the destination folder, and press **⌘V** (or choose *Save As* / *Save to Downloads* if offered).
+  - **Web browser**: Open your studio in Chrome signed into the same Muse account and click **Save Video** (or player `⋮ → Download`). Enable Chrome's *Ask where to save each file before downloading* if you want a folder picker every time.
+  - **Mobile**: Tap a [video card](screenshots/mobile/video.png) to play and tap **Edit** to inspect properties. In [fullscreen preview](screenshots/mobile/video-preview.png), use the top bar to close or save (*Save Video* in the system share sheet saves to Photos).
+- **Standalone Webhook mode**: Without Muse, connect your own generation backend via the [Local Webhook API](docs/generation-api.md) (does not use Muse account quota). Reference UI: [Mobile Composer](screenshots/en/mobile/composer.png) · [Mobile Confirm](screenshots/mobile/confirm.png) · [Desktop Confirm](screenshots/desktop/confirm.png).
+
+## Local Development & Testing
+
+Run all commands from the repository root. Requires **Node.js 22.5+** (built-in `node:sqlite`) and **FFmpeg**.
+
+```bash
+npm ci
+npm run prototype                     # Build and start http://127.0.0.1:5196/
+npm run demo                          # Reference demo with sample data & mock generation on http://127.0.0.1:5197/
+npx playwright install chromium webkit
+npm run typecheck
+npm test                              # Handoff CLI tests (25) + all prototype regressions (20 suites)
+```
+
+`npm run prototype` stores its SQLite database (`musepot.db`) and attachments (`files/`) under `prototype/data/`. Stop the server and back up that directory before upgrading. Legacy `onset.db` databases and browser drafts are migrated automatically on first boot.
+
+All automated tests run against loopback addresses, temporary databases, and synthetic local media — no live models are called.
+
+### Environment Variables (All Optional)
+
+| Variable | Purpose |
+|---|---|
+| `API_PORT` | Server port (`npm run prototype` defaults to `5196`) |
+| `DATA_DIR` | Data directory (`npm run prototype` uses `prototype/data/`) |
+| `PUBLIC_BASE_URL` | External URL used by generation backends to fetch reference images and post callbacks (default `http://localhost:$API_PORT`) |
+| `GEN_WEBHOOK_URL` | External generation webhook endpoint; when unset, generation honestly reports "Generation service not configured" |
+| `GEN_WEBHOOK_TOKEN` | Sent to the generation backend via `Authorization: Bearer` |
+| `GEN_CALLBACK_SECRET` | When set, callbacks must include a matching `x-callback-secret` header |
+| `ANTHROPIC_API_KEY` | Claude credential for the local writing assistant (or authenticate via `ant auth login`) |
+
+## Directory Structure
+
+```text
+README.md / README.zh-CN.md  Bilingual overview & entry points (English / 简体中文)
+MUSE.md, HANDOFF.md, ...     Handoff entry, product spec, performance targets, acceptance checklist
+prototype/                   MusePot interactive reference implementation & 20 regression suites
+visual-spec/                 Dual-skin design tokens, pixel-grid rules, motion spec & SVG/JSON assets
+screenshots/                 Desktop, mobile, interaction & English reference screenshots
+skills/                      Built-in studio long-video rule pack (1.12.0, loaded server-side only)
+chat-skills/                 Optional standalone English main-chat skill (musepot-canvas-workflow, core rules + addons + Python/FFmpeg audit scripts)
+tools/                       Zero-dependency handoff CLI (muse-check, video-workbench, pixel-audit) & tests/
+docs/                        Data model, generation API, migration, simulation guide, agent skill index & ZH/EN covers
+```
+
+## Documentation
+
+- [docs/data-model.md](docs/data-model.md) — Data schema & relation tables
+- [docs/generation-api.md](docs/generation-api.md) — Generation task API (inputs, reference ordering, async callbacks, retries)
+- [docs/migration.md](docs/migration.md) — Importing existing ideas and projects
+- [docs/simulation.md](docs/simulation.md) — Reference demo, fixture pack, screenshot capture, and walkthrough scripts
+- [chat-skills/musepot-canvas-workflow/README.md](chat-skills/musepot-canvas-workflow/README.md) — Optional standalone English Muse chat workflow skill
+
+## Keyboard Shortcuts (Desktop)
+
+`N` Capture idea · `M` Ask Muse · `/` or `⌘K` Search ideas · `⌘S` Save now · `⌘Z` Undo last delete/save (outside text inputs) · `⌘↩` Save quick capture
+Canvas: `F` Fit all or selection · `+` / `-` Zoom · `Delete` Remove selected · `⌘A` Select all · `Shift` + drag Marquee select · Double-click card Edit · Double-click empty space Create node · Right-click Context menu
+
+## License
+
+[MIT](LICENSE) © 2026 chora

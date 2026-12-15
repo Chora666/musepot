@@ -1,0 +1,137 @@
+import { t } from '../i18n';
+import { CaptureButton } from './QuickCapture';
+import { useMemo, useState } from 'react';
+import { db, fileUrl, q, useQuery } from '../api';
+import { lastOpened, resumeLabel, resumeLink, shotsLink, useRecentProjects } from '../resume';
+import { nav } from '../router';
+import { Icon, MoreButton, Select, Sheet, showMenu, timeAgo, useLocal, type MenuItem } from '../ui';
+import { BibleEditor } from './Project';
+import { PROJECT_STAGES, PROJECT_TYPES } from '../../shared/labels';
+import type { Project, Series } from '../../shared/model';
+
+export function Projects() {
+  useRecentProjects();
+  const { data: projects } = useQuery<Project[]>(q('projects'));
+  const { data: series } = useQuery<Series[]>(q('series'));
+  const [view, setView] = useLocal<'list' | 'cover'>('project-view', 'list');
+  const [type, setType] = useLocal('project-type', '');
+  const [stage, setStage] = useLocal('project-stage', '');
+  const [creating, setCreating] = useState<null | { series_id: string }>(null);
+  const [seriesEdit, setSeriesEdit] = useState<Series | 'new' | null>(null);
+  const [seriesBible, setSeriesBible] = useState<Series | null>(null);
+
+  const shown = useMemo(() => (projects ?? []).filter((p) => (!type || p.type === type) && (stage ? p.stage === stage : p.stage !== '归档')).sort((a, b) => lastOpened(b) - lastOpened(a)), [projects, type, stage]);
+  const groups: { s: Series | null; items: Project[] }[] = [
+    ...(series ?? []).map((s) => ({ s, items: shown.filter((p) => p.series_id === s.id) })),
+    { s: null, items: shown.filter((p) => !p.series_id || !(series ?? []).some((s) => s.id === p.series_id)) },
+  ];
+  const menu = (p: Project): MenuItem[] => [
+    { label: p.stage === '归档' ? '取消归档' : '归档', icon: 'archive', fn: () => db.patch('projects', p.id, { stage: p.stage === '归档' ? '修改' : '归档' }) },
+    { label: '删除', icon: 'trash', danger: true, fn: () => db.remove('projects', p.id) },
+  ];
+
+  const actions = (p: Project) => {
+    const target = resumeLink(p);
+    return <>
+      {target !== shotsLink(p.id) &&
+        <button className="btn resume-btn" title={t('继续') + ' · ' + resumeLabel(p)} onClick={() => nav(target)}><span className="ellipsis">{resumeLabel(p, true)}</span><Icon name="play" size={14} /></button>}
+      <MoreButton label={t('管理 {name}', { name: p.title })} items={() => menu(p)} />
+    </>;
+  };
+
+  return (
+    <div className="page">
+      <div className="between"><h1 className="h1">{t('项目')}</h1>
+        <div className="row page-actions">
+          <CaptureButton />
+          <MoreButton label={t('新建')} items={() => [{ label: '新系列', icon: 'folder', fn: () => setSeriesEdit('new') }]} />
+          <button className="btn primary" onClick={() => setCreating({ series_id: '' })}><Icon name="plus" size={18} />{t('新项目')}</button>
+        </div>
+      </div>
+      <div className="row wrap" style={{ marginTop: 10, gap: 16 }}>
+        <Select bare label={t('类型')} value={type} options={[['', '全部类型'], ...PROJECT_TYPES.map((t) => [t, t] as [string, string])]} onChange={setType} />
+        <Select bare label={t('阶段')} value={stage} options={[['', '进行中'], ...PROJECT_STAGES.map((t) => [t, t] as [string, string])]} onChange={setStage} />
+        <div className="seg" style={{ marginLeft: 'auto' }}><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-label={t('列表')}><Icon name="list" size={18} /></button><button className={view === 'cover' ? 'on' : ''} onClick={() => setView('cover')} aria-label={t('封面')}><Icon name="grid" size={18} /></button></div>
+      </div>
+      {groups.map(({ s, items }) => (s || items.length) ? (
+        <section key={s?.id ?? 'solo'} className="section" style={{ marginTop: 24 }}>
+          <div className="section-head">
+            <div className="grow"><h2 className="h2">{s ? s.title : t('独立作品')}</h2>{s?.logline && <div className="sub">{s.logline}</div>}</div>
+            {s && <div className="row" style={{ gap: 0 }}>
+              <button className="btn" onClick={() => setCreating({ series_id: s.id })}><Icon name="plus" size={16} />{t('作品')}</button>
+              <MoreButton items={() => [{ label: '系列公共设定', icon: 'library', fn: () => setSeriesBible(s) }, { label: '编辑系列', icon: 'edit', fn: () => setSeriesEdit(s) }, { label: '删除系列（作品保留为独立作品）', icon: 'trash', danger: true, fn: () => db.remove('series', s.id) }]} />
+            </div>}
+          </div>
+          {view === 'list' ? (
+            <div className="list">
+              {items.map((p) => (
+                <div key={p.id} className="list-item" onContextMenu={(e) => showMenu(e, menu(p))}>
+                  <button className="list-open" aria-label={p.title} onClick={() => nav(shotsLink(p.id))}>
+                  {p.cover && <img src={fileUrl(p.cover)} alt="" style={{ width: 64, height: 40, objectFit: 'cover', borderRadius: 'var(--r)' }} />}
+                  <div className="grow"><div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted">{t(p.type)} · {t(p.stage)} · {timeAgo(p.updated_at)}</div></div>
+                  </button>
+                  {actions(p)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="cards">
+              {items.map((p) => (
+                <div key={p.id} className="card" onContextMenu={(e) => showMenu(e, menu(p))}>
+                  <button className="list-open" aria-label={p.title} onClick={() => nav(shotsLink(p.id))}>
+                  <div className="cover">{p.cover ? <img src={fileUrl(p.cover)} alt="" /> : <div style={{ padding: 14, color: 'var(--fg3)', fontSize: 13 }} className="clamp4">{p.overview?.logline}</div>}</div>
+                  <div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted">{t(p.type)} · {t(p.stage)}</div>
+                  </button>
+                  <div className="row">{actions(p)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {!items.length && <div className="empty">{t('这个系列还没有作品')}</div>}
+        </section>
+      ) : null)}
+      {projects && !projects.length && <div className="empty">{t('还没有项目。可以新建，或从灵感「转为项目」。')}</div>}
+
+      <NewProjectSheet state={creating} onClose={() => setCreating(null)} series={series ?? []} />
+      <SeriesSheet s={seriesEdit} onClose={() => setSeriesEdit(null)} />
+      <Sheet open={!!seriesBible} onClose={() => setSeriesBible(null)} wide>
+        {seriesBible && <><div className="h2" style={{ marginBottom: 8 }}>{seriesBible.title} · {t('系列公共设定')}</div><div className="muted" style={{ marginBottom: 12 }}>{t('系列下所有作品的「设定」页都会继承这里的内容。')}</div><BibleEditor ownerType="series" ownerId={seriesBible.id} /></>}
+      </Sheet>
+    </div>
+  );
+}
+
+function NewProjectSheet({ state, onClose, series }: { state: { series_id: string } | null; onClose: () => void; series: Series[] }) {
+  const [title, setTitle] = useState('');
+  const [type, setType] = useState('创意短视频');
+  const [sid, setSid] = useState('');
+  const open = !!state;
+  const cur = state ? (sid || state.series_id) : '';
+  return (
+    <Sheet open={open} onClose={onClose}>
+      <div className="h2" style={{ marginBottom: 12 }}>{t('新项目')}</div>
+      <div className="stack">
+        <div><label className="label">{t('名称')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名项目')} /></div>
+        <div><label className="label">{t('类型')}</label><Select value={type} options={PROJECT_TYPES} onChange={setType} /></div>
+        <div><label className="label">{t('系列（可空）')}</label><Select value={cur} options={[['', '独立作品'], ...series.map((s) => [s.id, s.title] as [string, string])]} onChange={setSid} /></div>
+        <button className="btn primary" onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: cur || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav(resumeLink(p)); }}>{t('创建')}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function SeriesSheet({ s, onClose }: { s: Series | 'new' | null; onClose: () => void }) {
+  const [title, setTitle] = useState(''); const [log, setLog] = useState('');
+  const [key, setKey] = useState<unknown>(null);
+  if (s !== key) { setKey(s); setTitle(s && s !== 'new' ? s.title : ''); setLog(s && s !== 'new' ? s.logline ?? '' : ''); }
+  return (
+    <Sheet open={!!s} onClose={onClose}>
+      <div className="h2" style={{ marginBottom: 12 }}>{t(s === 'new' ? '新系列' : '编辑系列')}</div>
+      <div className="stack">
+        <div><label className="label">{t('系列名')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div><label className="label">{t('一句话（可空）')}</label><input className="input" value={log} onChange={(e) => setLog(e.target.value)} /></div>
+        <button className="btn primary" disabled={!title.trim()} onClick={async () => { if (s === 'new') await db.create('series', { title, logline: log }); else if (s) await db.patch('series', s.id, { title, logline: log }); onClose(); }}>{t('保存')}</button>
+      </div>
+    </Sheet>
+  );
+}

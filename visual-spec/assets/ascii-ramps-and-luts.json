@@ -1,0 +1,30 @@
+{
+  "description": "Canvas 2D ASCII character ramps and 5-stop LUT color gradients for MusePot dual skins.",
+  "ramps": {
+    "stipple": " .,:;+*#%@",
+    "film": " ·.:-=+*#▓",
+    "particles": ["·", "+", "*", "✦", "∘"],
+    "wirePulse": ["✦", "»", "›", "·"]
+  },
+  "lutBuckets": 24,
+  "skins": {
+    "paper": {
+      "bg": "#F3EEE3",
+      "stops": ["#F3EEE3", "#C9C0AC", "#5C9AEB", "#3A3833", "#16161A"],
+      "invertImageLuminance": true,
+      "scanAccent": "#C53924",
+      "sparkColors": ["#C53924", "#006FF0", "#16161A", "#B86F19"],
+      "rippleColor": "rgba(0, 111, 240, 0.6)",
+      "wireGlyphColor": "#C53924"
+    },
+    "darkroom": {
+      "bg": "#141417",
+      "stops": ["#141417", "#3C3C43", "#2F6CC4", "#B5AFA4", "#EDE8DE"],
+      "invertImageLuminance": false,
+      "scanAccent": "#F0553A",
+      "sparkColors": ["#F0553A", "#3B8BFF", "#EDE8DE", "#E0A33E"],
+      "rippleColor": "rgba(59, 139, 255, 0.6)",
+      "wireGlyphColor": "#F0553A"
+    }
+  }
+}

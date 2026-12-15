@@ -1,0 +1,113 @@
+// 英文界面回归：t()/tn() 文案都有英文；英文浏览器里各主要页面没有残留的中文界面文字（样本作品内容除外）；英文变长后不横向溢出、按钮文字不被截断。
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {chromium} from 'playwright';
+process.env.API_PORT='0';
+process.env.DATA_DIR=mkdtempSync(join(tmpdir(),'musepot-i18n-'));
+const {EN}=await import('../shared/i18n-en.ts');
+const {seedReference}=await import('./fixture.mjs');
+const {server}=await import('../server/index.ts');
+if(!server.listening)await once(server,'listening');
+const root='http://127.0.0.1:'+server.address().port;
+const {canvas,b,idea}=await seedReference(root);
+const browser=await chromium.launch();
+after(async()=>{await browser.close();server.close();});
+
+// 样本里用户自己写的内容允许保留中文
+const dump=await (await fetch(root+'/api/export.json')).json();
+const seed=[];
+(function walk(v){if(typeof v==='string')seed.push(v);else if(v&&typeof v==='object')Object.values(v).forEach(walk);})(dump.tables);
+const corpus=seed.join('\n');
+const {IDEA_CATEGORIES,IDEA_STATUSES,PROJECT_TYPES,PROJECT_STAGES,SHOT_SIZES}=await import('../shared/labels.ts');
+const builtin=[...IDEA_CATEGORIES,...IDEA_STATUSES,...PROJECT_TYPES,...PROJECT_STAGES,...SHOT_SIZES];
+
+test('每条 t()/tn() 文案都有英文', ()=>{
+  const src=new URL('../src/',import.meta.url).pathname;
+  const files=readdirSync(src,{recursive:true}).filter(f=>/\.tsx?$/.test(f)&&!f.endsWith('i18n.ts'));
+  const missing=new Set();
+  for(const f of files){
+    const text=readFileSync(join(src,f),'utf8');
+    for(const m of text.matchAll(/\btn?\(\s*'((?:[^'\\\n]|\\.)*)'/g)){
+      const key=m[1].replace(/\\n/g,'\n').replace(/\\'/g,"'").replace(/\\\\/g,'\\');
+      if(/[一-鿿]/.test(key)&&EN[key]===undefined)missing.add(f+': '+key);
+    }
+  }
+  assert.deepEqual([...missing],[]);
+});
+
+const auditScript=new URL('../../tools/pixel-audit.js',import.meta.url).pathname;
+// REFERENCE=1 时顺带拍英文参考截图（ACCEPTANCE「英文清单」）
+const shots=process.env.REFERENCE?async(p,width,name)=>{
+  await p.evaluate(()=>document.activeElement?.blur?.());await p.waitForTimeout(400);
+  await p.screenshot({path:new URL(`../../screenshots/en/${width<768?'mobile':'desktop'}/${name}.png`,import.meta.url).pathname});
+}:null;
+
+const pages=[
+  ['home','/'],['ideas','/ideas'],['idea','/ideas?sel='+idea.id],['projects','/projects'],
+  ['overview','/projects/train/overview'],['board','/projects/train/board'],['story','/projects/train/story'],
+  ['outline','/projects/train/outline'],['script','/projects/train/script'],
+  ['shots','/projects/train/script?mode=shots&scene=platform'],['bible','/projects/train/bible'],
+  ['library','/library'],['canvases','/canvas'],['canvas','/canvas/'+canvas.id+'?focus='+b.id],
+];
+
+async function scan(p){
+  return p.evaluate(([corpus,builtin])=>{
+    const visible=el=>{const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';};
+    const leftovers=new Set();
+    // 样本里的作品内容可以是中文；但整段等于内置取值（类型、阶段、景别等）的仍算没翻译
+    const check=(text,where)=>{for(const run of text.match(/[一-鿿]+/g)??[])if(!corpus.includes(run)||builtin.includes(run))leftovers.add(where+': '+text.trim().slice(0,60));};
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    for(let n=walker.nextNode();n;n=walker.nextNode()){
+      const el=n.parentElement;
+      if(!el||el.closest('textarea,input,[contenteditable="true"],script,style')||!visible(el))continue;
+      check(n.nodeValue,el.tagName.toLowerCase());
+    }
+    for(const el of document.querySelectorAll('[aria-label],[placeholder],[title]')){
+      if(!visible(el))continue;
+      for(const a of ['aria-label','placeholder','title']){const v=el.getAttribute(a);if(v)check(v,a);}
+    }
+    const clipped=[];
+    for(const el of document.querySelectorAll('button,[role=tab],.btn')){
+      if(!visible(el)||!el.textContent.trim())continue;
+      const s=getComputedStyle(el);
+      const ellipsis=s.textOverflow==='ellipsis'||el.querySelector('.ellipsis');
+      if(!ellipsis&&el.scrollWidth>el.clientWidth+1)clipped.push(el.textContent.trim().slice(0,40)+' '+el.scrollWidth+'>'+el.clientWidth);
+    }
+    return {leftovers:[...leftovers],clipped,overflow:document.documentElement.scrollWidth-innerWidth};
+  },[corpus,builtin]);
+}
+
+for(const width of [1440,375,320]){
+  test(`英文界面 ${width}`,async t=>{
+    const p=await browser.newPage({viewport:{width,height:width<768?812:900},hasTouch:width<768,isMobile:width<768,locale:'en-US'});
+    t.after(()=>p.close());p.setDefaultTimeout(8000);
+    const problems=[];
+    for(const [name,path] of pages){
+      await p.goto(root+'/#'+path);await p.reload();await p.waitForLoadState('networkidle');await p.waitForTimeout(250);
+      assert.equal(await p.evaluate(()=>document.documentElement.lang),'en');
+      const r=await scan(p);
+      if(r.leftovers.length)problems.push(name+' 中文残留 '+JSON.stringify(r.leftovers));
+      if(r.clipped.length)problems.push(name+' 按钮截断 '+JSON.stringify(r.clipped));
+      if(r.overflow>1)problems.push(name+' 横向溢出 '+r.overflow+'px');
+      if(shots&&width!==320&&['home','shots','canvas'].includes(name))await shots(p,width,name);
+    }
+    // 英文下像素网格规则照样成立：与交给 Muse 的自查脚本同一份
+    await p.addScriptTag({path:auditScript});
+    const canvasReport=await p.evaluate(()=>window.musepotPixelAudit());
+    for(const c of canvasReport.checks)if(c.result==='失败')problems.push('canvas 像素自查 '+c.id+' '+JSON.stringify(c.samples));
+    await p.getByRole('button',{name:'Settings',exact:true}).first().click();
+    await p.locator('.node-composer').waitFor();
+    await p.addScriptTag({path:auditScript});
+    const composerReport=await p.evaluate(()=>window.musepotPixelAudit());
+    for(const c of composerReport.checks)if(c.result==='失败')problems.push('composer 像素自查 '+c.id+' '+JSON.stringify(c.samples));
+    if(shots&&width!==320)await shots(p,width,'composer');
+    const r=await scan(p);
+    if(r.leftovers.length)problems.push('composer 中文残留 '+JSON.stringify(r.leftovers));
+    if(r.clipped.length)problems.push('composer 按钮截断 '+JSON.stringify(r.clipped));
+    assert.deepEqual(problems,[]);
+  });
+}

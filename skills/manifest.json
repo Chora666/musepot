@@ -1,0 +1,15 @@
+{
+  "version": "1.12.0",
+  "delivery": "workbench-inline",
+  "modes": {
+    "long-take": "musepot-long-take/SKILL.md",
+    "director": "musepot-director/SKILL.md"
+  },
+  "sha256": {
+    "auto-duration.md": "531de3166a6d93f7be96550ff164c77fcfedb8cf5ea47b76ad2f825d16d84c93",
+    "README.md": "c4d050d9345179fc2e15b0e7c4ee5e789389b2abc7c4315712f9812c48c65b0a",
+    "video-workflow.md": "d5f612b15fe7a3fc91ec3e91964e61fdb9b7317faf52527089c6d64b455a8bdb",
+    "musepot-long-take/SKILL.md": "2b3236a8e372bd21aa5ed7bb190d03c848bf7fb3aaad1ac902d858d2e195dce5",
+    "musepot-director/SKILL.md": "cd621afd361818a90a2a0849b91a03944770ec586d2c733f49f7ee805c7f8eed"
+  }
+}

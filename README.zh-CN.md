@@ -1,0 +1,124 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-zh-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-zh-light.png" />
+  <img alt="MusePot — 专为 Muse 打造的内置无限画布" src="docs/covers/musepot-cover-zh-light.png" />
+</picture>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+</p>
+
+# MusePot
+
+把这个仓库交给自己的 Muse，在私人空间搭建属于你的私人影视创作台——涵盖灵感、剧本、分镜、内置无限画布与突破 10 秒上限的智能长视频工作流。当前版本对应交接规格 **1.0.0**。
+
+> 中英文双主题封面同步存放在 [docs/covers/](docs/covers/)（`musepot-cover-{zh,en}-{dark,light}.png`，`2560×1280` 2:1、单张 `< 1 MB`，自动随 GitHub 明暗主题切换，也可直接用于 GitHub Social Preview）。
+
+## 先试网页原型
+
+在仓库根目录用 Node 22.5+、FFmpeg 执行 `npm ci` 和 `npm run prototype`。打开 [MusePot](http://127.0.0.1:5196/)。当前主原型是 [prototype/](prototype/README.md)，首次启动写入独立的 `prototype/data`，保留上次作品。根目录的自托管程序保留给旧项目，两者不要共用数据目录。
+
+1. 在[画布视频卡底栏](screenshots/mobile/composer.png)、快速生成的视频参数或[分镜](screenshots/desktop/shots.png)的本次目标时长里，填超过 10 秒至 30 秒的时长，开关自动打开；或留空自动，开关默认开，可手动关闭。10 秒及以下为普通视频。
+2. 打开智能长视频，点生成，在[确认窗](screenshots/mobile/long-video.png)单选一镜到底或[智能导演](screenshots/mobile/long-director.png)，按需开启自动审片优化。核对素材与用量，点「确认生成」。[自动时长](screenshots/mobile/long-auto.png)由 Muse 按剧情设计。
+3. 后台分段生成、剪辑、审片并把成片送回原卡或原分镜。生成服务由 Muse 安装时绑定。未连接时保留输入并提示连接问题。独立运行网页不会自动获得 Muse 账号权限。
+4. 左栏点「问 Muse」或按 `M` 打开[侧栏对话](screenshots/desktop/muse.png)（手机点右下方键）。选中的画布卡自动作为参考，回复后点候选左缘 `＋` 或把候选拖到画布才会上画布，`⌘Z` 撤销。聊天本身不会发起生成或消耗额度。要成片时把顶栏模式芯片切到「一镜到底」或「智能导演」再提问，Muse 回一张[确认卡](screenshots/desktop/muse-gen.png)：选好拍摄方式点「生成」才派发一次，点「取消」什么都不发；做好的成片同样点 `＋` 才上画布。
+
+## 交给 Muse
+
+本版随 MusePot 内置[长视频规则包](skills/README.md) 1.12.0。让 Muse 在工作台服务端保存两套规则，按开关附加共同规则与选定模式，仅在自动规划时追加定时规则，无需另外安装原生 Skill。安装后核实支持情况，按「智能长视频 → 生成 → 一镜到底 / 智能导演」选择。固定时长超过 10 秒自动开启，自动时长默认开启。用量与素材权限在同一次确认中核对。一镜到底每次视频调用前逐个核算真正能连续接上的时长，收片后按实际动作重排剩余计划，核实图文，逐处检查段间和段内剪接、实播及音画同步。远景看不清的细节会标明。开启自动优化后，Muse 会用现有素材尝试修复轻微接缝，保留修前后版本，检查分区光色、位移和背景纹理，按授权平滑原环境音，再按正常速度对比。发现仍有可修的跳变时，须从原素材换方案返工，整片最多三轮，不追加生成。另查衣着是否漂移、关键动作是否真的完成。无法实播时只留样片。盲审先封存成片观察，再开放原片和剧本。复盘也会主动列出候选核算和分轨检查结果。智能导演须在交付前主动检查每镜人物、每次重现、返工后接点、动作因果和关键物体的完整运动轨迹。未通过或无法核实的版本只保留为样片并列出问题。安装时必须绑定[工作台服务端接口](docs/generation-api.md)，在生效版单独验证 T16。
+
+在自己的 Muse 旁聊附上仓库 ZIP 或 Muse 有权访问的固定版本链接，发送下面这段话。
+
+> 请仅依据本次提供的 MusePot 仓库和我的授权工作，不依赖旧对话。先读 MUSE.md 并回报第 0 轮核对结果，按 HANDOFF 的「原型复现顺序」提交截图与操作对照，先复现交互再接原生能力，按 V4 验证。按轮次在我的 Muse 新建仅我可见的「MusePot」。随工作台加载两套长视频规则并完成 LV1–LV20 零生成核查。产品用语与自检记录分开，界面不得出现演练开关或工程标签。从正式空库开始，保留其他空间。允许在不污染正式库的构建器临时副本使用虚构样本测试。安装授权不含生成、消费和公开分享权限。产品必须接通生产服务，另获本轮用量授权后才能实跑 T16。每次修复、优化、增加或删减功能，按 MUSE.md 逐项回传可复现的变更及仓库同步状态。按 MUSE.md「进度账本」在私有位置维护 MUSE-REPORT.json 工作副本，每完成一步追加记录，中断后从账本续做。能运行原型时用 npm run demo 启动参考原型，按 docs/simulation.md 对照。每轮先自检再推进，最后逐项执行 ACCEPTANCE.md，附证据和未测项。缺文件先说明，无法隔离就停止创建。
+
+[执行入口](MUSE.md) · [产品规格](HANDOFF.md) · [性能要求](PERFORMANCE.md) · [交付前自检](ACCEPTANCE.md) · [模拟使用参考](docs/simulation.md) · [空白报告](MUSE-REPORT.json)
+
+链接需固定到同一版本，不能读取时改传 ZIP。不能解包时先传四份根目录 Markdown（MUSE、HANDOFF、PERFORMANCE、ACCEPTANCE）、docs/data-model.md、[生成接口的生产服务章节](docs/generation-api.md)、visual-spec 的规范和像素矩阵及完整的长视频规则包，或用同版单文件交接稿。截图按轮次补齐。不同渠道使用同一份自检表。无需提交个人备份、密钥或部署本地服务。生成能力以当前账号实测为准。
+
+维护者按[仓库同步规则](AGENTS.md)逐项核对。初次安装按原规格复现即可，不要求获得仓库写权限。
+
+维护者可在仓库根目录用 Node 22 直接运行以下命令，交接工具不需要安装应用依赖。
+
+```sh
+node tools/muse-check.mjs --bundle > ../MusePot-Muse-1.0.0.md
+node tools/muse-check.mjs --template > ../my-report.json
+# 用本轮实测结果填写副本后核查
+node tools/muse-check.mjs ../my-report.json
+```
+
+单文件包含步骤、规格、检查表、数据关系、生成交互与后台接口对照、像素自查脚本及两套 Skill、共同规则和自动定时规则，图片与源码仍在 ZIP。交付结论须核对原始证据。模板中的未测项不会自动通过。
+
+界面语言跟随系统或浏览器的首选语言：中文环境显示中文，其他显示英文，界面里没有切换按钮；写作助手的候选和导出的 Markdown 也随之使用同一种语言。
+
+第一次打开时，试着新建作品、写一场戏，在画布框选两个节点「编为分镜」。项目里应出现一个对应的分镜，点组名选中成员。拖动后关闭重开，核对位置和稿件。完整示例测试需要另行授权独立测试空间。
+
+手机单指平移、双指缩放。点卡片后在下方编辑。点空白收起面板，点左下角＋新建文本、图片、视频或快速生成。拖端口到另一张卡连接，松在空白打开[新建并连接](screenshots/mobile/extend.png)。管理连线可断开或改接。媒体卡原位显示最新版本，主动回填才更换分镜采用版。
+
+**Mac 客户端保存视频**　视频就绪后点「保存视频 → 打开系统菜单 → 拷贝」。打开访达，进入想保存的文件夹，按 **⌘V** 粘贴视频。看到 MP4 文件才算保存完成。系统菜单若提供「另存为」或「存储到下载项」，也可直接选择。没有「拷贝」或粘贴异常时可使用网页版。
+
+**网页保存视频**　希望每次都能选择文件夹时，在 Chrome 的「设置 → 下载内容」开启[下载前询问每个文件的保存位置](https://support.google.com/chrome/answer/95759?hl=zh-Hans)。这个偏好影响该浏览器的所有下载，由用户自行选择。在 Chrome 登录同一个 Muse 账号，从「资源库 → 空间」打开自己的工作台，进入画布，等视频就绪后点「保存视频」，在浏览器下载列表中查看文件。若首次点击只开始准备，等缓存完成后再点同一入口。也可以点播放器右下角「⋮ → 下载」。若 Mac 客户端没有保存回执且下载目录没有文件，直接用以上网页步骤，无需旁聊、公开分享或再次生成。
+
+**手机视频**　点[视频卡片](screenshots/mobile/video.png)播放，点「编辑」才打开属性。点[放大](screenshots/mobile/video-preview.png)后，顶部可关闭或保存。卡片内的进度表示正在从空间取回视频。进度完成后再点同一按钮调出系统菜单。当前画布复用已加载的文件，刷新、退出或缓存被清理后可能重新读取。支持文件分享时，在系统菜单里选「存储视频」后到「照片」查看。若用下载，请在「文件」里确认。客户端拦截下载时，可请 Muse 将已有文件作为私有附件发回当前旁聊，无需重新生成。
+
+**独立运行**　不接 Muse 时，可用[本机 Webhook 接口](docs/generation-api.md)对接自有生成服务，不能使用 Muse 账号额度。参考图 [手机创作栏](screenshots/mobile/composer.png) · [手机确认页](screenshots/mobile/confirm.png) · [桌面确认页](screenshots/desktop/confirm.png)。
+
+已在一个账号中验证 0.5 ZIP 可由旁聊解包并转述给空间构建器。在该私有验收空间迭代后，实测文生图直接返回图片，文生视频经后台任务回写 MP4，两个任务各提交一次。Mac 端放大图片正常，约 8 MB 的视频经分块读取后完整播到 10 秒，旧版首次加载约一分钟。换成自适应取片后，同一 Mac 重开工作台两次，从点保存到观察到视频已备好分别约 32 秒、22 秒，手机真机耗时待测。在同一页面切换预览时已实测读取和播放进度延续。在 Chrome 正式网页中，卡片、放大层和播放器菜单各下载一份，三份文件的 SHA-256 一致。同一 Mac 客户端从卡片与放大预览分别通过系统菜单拷贝、粘贴到两个空目录，每次各得一份 MP4，两份均完整解码，校验值与网页下载相同。直接选址未获支持。手机相册保存尚未在真机验证。同一旁聊已从 0.7.0 ZIP 独立解包，核对清单和样例数值。0.7.1 依据演练补入升级回归与证据规则。尚未用全新账号从本包或仓库链接独立复现。
+
+## 本机运行与测试
+
+以下命令都在仓库根目录运行。需要 Node.js 22.5 或更高版本（使用内置的 `node:sqlite`）和 FFmpeg。
+
+```bash
+npm ci
+npm run prototype                     # 构建并启动 http://127.0.0.1:5196/
+npm run demo                          # 参考原型：载入样本，模拟生成，http://127.0.0.1:5197/
+npx playwright install chromium webkit
+npm run typecheck
+npm test                              # 交接工具测试和 prototype/tests 的全部回归，最后汇总
+```
+
+`npm run prototype` 把数据存在 `prototype/data/`，其中 `musepot.db` 是 SQLite 数据库，`files/` 存放附件。升级前停止服务，复制整个目录留底。早期版本的 `onset.db` 和浏览器里的旧草稿会在首次启动时自动改用新名称。
+
+测试使用回环地址和临时数据库，生成走本机测试服务和合成素材，不调用真实模型。
+
+### 环境变量（全部可选）
+
+| 变量 | 作用 |
+|---|---|
+| `API_PORT` | 服务端口，`npm run prototype` 使用 5196 |
+| `DATA_DIR` | 数据目录，`npm run prototype` 使用 `prototype/data/` |
+| `PUBLIC_BASE_URL` | 生成后端回调本服务、下载参考图时用的外部地址，默认 `http://localhost:$API_PORT` |
+| `GEN_WEBHOOK_URL` | 生成后端地址。不设置时，视频 / 图片生成会如实报错「未配置生成服务」 |
+| `GEN_WEBHOOK_TOKEN` | 以 `Authorization: Bearer` 头发给生成后端 |
+| `GEN_CALLBACK_SECRET` | 设置后，回调必须带上 `x-callback-secret` 头 |
+| `ANTHROPIC_API_KEY` | AI 助手使用的 Claude 凭据；也可以先运行 `ant auth login` 再启动服务 |
+
+## 目录
+
+```
+README.md / README.zh-CN.md  中英文主页说明（默认英文 / 简体中文）
+MUSE.md 等                   交接入口、规格、性能要求、自检表（根目录 Markdown）
+prototype/                   MusePot 交互原型（复现基准，含回归测试）
+visual-spec/                 双皮肤视觉与动效规范
+screenshots/                 桌面与手机基准截图
+skills/                      工作台内置长视频规则包（仅工作台服务端加载）
+chat-skills/                 可选英文主聊天 Skill（musepot-canvas-workflow，核心层 references/ 是内置规则 skills/ 1.12.0 的完整英文译本，含共同执行规则与 LV7–LV20，逐节对照原文、不删减，仅载入条件按聊天场景调整；中文原文为准；插件层 addons/ 含 LV7–LV20 瘦身索引与轻/严两档、六段式镜头提示词模板、续拍静默分流与零依赖 Python+FFmpeg 抽帧/拼片审片脚本）
+tools/                       交接工具（muse-check、video-workbench、pixel-audit 像素自查），tests/ 为其测试
+docs/                        数据模型、生成接口、迁移说明、模拟使用参考与样本、Agent 按需标签索引（docs/agent-skill-index.json）、中英文明暗封面（docs/covers/）
+```
+
+## 文档
+
+- [docs/data-model.md](docs/data-model.md) —— 数据模型与关联表
+- [docs/generation-api.md](docs/generation-api.md) —— 生成任务接口（入参、参考图顺序、异步回调、失败重试）
+- [docs/migration.md](docs/migration.md) —— 把现有灵感、项目导入进来
+- [docs/simulation.md](docs/simulation.md) —— 模拟使用参考：参考原型、样本、截图拍法和使用剧本
+
+## 快捷键（电脑）
+
+`N` 记灵感 · `M` 问 Muse · `/` 或 `⌘K` 搜索灵感 · `⌘S` 立即保存 · `⌘Z` 撤销最近一次删除或保存（焦点不在输入框时）· `⌘↩` 保存快速捕捉
+画布：`F` 适应全部或选中 · `+` / `-` 缩放 · `Delete` 删除所选 · `⌘A` 全选 · `Shift` + 拖动框选 · 双击卡片编辑 · 双击空白选类型新建 · 右键打开菜单
+
+## 许可证
+
+[MIT](LICENSE) © 2026 chora

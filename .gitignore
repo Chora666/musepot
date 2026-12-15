@@ -1,0 +1,15 @@
+node_modules
+dist
+# 本地数据库与上传文件
+data
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite*
+*.zip
+.DS_Store
+*.log
+
+prototype/.speech/
+prototype/checks/

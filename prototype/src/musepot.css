@@ -1,0 +1,1846 @@
+/* =========================================================================
+   MUSEPOT · Site-Wide Dual-Skin Design System & Low-Cost ASCII Motion CSS
+   Skins (controlled on html[data-musepot="paper"|"darkroom"]):
+     1. paper    — 明亮模式（双色油墨：米白纸 + 墨黑 + Muse 蓝选中 + 朱砂主操作）
+     2. darkroom — 黑暗模式（双色油墨·夜版：近黑底 + 暖白墨 + Muse 蓝选中 + 朱砂主操作）
+   颜色只写在第 1、2 节开头两张同名变量表里（视频画面色在 styles.css :root）；
+   组件规则只用 var()，由 tests/tokens.mjs 与 tools/pixel-audit.js R8 检查。
+   Zero external font or CDN dependencies. Single source of truth mirrored in
+   visual-spec/DESIGN-TOKENS.json & visual-spec/DESIGN-TOKENS.css.
+   ========================================================================= */
+
+.musepot-mono {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+   1. LIGHT SKIN / paper (明亮模式 · 全站变量与材质基底)
+   ========================================================================= */
+html[data-musepot="paper"],
+html:not([data-musepot]),
+.canvas-frame[data-musepot="paper"] {
+  /* 双色油墨：米白纸 + 墨黑结构 + Logo 的 Muse 蓝（选中、连线、焦点）与朱砂（主操作）。亮色模式的颜色只从这里取 */
+  --bg: #F3EEE3;
+  --bg2: #E9E3D5;
+  --edit: #EBE5D8;
+  --fg: #16161A;
+  --fg2: #4D4A44;
+  --fg3: #7E7A72;
+  --line: #D2CAB8;
+  --accent: #C53924;
+  --accent-ink: #FFFBF2;
+  --amber: #B86F19;
+  --blue: #3C607D;
+  --violet: #695A87;
+  --danger: #C93725;
+  --ps-ink: #16161A;
+  --ps-film: #1B1A1D;
+  --ps-border: #A69E8B;
+  --ps-border-strong: var(--ps-border);
+  --ps-sunken-hover: #DFD8C7;
+  --ps-accent-deep: #B8301B;
+  --ps-select: #006FF0;
+  --ps-select-soft: #5C9AEB;
+  --ps-select-deep: #0050B0;
+  --ps-select-tint: rgba(0, 111, 240, 0.14);
+  --ps-chip: #E2DBCB;
+  --ps-card: #FBF8F1;
+  --ps-card-inner: #F5F1E8;
+  --ps-card-border: #16161A;
+  --ps-ember: #C53924;
+  --ps-surface: #FBF8F1;
+  --ps-surface-border: #16161A;
+  --ps-surface-hover: #EFE9DC;
+  --ps-pill-bg: #16161A;
+  --ps-pill-fg: #F3EEE3;
+  --ps-pill-border: #16161A;
+  --ps-tip-bg: #16161A;
+  --ps-tip-fg: #F3EEE3;
+  --ps-tip-border: #16161A;
+  --ps-scrim: rgba(22, 22, 26, 0.42);
+  --ps-overlay-bg: rgba(22, 22, 26, 0.78);
+  --ps-overlay-fg: #FFFBF2;
+  --ps-overlay-border: rgba(243, 238, 227, 0.48);
+  --ps-shadow: rgba(22, 22, 26, 0.12);
+  --ps-hard: rgba(22, 22, 26, 0.3);
+  --ps-rail: var(--bg2);
+  --ps-rail-line: var(--line);
+  --ps-edge: var(--ps-select-soft);
+  --ps-edge-label: var(--fg2);
+  /* Logo 与生成进度砂锅的像素色（品牌资产） */
+  --logo-ink: #1F1D18;
+  --logo-pot: #1F1D18;
+  --logo-shot: #4A5435;
+  --logo-steam: #DF3E23;
+  --logo-fire: #DF3E23;
+  --logo-muse: #006FF0;
+  --pot-body: #181714;
+  --pot-steam: #E03C21;
+  --pot-flame: #E03C21;
+  color-scheme: light;
+}
+
+html[data-musepot="paper"] body {
+  background: var(--bg);
+  color: var(--fg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+html[data-musepot="paper"] ::selection {
+  background: var(--ps-select-tint);
+}
+
+/* Global Shell & Navigation — Paper */
+html[data-musepot="paper"] .sidebar {
+  background: var(--bg2);
+  border-right-color: var(--line);
+}
+html[data-musepot="paper"] .sidebar .item {
+  color: var(--fg);
+}
+html[data-musepot="paper"] .sidebar .item:hover {
+  background: var(--ps-sunken-hover);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .sidebar .item.on {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+}
+html[data-musepot="paper"] .sidebar .capture {
+  border-color: var(--ps-border);
+  color: var(--fg);
+  background: var(--ps-card);
+}
+html[data-musepot="paper"] .app.collapsed .sidebar button:is(:hover, :focus-visible)::after,
+html[data-musepot="paper"] .canvas-frame :is(.canvas-tools, .canvas-strip) button[aria-label]:is(:hover, :focus-visible)::after {
+  background: var(--ps-tip-bg);
+  color: var(--ps-tip-fg);
+  border: 1px solid var(--ps-tip-border);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="paper"] .bottom-nav {
+  background: color-mix(in srgb, var(--bg2) 96%, transparent);
+  border-top-color: var(--line);
+}
+html[data-musepot="paper"] .bottom-nav button {
+  color: var(--fg3);
+}
+html[data-musepot="paper"] .bottom-nav button.on {
+  /* 底栏在 --bg2 上，朱砂字取深一阶才满足 4.5:1 */
+  color: var(--ps-accent-deep);
+}
+
+/* Global Non-Canvas Surfaces — Paper */
+html[data-musepot="paper"] .card,
+html[data-musepot="paper"] .random-card,
+html[data-musepot="paper"] .capture-box,
+html[data-musepot="paper"] .v-shot {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-card-border);
+  box-shadow: none;
+}
+html[data-musepot="paper"] .card:hover,
+html[data-musepot="paper"] .v-shot:hover {
+  background: var(--ps-card);
+  border-color: var(--ps-card-border);
+  box-shadow: 2px 2px 0 var(--ps-select);
+}
+html[data-musepot="paper"] .v-shot.current {
+  border-color: var(--ps-select);
+  box-shadow: 0 0 0 2px var(--ps-select-tint);
+}
+html[data-musepot="paper"] .list-item {
+  border-bottom-color: var(--line);
+}
+html[data-musepot="paper"] .list-item:hover {
+  background: var(--ps-surface-hover);
+}
+html[data-musepot="paper"] .input,
+html[data-musepot="paper"] .select,
+html[data-musepot="paper"] .textarea {
+  background: var(--edit);
+  border-color: var(--line);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .input:focus,
+html[data-musepot="paper"] .select:focus,
+html[data-musepot="paper"] .textarea:focus {
+  border-color: var(--ps-select);
+  background: var(--ps-card);
+}
+html[data-musepot="paper"] .btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+html[data-musepot="paper"] .btn.primary:disabled {
+  opacity: 1;
+  background: var(--ps-chip);
+  border-color: var(--ps-border);
+  color: var(--fg3);
+  box-shadow: none;
+}
+html[data-musepot="paper"] .btn.line {
+  background: var(--ps-card);
+  border-color: var(--ps-border);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .btn.line:hover {
+  background: var(--ps-surface-hover);
+  border-color: var(--fg);
+}
+html[data-musepot="paper"] .v-controls .line {
+  background: var(--ps-chip);
+  border-color: var(--ps-border);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .v-controls .line:hover {
+  background: var(--ps-sunken-hover);
+  border-color: var(--fg);
+}
+html[data-musepot="paper"] .v-modes {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+html[data-musepot="paper"] .v-modes [aria-pressed="true"],
+html[data-musepot="paper"] .v-roles [aria-pressed="true"],
+html[data-musepot="paper"] .seg button.on,
+html[data-musepot="paper"] .seg button[aria-pressed="true"] {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+  font-weight: 600;
+}
+html[data-musepot="paper"] .v-copy {
+  background: var(--edit);
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .v-latest {
+  background: var(--ps-surface);
+  border-color: var(--ps-card-border);
+  color: var(--fg);
+}
+html[data-musepot="paper"] .v-thumb {
+  background: var(--ps-chip);
+  border: 1px solid var(--ps-border);
+}
+html[data-musepot="paper"] .v-approved {
+  color: var(--ps-overlay-fg);
+  background: color-mix(in srgb, var(--ps-select-deep) 90%, transparent);
+}
+html[data-musepot="paper"] .v-count,
+html[data-musepot="paper"] .v-play {
+  color: var(--ps-overlay-fg);
+}
+html[data-musepot="paper"] .menu,
+html[data-musepot="paper"] .toast,
+html[data-musepot="paper"] .sheet,
+html[data-musepot="paper"] .v-dialog {
+  background: var(--ps-surface);
+  border-color: var(--ps-surface-border);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="paper"] .menu button:hover {
+  background: var(--ps-surface-hover);
+}
+html[data-musepot="paper"] .scrim,
+html[data-musepot="paper"] .sheet-root::backdrop,
+html[data-musepot="paper"] .v-dialog::backdrop {
+  background: var(--ps-scrim);
+}
+html[data-musepot="paper"] .chip,
+html[data-musepot="paper"] .tag {
+  background: var(--ps-chip);
+  border-color: var(--ps-border);
+  color: var(--fg2);
+}
+html[data-musepot="paper"] .chip.on {
+  background: var(--ps-pill-bg);
+  border-color: var(--ps-pill-border);
+  color: var(--ps-pill-fg);
+}
+html[data-musepot="paper"] kbd {
+  background: var(--edit);
+  border-color: var(--ps-border);
+  color: var(--fg2);
+}
+
+/* Canvas-specific Paper Overrides */
+.canvas-frame[data-musepot="paper"] .canvas-tools {
+  background: var(--bg2);
+  border-bottom-color: var(--line);
+}
+.canvas-frame[data-musepot="paper"] .canvas-strip {
+  background: var(--bg2);
+  border-bottom-color: var(--line);
+}
+.canvas-frame[data-musepot="paper"] .canvas-zoom {
+  background: transparent;
+}
+/* Canvas stage base fill — interactive pixel-noise dot-grid renders via <MusePotDotGrid /> */
+.canvas-frame[data-musepot="paper"] .canvas-wrap {
+  background-color: var(--bg);
+  background-image: none;
+}
+.canvas-frame[data-musepot="paper"] .canvas-add {
+  background: var(--ps-card);
+  border-color: var(--ps-card-border);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+.canvas-frame[data-musepot="paper"] .node {
+  background: var(--ps-card);
+  border: 1.25px solid var(--ps-card-border);
+  border-radius: var(--r);
+  box-shadow: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.canvas-frame[data-musepot="paper"] .node:hover {
+  border-color: var(--ps-select-soft);
+}
+.canvas-frame[data-musepot="paper"] .node.sel {
+  border-color: var(--ps-select);
+  box-shadow: 0 0 0 2px var(--ps-select-tint);
+}
+.canvas-frame[data-musepot="paper"] .node-caption {
+  color: var(--fg);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--bg) 85%, transparent);
+  font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.canvas-frame[data-musepot="paper"] .node.sel .node-caption {
+  color: var(--ps-select-deep);
+}
+.canvas-frame[data-musepot="paper"] .node .nh > * {
+  background: color-mix(in srgb, var(--ps-card) 94%, transparent);
+  border: 1px solid var(--ps-border);
+  color: var(--fg);
+}
+.canvas-frame[data-musepot="paper"] .generation-frame {
+  border-radius: var(--r);
+  margin: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.canvas-frame[data-musepot="paper"] .generation-frame.empty {
+  background: var(--ps-card-inner);
+}
+.canvas-frame[data-musepot="paper"] .generation-frame .card-upload button {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border);
+  color: var(--fg);
+  border-radius: var(--r);
+  box-shadow: none;
+}
+.canvas-frame[data-musepot="paper"] .generation-frame .card-upload button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.canvas-frame[data-musepot="paper"] .clip-view[open] {
+  background: transparent;
+  border-radius: var(--r);
+}
+.canvas-frame[data-musepot="paper"] .clip-view:not(:modal) .clip-frame {
+  margin: 8px;
+  border-radius: var(--r);
+  border: 1px solid var(--ps-border);
+}
+.canvas-frame[data-musepot="paper"] .node .port {
+  background: var(--ps-select-soft);
+  border: 1.5px solid var(--ps-select);
+  color: var(--accent-ink);
+  box-shadow: none;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease, color 140ms ease;
+}
+.canvas-frame[data-musepot="paper"] .node.sel .port,
+.canvas-frame[data-musepot="paper"] .node .port:hover {
+  background: var(--ps-select);
+  border-color: var(--ps-select-deep);
+  color: var(--accent-ink);
+}
+.canvas-frame[data-musepot="paper"] .edge {
+  stroke: var(--ps-select-soft);
+  stroke-width: 2;
+}
+.canvas-frame[data-musepot="paper"] .edge.sel,
+.canvas-frame[data-musepot="paper"] .edge-group:hover .edge {
+  stroke: var(--ps-select);
+  stroke-width: 2.4;
+}
+.canvas-frame[data-musepot="paper"] #arrow-active path {
+  fill: var(--ps-select);
+}
+.canvas-frame[data-musepot="paper"] #arrow-plain path {
+  fill: var(--ps-select-soft);
+}
+.canvas-frame[data-musepot="paper"] .canvas-layer > svg text {
+  fill: var(--fg2);
+  stroke: var(--bg);
+  stroke-width: 5px;
+  font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace;
+}
+.canvas-frame[data-musepot="paper"] .edge-actions,
+.canvas-frame[data-musepot="paper"] .edge-shortcut button {
+  background: var(--ps-surface);
+  border-color: var(--ps-surface-border);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+.canvas-frame[data-musepot="paper"] .inspector {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-border);
+  border-radius: var(--r) var(--r) var(--r) var(--r);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+  overflow: visible;
+}
+.canvas-frame[data-musepot="paper"] .inspector:focus-within {
+  border-color: var(--fg);
+}
+.canvas-frame[data-musepot="paper"] .node-composer .gen-fields {
+  background: var(--edit);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.canvas-frame[data-musepot="paper"] .composer-rail .rail-item,
+.canvas-frame[data-musepot="paper"] .node-composer.inspector .upload-reference {
+  background: var(--ps-surface);
+  border-color: var(--ps-border);
+  color: var(--fg2);
+}
+.canvas-frame[data-musepot="paper"] .composer-controls .select.bare {
+  background-color: var(--ps-chip);
+  border-radius: var(--r);
+  padding: 0 24px 0 10px;
+  height: 36px;
+  min-height: 36px;
+  color: var(--fg);
+  font-size: 14px;
+}
+.canvas-frame[data-musepot="paper"] .composer-controls .composer-duration {
+  background: var(--ps-chip);
+  border-radius: var(--r);
+  padding: 0 8px 0 4px;
+  height: 36px;
+  color: var(--fg);
+}
+.canvas-frame[data-musepot="paper"] .composer-controls .duration {
+  height: 34px;
+  font-size: 14px;
+}
+.canvas-frame[data-musepot="paper"] .inspector .run-generation {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--r);
+  min-height: 38px;
+  padding-inline: 16px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+.canvas-frame[data-musepot="paper"] .inspector .run-generation:disabled {
+  background: var(--ps-chip);
+  color: var(--fg3);
+  box-shadow: none;
+}
+/* 快速生成与卡下编辑区同一浮层：面板、凹槽和获得焦点的边框取同一组值 */
+.canvas-frame[data-musepot="paper"] .quick-gen {
+  background: var(--ps-surface);
+  border-color: var(--ps-border);
+  animation: musepotReceiptFeed 190ms steps(3) 1;
+}
+.canvas-frame[data-musepot="paper"] .quick-gen:focus-within {
+  border-color: var(--fg);
+}
+.canvas-frame[data-musepot="paper"] .quick-gen textarea {
+  background: var(--edit);
+  border-color: var(--line);
+}
+.canvas-frame[data-musepot="paper"] .quick-gen textarea:focus-visible {
+  border-color: var(--ps-select);
+}
+.canvas-frame[data-musepot="paper"] .canvas-tools .icon-btn.on,
+.canvas-frame[data-musepot="paper"] .canvas-action[aria-pressed="true"] {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+  box-shadow: inset 0 0 0 1px var(--ps-pill-border);
+}
+
+/* =========================================================================
+   2. DARK SKIN / darkroom (黑暗模式 · 全站变量)
+   ========================================================================= */
+html[data-musepot="darkroom"],
+.canvas-frame[data-musepot="darkroom"] {
+  /* 双色油墨·夜版：与明亮模式同一分工——暖白墨做结构，Logo 的 Muse 蓝管选中、连线、焦点，朱砂只管主操作。变量名与明亮模式逐个对应，黑暗模式的颜色只从这里取 */
+  --bg: #0F0F12;
+  --bg2: #17171B;
+  --edit: #202025;
+  --fg: #EDE8DE;
+  --fg2: #B5AFA4;
+  --fg3: #88837A;
+  --line: #2D2D33;
+  --accent: #F0553A;
+  --accent-ink: #140A07;
+  --amber: #E0A33E;
+  --blue: #7FA8D8;
+  --violet: #B1A3C9;
+  --danger: #FF6B5A;
+  --ps-ink: #EDE8DE;
+  --ps-film: #08080A;
+  --ps-border: #4C4C54;
+  --ps-border-strong: #6C6C75;
+  --ps-sunken-hover: #2D2D34;
+  --ps-accent-deep: #C23A22;
+  --ps-select: #3B8BFF;
+  --ps-select-soft: #2F6CC4;
+  --ps-select-deep: #8CB8FF;
+  --ps-select-tint: rgba(59, 139, 255, 0.22);
+  --ps-chip: #232328;
+  --ps-card: #1A1A1E;
+  --ps-card-inner: #121215;
+  --ps-card-border: #3C3C43;
+  --ps-ember: #F0553A;
+  --ps-surface: #1C1C21;
+  --ps-surface-border: #4C4C54;
+  --ps-surface-hover: #25252B;
+  --ps-pill-bg: #EDE8DE;
+  --ps-pill-fg: #111113;
+  --ps-pill-border: #EDE8DE;
+  --ps-tip-bg: #EDE8DE;
+  --ps-tip-fg: #111113;
+  --ps-tip-border: #EDE8DE;
+  --ps-scrim: rgba(5, 7, 10, 0.71);
+  --ps-overlay-bg: rgba(10, 10, 12, 0.84);
+  --ps-overlay-fg: #FFFFFF;
+  --ps-overlay-border: rgba(237, 232, 222, 0.4);
+  --ps-shadow: rgba(0, 0, 0, 0.65);
+  --ps-hard: rgba(237, 232, 222, 0.14);
+  --ps-rail: #141417;
+  --ps-rail-line: #26262B;
+  --ps-edge: var(--ps-select-soft);
+  --ps-edge-label: var(--fg2);
+  /* Logo 与生成进度砂锅的像素色（品牌资产，夜版：暖白墨 + 朱砂火 + Muse 蓝） */
+  --logo-ink: #EDE8DE;
+  --logo-pot: #EDE8DE;
+  --logo-shot: #EDE8DE;
+  --logo-steam: #EDE8DE;
+  --logo-fire: #F0553A;
+  --logo-muse: #006FF0;
+  --pot-body: #EDE8DE;
+  --pot-steam: #EDE8DE;
+  --pot-flame: #F0553A;
+  color-scheme: dark;
+}
+
+html[data-musepot="darkroom"] body {
+  background: var(--bg);
+  color: var(--fg);
+}
+html[data-musepot="darkroom"] ::selection {
+  background: var(--ps-select-tint);
+}
+
+/* Global Shell & Navigation — Darkroom */
+html[data-musepot="darkroom"] .sidebar {
+  background: var(--ps-rail);
+  border-right-color: var(--ps-rail-line);
+}
+html[data-musepot="darkroom"] .sidebar .item:hover {
+  background: var(--ps-sunken-hover);
+  color: var(--fg);
+}
+html[data-musepot="darkroom"] .sidebar .item.on {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+}
+html[data-musepot="darkroom"] .app.collapsed .sidebar button:is(:hover, :focus-visible)::after,
+html[data-musepot="darkroom"] .canvas-frame :is(.canvas-tools, .canvas-strip) button[aria-label]:is(:hover, :focus-visible)::after {
+  background: var(--ps-tip-bg);
+  color: var(--ps-tip-fg);
+  border: 1px solid var(--ps-tip-border);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .bottom-nav {
+  background: color-mix(in srgb, var(--ps-rail) 95%, transparent);
+  border-top-color: var(--ps-rail-line);
+}
+
+/* Global Non-Canvas Surfaces — Darkroom */
+html[data-musepot="darkroom"] .card,
+html[data-musepot="darkroom"] .random-card,
+html[data-musepot="darkroom"] .capture-box,
+html[data-musepot="darkroom"] .v-shot {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-card-border);
+}
+html[data-musepot="darkroom"] .card:hover,
+html[data-musepot="darkroom"] .v-shot:hover {
+  background: var(--ps-surface-hover);
+  border-color: var(--ps-border-strong);
+}
+html[data-musepot="darkroom"] .v-shot.current {
+  border-color: var(--ps-select);
+  box-shadow: 0 0 0 2px var(--ps-select-tint);
+}
+html[data-musepot="darkroom"] .v-controls .line {
+  border-color: var(--ps-border);
+  background: var(--ps-chip);
+  color: var(--fg);
+}
+html[data-musepot="darkroom"] .v-controls .line:hover {
+  background: var(--ps-sunken-hover);
+  border-color: var(--fg);
+}
+html[data-musepot="darkroom"] .v-modes {
+  background: var(--ps-rail);
+  border: 1px solid var(--ps-rail-line);
+}
+html[data-musepot="darkroom"] .v-modes [aria-pressed="true"],
+html[data-musepot="darkroom"] .v-roles [aria-pressed="true"],
+html[data-musepot="darkroom"] .seg button.on,
+html[data-musepot="darkroom"] .seg button[aria-pressed="true"] {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+}
+html[data-musepot="darkroom"] .v-dialog,
+html[data-musepot="darkroom"] .menu,
+html[data-musepot="darkroom"] .toast,
+html[data-musepot="darkroom"] .sheet {
+  background: var(--ps-surface);
+  border-color: var(--ps-surface-border);
+}
+html[data-musepot="darkroom"] .v-latest {
+  background: var(--ps-chip);
+  border-color: var(--ps-pill-border);
+  color: var(--fg);
+}
+
+/* Canvas-specific Darkroom Overrides */
+.canvas-frame[data-musepot="darkroom"] .canvas-tools {
+  background: var(--ps-rail);
+  border-bottom-color: var(--ps-rail-line);
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-strip {
+  background: var(--ps-rail);
+  border-bottom-color: var(--ps-rail-line);
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-zoom {
+  background: transparent;
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-wrap {
+  background-color: var(--bg);
+  background-image: none;
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-add {
+  background: var(--ps-card);
+  border-color: var(--ps-border);
+  color: var(--fg);
+}
+.canvas-frame[data-musepot="darkroom"] .node {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border);
+  border-radius: var(--r);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.canvas-frame[data-musepot="darkroom"] .node:hover {
+  border-color: var(--ps-select-soft);
+}
+.canvas-frame[data-musepot="darkroom"] .node.sel {
+  border-color: var(--ps-select);
+  box-shadow: 0 0 0 1px var(--ps-select);
+}
+.canvas-frame[data-musepot="darkroom"] .node-caption {
+  color: var(--fg2);
+  font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.canvas-frame[data-musepot="darkroom"] .node.sel .node-caption {
+  color: var(--ps-select-deep);
+}
+.canvas-frame[data-musepot="darkroom"] .generation-frame,
+.canvas-frame[data-musepot="darkroom"] .clip-view:not(:modal) .clip-frame {
+  border-radius: var(--r);
+  margin: 8px;
+  background: var(--ps-film);
+  border: 1px solid var(--line);
+}
+.canvas-frame[data-musepot="darkroom"] .node .port {
+  background: var(--ps-card);
+  border: 1.5px solid var(--ps-select);
+  color: var(--ps-select);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease, color 140ms ease;
+}
+.canvas-frame[data-musepot="darkroom"] .node.sel .port,
+.canvas-frame[data-musepot="darkroom"] .node .port:hover {
+  background: var(--ps-select);
+  color: var(--accent-ink);
+}
+.canvas-frame[data-musepot="darkroom"] .edge {
+  stroke: var(--ps-edge);
+  stroke-width: 1.7;
+}
+.canvas-frame[data-musepot="darkroom"] .edge.sel,
+.canvas-frame[data-musepot="darkroom"] .edge-group:hover .edge {
+  stroke: var(--ps-select);
+  stroke-width: 2.3;
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-layer > svg text {
+  fill: var(--ps-edge-label);
+  stroke: var(--bg);
+  font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace;
+}
+.canvas-frame[data-musepot="darkroom"] .inspector {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border-strong);
+  border-radius: var(--r);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+.canvas-frame[data-musepot="darkroom"] .inspector:focus-within {
+  border-color: var(--ps-select);
+}
+.canvas-frame[data-musepot="darkroom"] .node-composer .gen-fields {
+  background: var(--edit);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.canvas-frame[data-musepot="darkroom"] .quick-gen {
+  background: var(--ps-card);
+  border-color: var(--ps-border-strong);
+  animation: musepotDarkFade 180ms cubic-bezier(0.2, 0.85, 0.2, 1) 1;
+}
+.canvas-frame[data-musepot="darkroom"] .quick-gen:focus-within {
+  border-color: var(--ps-select);
+}
+.canvas-frame[data-musepot="darkroom"] .quick-gen textarea {
+  background: var(--edit);
+  border-color: var(--line);
+}
+.canvas-frame[data-musepot="darkroom"] .inspector .run-generation {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--r);
+  font-weight: 650;
+}
+.canvas-frame[data-musepot="darkroom"] .canvas-tools .icon-btn.on,
+.canvas-frame[data-musepot="darkroom"] .canvas-action[aria-pressed="true"] {
+  background: var(--ps-pill-bg);
+  color: var(--ps-pill-fg);
+  box-shadow: inset 0 0 0 1px var(--ps-pill-border);
+}
+/* =========================================================================
+   3. SHARED LOW-COST ASCII MOTION & CANVAS 2D FX LAYER
+   ========================================================================= */
+.musepot-dot-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  display: block;
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+.musepot-dot-grid.is-home {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.canvas-wrap > .group-frame {
+  z-index: 1;
+}
+
+.musepot-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.musepot-perf-hud {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 9;
+  pointer-events: none;
+  padding: 5px 9px;
+  border-radius: var(--r);
+  font-size: 11px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--ps-rail) 82%, transparent);
+  border: 1px solid var(--ps-border);
+  color: var(--accent);
+}
+html[data-musepot="paper"] .musepot-perf-hud {
+  background: color-mix(in srgb, var(--ps-surface) 92%, transparent);
+  border-color: var(--ps-border);
+  color: var(--fg);
+}
+
+.canvas-frame[data-musepot] .node .port:hover {
+  transform: scale(1.08) rotate(90deg);
+}
+.canvas-frame[data-musepot] .edge.sel,
+.canvas-frame[data-musepot] .edge-group:hover .edge {
+  stroke-dasharray: 6 6;
+  animation: musepotWireFlow 1.4s linear infinite;
+}
+@keyframes musepotWireFlow {
+  to { stroke-dashoffset: -24; }
+}
+
+.canvas-frame[data-musepot="paper"] .inspector.node-composer {
+  animation: musepotReceiptFeed 190ms steps(3) 1;
+}
+@keyframes musepotReceiptFeed {
+  from { transform: translateY(-6px); opacity: 0.7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.canvas-frame[data-musepot="darkroom"] .inspector.node-composer {
+  animation: musepotDarkFade 180ms cubic-bezier(0.2, 0.85, 0.2, 1) 1;
+}
+@keyframes musepotDarkFade {
+  from { transform: translateY(5px); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Fresh-Take 1-Bit Stipple Curtain Reveal on Task Completion */
+.generation-frame.musepot-just-revealed {
+  position: relative;
+  overflow: hidden;
+}
+.generation-frame.musepot-just-revealed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background-image: radial-gradient(var(--fg) 1px, transparent 1px);
+  background-size: 4px 4px;
+  background-color: var(--bg2);
+  animation: musepotCurtainReveal 660ms steps(8) forwards;
+}
+@keyframes musepotCurtainReveal {
+  0% { transform: translateY(0%); opacity: 0.96; }
+  75% { transform: translateY(85%); opacity: 0.65; }
+  100% { transform: translateY(105%); opacity: 0; }
+}
+
+/* =========================================================================
+   4. MUSEPOT ASCII WORDMARK LOGO, SKIN & AMBIENT CONTROLS
+   ========================================================================= */
+.musepot-sidebar-brand {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+}
+.musepot-sidebar-brand .musepot-logo-svg {
+  transform: translateY(-2px);
+}
+/* Lock sidebar vertical rhythm identically between expanded and collapsed states (0px vertical jump) */
+@media (min-width: 768px) {
+  .app .sidebar {
+    padding-top: 6px;
+    padding-bottom: 14px;
+  }
+  .app .sidebar .brand {
+    height: 44px;
+    padding: 0 4px 0 12px;
+    margin-bottom: 12px;
+  }
+  .app.collapsed .sidebar .brand {
+    height: 44px;
+    padding: 0;
+    margin-bottom: 12px;
+  }
+}
+.musepot-home-masthead {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+.musepot-home-logo {
+  height: 56px;
+  width: auto;
+}
+@media (max-width: 767px) {
+  .musepot-home-logo {
+    height: 36px;
+  }
+}
+
+.musepot-logo-svg {
+  display: block;
+  overflow: visible;
+  flex: none;
+}
+.musepot-logo-svg .pl-letters {
+  fill: var(--logo-ink);
+}
+.musepot-logo-svg .pl-pot {
+  fill: var(--logo-pot);
+}
+.musepot-logo-svg .pl-shot {
+  fill: var(--logo-shot);
+}
+.musepot-logo-svg .pl-steam {
+  fill: var(--logo-steam);
+}
+.musepot-logo-svg .pl-flame,
+.musepot-logo-svg .pl-broth,
+.musepot-logo-svg .pl-aperture {
+  fill: var(--logo-fire);
+}
+.musepot-logo-svg .pl-muse {
+  fill: var(--logo-muse);
+}
+.musepot-logo-svg .pl-steam {
+  animation: musepotLogoSteam 2.8s steps(2) infinite;
+}
+.musepot-logo-svg.is-cooking .pl-steam {
+  animation: musepotLogoSteam 0.75s steps(2) infinite;
+}
+.musepot-logo-svg.is-cooking .pl-flame,
+.musepot-logo-svg.is-cooking .pl-aperture {
+  animation: musepotLogoRec 0.9s steps(2) infinite;
+}
+@keyframes musepotLogoSteam {
+  0%, 100% { transform: translateY(0px); opacity: 0.9; }
+  50% { transform: translateY(-0.55px); opacity: 1; }
+}
+@keyframes musepotLogoRec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.sidebar:has(.musepot-shortcut-pop) {
+  overflow: visible;
+  z-index: 30;
+}
+.musepot-sidebar-foot {
+  margin-top: 8px;
+  padding: 10px 10px 2px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+}
+.app.collapsed .musepot-sidebar-foot {
+  padding: 6px 0 2px;
+  border-top-color: transparent;
+  justify-content: center;
+}
+.musepot-shortcut-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.app.collapsed .musepot-shortcut-wrap {
+  display: none;
+}
+.musepot-shortcut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r);
+  border: 0;
+  background: transparent;
+  color: var(--fg3);
+  opacity: 0.45;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+.musepot-shortcut-btn:hover {
+  color: var(--fg);
+  opacity: 0.9;
+}
+.musepot-shortcut-btn.on {
+  color: var(--accent);
+  opacity: 1;
+}
+.musepot-shortcut-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 184px;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--ps-surface, var(--bg2));
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.musepot-shortcut-pop .ps-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--fg2);
+  gap: 10px;
+}
+.musepot-shortcut-pop kbd {
+  font-size: 11px;
+  padding: 1px 5px;
+}
+.musepot-skin-compact {
+  width: 100%;
+  justify-content: center;
+}
+.musepot-skin-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+@media (min-width: 768px) {
+  .musepot-home-skin { display: none; }
+}
+
+.musepot-brand {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 11px 0 2px;
+  flex: none;
+  border-right: 1px solid var(--line);
+  margin-right: 4px;
+}
+.musepot-brand .musepot-brand-full {
+  transform: translateY(-2px);
+}
+.musepot-brand .musepot-mark-svg {
+  transform: translateY(-1px);
+}
+.canvas-tools input.plain {
+  line-height: 1.25;
+  padding-top: 1px;
+}
+@media (min-width: 768px) {
+  .app.expanded .canvas-tools .musepot-brand {
+    display: none;
+  }
+}
+.musepot-brand-mini {
+  display: none;
+}
+@media (max-width: 560px) {
+  .musepot-brand-full { display: none; }
+  .musepot-brand-mini { display: inline-flex; align-items: center; }
+  .musepot-brand { border-right: 0; padding-right: 4px; margin-right: 0; }
+}
+
+.musepot-skin-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  flex: none;
+}
+.musepot-skin-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fg3);
+  opacity: 0.36;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+.musepot-skin-switch button:hover {
+  color: var(--fg);
+  opacity: 0.8;
+}
+.musepot-skin-switch button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--fg);
+  opacity: 1;
+  box-shadow: none;
+}
+html[data-musepot="paper"] .musepot-skin-switch button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--accent);
+}
+html[data-musepot="darkroom"] .musepot-skin-switch button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--accent);
+}
+
+/* =========================================================================
+   5. PIXEL-ASCII POT SVG (generation progress)
+   ========================================================================= */
+.musepot-svg {
+  display: block;
+  overflow: visible;
+}
+.musepot-svg .ps-lid,
+.musepot-svg .ps-body {
+  fill: var(--pot-body);
+}
+.musepot-svg .ps-steam,
+.musepot-svg .ps-spark {
+  fill: var(--pot-steam);
+}
+.musepot-svg .ps-flame {
+  fill: var(--pot-flame);
+}
+
+.musepot-svg .ps-steam {
+  animation: psSteamIdle 2.8s steps(3) infinite;
+}
+.musepot-svg .ps-steam-2 { animation-delay: -0.9s; }
+.musepot-svg .ps-steam-3 { animation-delay: -1.8s; }
+
+.musepot-svg.mood-cooking .ps-steam {
+  animation: psSteamCook 0.9s steps(3) infinite;
+}
+.musepot-svg.mood-cooking .ps-steam-2 { animation-delay: -0.3s; }
+.musepot-svg.mood-cooking .ps-steam-3 { animation-delay: -0.6s; }
+.musepot-svg.mood-burnt .ps-steam {
+  fill: var(--fg3);
+  opacity: 0.55;
+}
+@keyframes psSteamIdle {
+  0%, 100% { transform: translateY(0px); opacity: 0.88; }
+  50% { transform: translateY(-1.2px); opacity: 1; }
+}
+@keyframes psSteamCook {
+  0% { transform: translateY(0.5px); opacity: 0.72; }
+  50% { transform: translateY(-1.8px); opacity: 1; }
+  100% { transform: translateY(0.5px); opacity: 0.72; }
+}
+
+.musepot-svg .ps-lid {
+  transition: transform 150ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.musepot-svg.mood-seasoning .ps-lid,
+.musepot-svg.mood-done .ps-lid {
+  transform: translateY(-1.8px);
+}
+.musepot-svg.mood-cooking .ps-lid {
+  animation: psLidRattle 0.42s steps(2) infinite;
+}
+@keyframes psLidRattle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-1px); }
+}
+
+.musepot-svg .ps-flame {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: psFlameIdle 1.8s steps(2) infinite;
+}
+.musepot-svg .ps-flame-2 { animation-delay: -0.6s; }
+.musepot-svg .ps-flame-3 { animation-delay: -1.2s; }
+
+.musepot-svg.mood-cooking .ps-flame {
+  animation: psFlameCook 0.36s steps(2) infinite;
+}
+.musepot-svg.mood-cooking .ps-flame-2 { animation-delay: -0.12s; }
+.musepot-svg.mood-cooking .ps-flame-3 { animation-delay: -0.24s; }
+.musepot-svg.mood-burnt .ps-flame {
+  animation: none;
+  opacity: 0.22;
+}
+@keyframes psFlameIdle {
+  0%, 100% { transform: scaleY(0.92); opacity: 0.88; }
+  50% { transform: scaleY(1.04); opacity: 1; }
+}
+@keyframes psFlameCook {
+  0%, 100% { transform: scaleY(0.86); opacity: 0.9; }
+  50% { transform: scaleY(1.12); opacity: 1; }
+}
+
+.musepot-svg .ps-spark {
+  animation: psSpark 0.7s steps(2) infinite;
+}
+@keyframes psSpark {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+/* =========================================================================
+   6. TWO-STAGE CANVAS 2D ASCII DEVELOPER & VIDEO LOADING FILM CURTAIN
+   ========================================================================= */
+.generation-progress.musepot-progress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 6px 8px 8px;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: inherit;
+}
+html[data-musepot="paper"] .generation-progress.musepot-progress {
+  background-color: var(--bg2);
+  color: var(--fg);
+}
+html[data-musepot="darkroom"] .generation-progress.musepot-progress {
+  background-color: var(--ps-rail);
+  color: var(--accent);
+}
+
+.musepot-stage1 {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.musepot-bar {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ps-select-deep, var(--accent));
+}
+html[data-musepot="darkroom"] .musepot-bar {
+  color: var(--ps-select-deep);
+}
+.musepot-stage2 {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border-radius: var(--r);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.musepot-dev-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.musepot-progress-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 2px 0;
+}
+
+/* Video Chunk-Loading Curtain */
+.musepot-load-curtain {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.musepot-load-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.musepot-load-label {
+  position: relative;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--r);
+  font-size: 12px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--ps-rail) 82%, transparent);
+  color: var(--accent);
+  border: 1px solid var(--ps-border);
+}
+html[data-musepot="paper"] .musepot-load-label {
+  background: color-mix(in srgb, var(--ps-surface) 92%, transparent);
+  color: var(--fg);
+  border-color: var(--ps-border);
+}
+
+/* =========================================================================
+   7. GLOBAL TYPOGRAPHY HIERARCHY & RESPONSIVE GUARDS
+   7-step editorial scale (T1–T7) + strict narrow-screen (320px–1440px) guards
+   ========================================================================= */
+html[data-musepot] {
+  --t-h1: clamp(22px, 2.2vw, 26px);
+  --t-h2: clamp(16px, 1.35vw, 18px);
+  --t-title: 15px;
+  --t-body: 15px;
+  --t-ui: 13px;
+  --t-meta: 12px;
+  --t-micro: 10px;
+}
+
+html[data-musepot] body {
+  font-size: var(--t-body);
+  line-height: 1.62;
+}
+html[data-musepot] .h1 {
+  font-size: var(--t-h1);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+html[data-musepot] .h2 {
+  font-size: var(--t-h2);
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html[data-musepot] .sub {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+html[data-musepot] .muted,
+html[data-musepot] .label {
+  font-size: var(--t-meta);
+  line-height: 1.45;
+}
+html[data-musepot] .sidebar .item .label {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+html[data-musepot] .bottom-nav button {
+  font-size: 11.5px;
+  gap: 3px;
+}
+html[data-musepot] .canvas-tools input.plain {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html[data-musepot] .canvas-zoom .zoom-value {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-musepot] .capture-box textarea {
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+html[data-musepot] .random-card .text {
+  font-size: 16px;
+  line-height: 1.65;
+}
+html[data-musepot] .output-types button {
+  font-size: 13.5px;
+  letter-spacing: 0.03em;
+}
+html[data-musepot] .node-composer .gen-fields .composer-text {
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+html[data-musepot] .composer-controls .select.bare,
+html[data-musepot] .composer-controls .composer-duration,
+html[data-musepot] .composer-controls .duration {
+  font-size: var(--t-ui);
+}
+html[data-musepot] .btn {
+  font-size: var(--t-ui);
+}
+html[data-musepot] .inspector .run-generation {
+  font-size: 13px;
+  min-height: 36px;
+  padding-inline: 14px;
+}
+html[data-musepot] .v-shot {
+  font-size: 14px;
+  line-height: 1.55;
+}
+html[data-musepot] .v-shot .btn {
+  font-size: 12.5px;
+}
+/* Keep inputs >=16px on touch devices to prevent iOS Safari auto-zoom */
+@media (pointer: coarse) {
+  html[data-musepot] .input,
+  html[data-musepot] .textarea,
+  html[data-musepot] .capture-box textarea,
+  html[data-musepot] .node-composer .gen-fields .composer-text {
+    font-size: 16px;
+  }
+}
+
+/* Responsive Guard 1: Composer layers above canvas content */
+.canvas-frame .inspector {
+  z-index: 12;
+}
+
+/* Responsive Guard 2: Ultra-narrow screens (320px–420px) preserve title readability */
+@media (max-width: 420px) {
+  .musepot-home-logo {
+    height: 34px;
+  }
+  .canvas-tools .musepot-brand {
+    display: none;
+  }
+  .musepot-skin-switch button {
+    width: 26px;
+    height: 26px;
+  }
+  .canvas-tools input.plain {
+    font-size: 14px;
+    min-width: 56px;
+  }
+}
+
+/* =========================================================================
+   8. PIXEL-GRID KEYCAP UNIFICATION
+   One 2px corner (--r) for every control and surface, no blurred shadows,
+   2px hard offset shadows only on floating layers and primary keys.
+   ========================================================================= */
+.ps-px-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+html[data-musepot] {
+  --r: 2px;
+  --r-sm: 2px;
+}
+
+/* Crisp hardware typography & corners across buttons, tabs, and parameter chips */
+html[data-musepot] .btn,
+html[data-musepot] .icon-btn,
+html[data-musepot] .chip,
+html[data-musepot] .tag,
+html[data-musepot] .composer-controls .select.bare,
+html[data-musepot] .composer-controls .composer-duration,
+html[data-musepot] .v-modes,
+html[data-musepot] .v-modes button,
+html[data-musepot] .seg button,
+html[data-musepot] .musepot-skin-switch,
+html[data-musepot] .musepot-skin-switch button,
+html[data-musepot] .musepot-shortcut-btn,
+html[data-musepot] .sidebar .item {
+  border-radius: var(--r);
+}
+html[data-musepot] .btn,
+html[data-musepot] .chip,
+html[data-musepot] .composer-controls .select.bare,
+html[data-musepot] .composer-controls .composer-duration,
+html[data-musepot] .composer-tabs button,
+html[data-musepot] .v-modes button,
+html[data-musepot] .generation-frame .card-upload button,
+html[data-musepot] .inspector .run-generation {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "PingFang SC", "Noto Sans SC", sans-serif;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tighter architectural corners on cards, nodes, panels & overlays */
+html[data-musepot] .card,
+html[data-musepot] .random-card,
+html[data-musepot] .capture-box,
+html[data-musepot] .v-shot,
+html[data-musepot] .v-dialog,
+html[data-musepot] .menu,
+html[data-musepot] .toast,
+html[data-musepot] .musepot-shortcut-pop,
+html[data-musepot] .canvas-frame .node,
+html[data-musepot] .canvas-frame .inspector {
+  border-radius: var(--r);
+}
+html[data-musepot="paper"] .canvas-frame .inspector.node-composer {
+  border-radius: var(--r) var(--r) var(--r) var(--r);
+}
+html[data-musepot] .canvas-frame .generation-frame,
+html[data-musepot] .canvas-frame .clip-view:not(:modal) .clip-frame,
+html[data-musepot] .node-composer .gen-fields,
+html[data-musepot] .input,
+html[data-musepot] .select,
+html[data-musepot] .textarea,
+html[data-musepot] .composer-rail .rail-item,
+html[data-musepot] .node-composer.inspector .upload-reference {
+  border-radius: var(--r);
+}
+
+/* Replace big round jelly pills with tactile ASCII hardware keycaps */
+html[data-musepot] .generation-frame .card-upload button {
+  border-radius: var(--r) !important;
+  min-height: 36px;
+  height: auto;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), border-color 120ms ease, color 120ms ease;
+}
+html[data-musepot="paper"] .generation-frame .card-upload button {
+  background: var(--ps-card);
+  border: 1.25px solid var(--ps-card-border);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="paper"] .generation-frame .card-upload button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="paper"] .generation-frame .card-upload button:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .generation-frame .card-upload button {
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border-strong);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .generation-frame .card-upload button:hover {
+  background: var(--ps-chip);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .generation-frame .card-upload button:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ps-hard);
+}
+
+/* Primary Hardware CTA Buttons */
+html[data-musepot="paper"] .btn.primary,
+html[data-musepot="paper"] .inspector .run-generation {
+  border-radius: var(--r);
+  border: 1px solid var(--ps-accent-deep);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), filter 120ms ease;
+}
+html[data-musepot="paper"] .btn.primary:active,
+html[data-musepot="paper"] .inspector .run-generation:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .btn.primary,
+html[data-musepot="darkroom"] .inspector .run-generation {
+  border-radius: var(--r);
+  border: 1px solid var(--ps-accent-deep);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), filter 120ms ease;
+}
+html[data-musepot="darkroom"] .btn.primary:active,
+html[data-musepot="darkroom"] .inspector .run-generation:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .btn.primary:disabled {
+  opacity: 1;
+  background: var(--ps-chip);
+  border-color: var(--ps-border);
+  color: var(--fg3);
+  box-shadow: none;
+}
+
+/* Square Hardware Floating Buttons & Video Overlays */
+html[data-musepot] .canvas-add {
+  border-radius: var(--r);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="darkroom"] .canvas-add {
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot] .node .port {
+  border-radius: var(--r);
+}
+html[data-musepot] .clip-expand,
+html[data-musepot] .card-download,
+html[data-musepot] .output-thumb,
+html[data-musepot] .generation-play,
+html[data-musepot] .v-play,
+html[data-musepot] .node-delete {
+  border-radius: var(--r) !important;
+}
+html[data-musepot="darkroom"] .clip-expand,
+html[data-musepot="darkroom"] .card-download,
+html[data-musepot="darkroom"] .output-thumb,
+html[data-musepot="darkroom"] .generation-play,
+html[data-musepot="darkroom"] .v-play {
+  background: var(--ps-overlay-bg);
+  border: 1px solid var(--ps-overlay-border);
+  color: var(--ps-overlay-fg);
+}
+html[data-musepot="paper"] .clip-expand,
+html[data-musepot="paper"] .card-download,
+html[data-musepot="paper"] .output-thumb,
+html[data-musepot="paper"] .generation-play {
+  background: var(--ps-overlay-bg);
+  border: 1px solid var(--ps-overlay-border);
+  color: var(--ps-overlay-fg);
+}
+
+/* Crisp Dashed Reference Slot & Composer Mode Divider */
+html[data-musepot] .node-composer.inspector .upload-reference {
+  border-style: dashed;
+}
+html[data-musepot="darkroom"] .node-composer.inspector .upload-reference {
+  border-color: var(--ps-border);
+  background: color-mix(in srgb, var(--edit) 72%, transparent);
+}
+html[data-musepot="darkroom"] .composer-controls .select.bare,
+html[data-musepot="darkroom"] .composer-controls .composer-duration {
+  background-color: var(--ps-surface-hover);
+  border: 1px solid var(--line);
+  padding-inline: 8px;
+  height: 34px;
+}
+
+/* =========================================================================
+   7.5. ZERO-JS ASCII MICRO-MOTION PACK
+        - Inline braille .spinner (0 JS)
+        - Page-level .musepot-loader film-density sweep (0 JS)
+        - Retro terminal stamp Toast prefix + stepped pop-in
+        - Stepped pixel-block .voice-meter VU bars
+   ========================================================================= */
+
+/* 1) Global inline .spinner -> crisp monospace braille stepping */
+@keyframes musepotBraille {
+  0%   { content: '⠋'; }
+  10%  { content: '⠙'; }
+  20%  { content: '⠹'; }
+  30%  { content: '⠸'; }
+  40%  { content: '⠼'; }
+  50%  { content: '⠴'; }
+  60%  { content: '⠦'; }
+  70%  { content: '⠧'; }
+  80%  { content: '⠇'; }
+  90%  { content: '⠏'; }
+  100% { content: '⠋'; }
+}
+html[data-musepot] .spinner {
+  width: 1ch;
+  min-width: 14px;
+  height: 1em;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ps-mono);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--accent);
+}
+html[data-musepot] .btn.primary .spinner,
+html[data-musepot] .inspector .run-generation .spinner {
+  color: currentColor;
+}
+html[data-musepot] .spinner::after {
+  content: '⠋';
+  animation: musepotBraille 0.72s steps(1, end) infinite;
+}
+
+/* 2) Page/panel .musepot-loader -> single-row ASCII density sweep bar */
+@keyframes musepotSweepBar {
+  0%    { content: '[▓▒░░░░░░░]'; }
+  12.5% { content: '[▒▓▒░░░░░░]'; }
+  25%   { content: '[░▒▓▒░░░░░]'; }
+  37.5% { content: '[░░▒▓▒░░░░]'; }
+  50%   { content: '[░░░▒▓▒░░░]'; }
+  62.5% { content: '[░░░░▒▓▒░░]'; }
+  75%   { content: '[░░░░░▒▓▒░]'; }
+  87.5% { content: '[░░░░░░▒▓▒]'; }
+  100%  { content: '[▓▒░░░░░░░]'; }
+}
+html[data-musepot] .musepot-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--ps-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--fg2);
+}
+html[data-musepot] .musepot-loader.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+}
+html[data-musepot] .musepot-loader-bar {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+html[data-musepot] .musepot-loader-bar::before {
+  content: '[░░▒▓█▓▒░░]';
+  animation: musepotSweepBar 0.96s steps(1, end) infinite;
+}
+html[data-musepot] .musepot-loader-text {
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--fg3);
+}
+
+/* 3) Retro terminal stamp Toast prefix + stepped pop-in */
+@keyframes musepotToastIn {
+  0%   { opacity: 0.35; transform: translateY(8px); }
+  100% { opacity: 1;    transform: translateY(0); }
+}
+@keyframes musepotStampPop {
+  0%   { opacity: 0.25; }
+  100% { opacity: 1; }
+}
+html[data-musepot] .toast {
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  animation: musepotToastIn 160ms steps(3, end) both;
+}
+html[data-musepot] .toast::before {
+  content: '[✓]';
+  font-family: var(--ps-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  flex: none;
+  animation: musepotStampPop 180ms steps(2, end) both;
+}
+html[data-musepot] .toast.err::before {
+  content: '[!]';
+  color: var(--accent);
+}
+html[data-musepot="darkroom"] .toast.err::before {
+  color: var(--danger);
+}
+
+/* 4) Stepped pixel-block voice VU meter */
+html[data-musepot] .voice-meter {
+  font-family: var(--ps-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+html[data-musepot] .voice-meter > span {
+  gap: 2px;
+  height: 22px;
+  align-items: flex-end;
+}
+html[data-musepot] .voice-meter i {
+  width: 3px;
+  border-radius: 0;
+  color: var(--accent);
+  background: repeating-linear-gradient(to top, currentColor 0 2px, transparent 2px 3px);
+}
+
+/* 5) Long-video mode selector & checkboxes: strictly follow dual-skin tokens (never glaring white/black slab) */
+html[data-musepot="darkroom"] .lv-modes input,
+html[data-musepot="darkroom"] .lv input[type="checkbox"] {
+  color-scheme: dark;
+  accent-color: var(--accent);
+}
+html[data-musepot="paper"] .lv-modes input,
+html[data-musepot="paper"] .lv input[type="checkbox"] {
+  color-scheme: light;
+  accent-color: var(--accent);
+}
+html[data-musepot="darkroom"] .lv-modes label:has(:checked) {
+  background: var(--ps-pill-bg);
+  border-color: var(--ps-pill-border);
+  color: var(--ps-pill-fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+html[data-musepot="paper"] .lv-modes label:has(:checked) {
+  background: var(--ps-pill-bg);
+  border-color: var(--ps-pill-border);
+  color: var(--ps-pill-fg);
+  box-shadow: 2px 2px 0 var(--ps-hard);
+}
+
+/* =========================================================================
+   9. PIXEL GRID: SELECTION, MEDIA INSET & CONTROL HEIGHTS
+   Follows the logo grid: hard edges, flat fills, 4px rhythm, equal heights.
+   No corner brackets, sprocket rails, torn edges, glows or ambient layers.
+   ========================================================================= */
+.canvas-frame[data-musepot] .node.sel {
+  border-color: var(--ps-select, var(--accent));
+  box-shadow: 0 0 0 1px var(--ps-select, var(--accent));
+}
+.canvas-frame[data-musepot] .node .port {
+  box-shadow: none;
+}
+.canvas-frame[data-musepot] .generation-frame,
+.canvas-frame[data-musepot] .clip-view:not(:modal) .clip-frame {
+  margin: 8px;
+}
+.canvas-frame[data-musepot="paper"] .generation-frame:not(.empty),
+.canvas-frame[data-musepot="paper"] .clip-view:not(:modal) .clip-frame {
+  background: var(--ps-film);
+  border-color: var(--ps-film);
+}
+html[data-musepot] .v-tools .select.bare {
+  padding-left: 10px;
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .canvas-frame .canvas-tools :is(.icon-btn, .canvas-action),
+  .canvas-frame .canvas-zoom :is(.icon-btn, .canvas-fit) {
+    height: 36px;
+    min-height: 36px;
+  }
+  .canvas-frame .canvas-tools .icon-btn,
+  .canvas-frame .canvas-zoom .icon-btn {
+    width: 36px;
+  }
+  html[data-musepot] .composer-controls :is(.select.bare, .composer-duration, .video-duration, .run-generation, .icon-btn),
+  html[data-musepot] .inspector .run-generation {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+/* =========================================================================
+   8. REDUCED MOTION ACCESSIBILITY
+   ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  .canvas-frame[data-musepot] .edge.sel,
+  .canvas-frame[data-musepot] .edge-group:hover .edge,
+  .musepot-logo-svg *,
+  .musepot-svg *,
+  .generation-frame.musepot-just-revealed::after,
+  .canvas-frame[data-musepot] .inspector.node-composer,
+  .canvas-frame[data-musepot] .quick-gen,
+  html[data-musepot] .spinner::after,
+  html[data-musepot] .musepot-loader-bar::before,
+  html[data-musepot] .toast,
+  html[data-musepot] .toast::before {
+    animation: none !important;
+  }
+  html[data-musepot] .spinner::after {
+    content: '⠿';
+  }
+  html[data-musepot] .musepot-loader-bar::before {
+    content: '[░░▒▓█▓▒░░]';
+  }
+}
+
+@media(min-width:768px) {
+  .canvas-frame .canvas-tools .canvas-buttons button[aria-label]:is(:hover,:focus-visible)::after {
+    left:auto;right:0;transform:none;
+  }
+}
+
+@media (max-width: 339px) {
+  .canvas-frame .canvas-tools { gap: 2px; padding-inline: 4px; }
+}
+
+/* 宽度至少 1024px 时工具与缩放同排：两段同底，只保留有内容的分组竖线 */
+@media (min-width: 1024px) {
+  .canvas-frame[data-musepot="paper"] .canvas-strip { background: var(--bg2); }
+  .canvas-frame[data-musepot="darkroom"] .canvas-strip { background: var(--ps-rail); }
+}

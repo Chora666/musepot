@@ -1,0 +1,195 @@
+/* 侧栏 Muse 对话（第 1、2 期）。颜色全部取 visual-spec/DESIGN-TOKENS 现成值，分四层：
+   底（比画布深一阶）→ 你说的（墨色块）→ 可以拿走的（候选与输入，最亮）→ 已落到画布（画布卡色 + 选中蓝边）。
+   动效只复用现成的：.spinner、MusePotLoader、迷你砂锅冒烟、选中连线虚线流动节奏。 */
+html[data-musepot="paper"] :is(.muse-panel,.muse-sheet) {
+  --m-base: var(--bg2); --m-user: var(--ps-pill-bg); --m-user-fg: var(--ps-pill-fg);
+  --m-card: var(--ps-card); --m-card-border: var(--ps-card-border); --m-input: var(--ps-card); --m-input-border: var(--ps-border);
+  --m-done: var(--ps-card); --m-done-border: var(--ps-select); --m-q: var(--ps-select-deep); --m-port: var(--ps-select); --m-port-fg: var(--accent-ink);
+}
+html[data-musepot="darkroom"] :is(.muse-panel,.muse-sheet) {
+  --m-base: var(--ps-rail); --m-user: var(--ps-pill-bg); --m-user-fg: var(--ps-pill-fg);
+  --m-card: var(--ps-surface-hover); --m-card-border: var(--ps-border); --m-input: var(--edit); --m-input-border: var(--ps-surface-border);
+  --m-done: var(--ps-card); --m-done-border: var(--ps-select); --m-q: var(--ps-select-deep); --m-port: var(--ps-card); --m-port-fg: var(--ps-select);
+}
+
+/* ---------- 入口 ---------- */
+.sidebar .muse-entry { position: relative; }
+.muse-mark { position: absolute; right: 7px; top: 7px; width: 6px; height: 6px; background: var(--accent); }
+.sidebar .muse-entry .muse-mark { right: auto; left: 33px; top: 9px; }
+.app.collapsed .sidebar .muse-entry .muse-mark { left: auto; right: 9px; }
+
+/* ---------- 电脑：右侧停靠 ---------- */
+@media (min-width: 768px) {
+  .app:has(> .muse-panel) { grid-template-columns: var(--sidebar) minmax(0, 1fr) auto; }
+  .app.collapsed:has(> .muse-panel) { grid-template-columns: 64px minmax(0, 1fr) auto; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app:not(.expanded):has(> .muse-panel) { grid-template-columns: 64px minmax(0, 1fr) auto; }
+}
+.muse-panel { position: relative; height: 100%; height: 100dvh; min-height: 0; display: flex; flex-direction: column; background: var(--m-base); border-left: 1px solid var(--ps-surface-border); color: var(--fg); animation: musepotToastIn 160ms steps(3, end) both; }
+.muse-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; }
+
+/* ---------- 手机：底部抽屉 65%，拉高到 92% ---------- */
+.muse-fab { position: fixed; right: 12px; bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 41; width: 44px; height: 44px; display: grid; place-items: center; background: var(--ps-surface); border: 1px solid var(--ps-surface-border); border-radius: var(--r); box-shadow: 2px 2px 0 var(--ps-hard); color: var(--fg); }
+.app:has(.main.full) .muse-fab { bottom: calc(var(--safe-b) + 12px); }
+/* 画布底部的创作栏或卡下编辑区打开时让位，收起后再出现 */
+.app:has(.quick-gen, .inspector) .muse-fab { display: none; }
+.muse-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: 65dvh; z-index: 45; display: flex; flex-direction: column; background: var(--m-base); border-top: 1px solid var(--ps-surface-border); color: var(--fg); padding-bottom: var(--safe-b); }
+.muse-sheet.tall { height: 92dvh; box-shadow: 0 0 0 100vmax var(--ps-scrim); }
+.muse-grab { position: relative; height: 18px; flex: none; display: grid; place-items: center; width: 100%; }
+/* 抓手只占 18px 视觉高度，点击区向上延伸到 44px，不压住顶栏按钮 */
+.muse-grab::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; }
+.muse-grab i { width: 36px; height: 4px; background: var(--line); }
+.muse-sheet .muse-head { height: 52px; }
+.muse-sheet .muse-title { min-height: 44px; }
+.muse-sheet .icon-btn, .muse-sheet .muse-tools .icon-btn, .muse-sheet .muse-send { min-width: 44px; min-height: 44px; }
+.muse-sheet .muse-ta { font-size: 16px; }
+.muse-sheet .muse-port { width: 28px; height: 28px; left: -15px; margin-top: -14px; }
+
+/* ---------- 顶栏 52px，与画布顶栏同高 ---------- */
+.muse-head { height: 52px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 8px; border-bottom: 1px solid var(--line); }
+.muse-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px; border-radius: var(--r); color: var(--fg); font: 600 14.5px var(--font-mono, ui-monospace, monospace); text-align: left; }
+.muse-title:hover { background: var(--edit); }
+.muse-title > svg { color: var(--fg3); flex: none; }
+.muse-title-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.muse-rename { flex: 1; min-width: 0; height: 32px; margin: 0 4px; padding: 0 8px; font: 600 14.5px var(--font-mono, ui-monospace, monospace); background: var(--m-input); border: 1px solid var(--fg2); border-radius: var(--r); color: var(--fg); }
+.muse-head .icon-btn { color: var(--fg2); }
+.muse-pot { display: inline-grid; place-items: center; flex: none; color: var(--fg); }
+
+/* ---------- 消息流：底部对齐 ---------- */
+.muse-log { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 16px 10px; display: flex; flex-direction: column; gap: 22px; scrollbar-width: thin; }
+.muse-log > :first-child { margin-top: auto; }
+.muse-log > * { flex: none; animation: musepotToastIn 160ms steps(3, end) both; }
+.muse-u { align-self: flex-end; max-width: 86%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.muse-b { background: var(--m-user); color: var(--m-user-fg); border-radius: var(--r); padding: 8px 12px; font: 400 14.5px/1.6 var(--font-sans, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 排队：深鼠尾草虚线沿边框顺时针流动，和选中连线的 6 6 虚线流动同节奏 */
+.muse-u.queued { flex-direction: row; align-items: center; gap: 8px; }
+.muse-u.queued .muse-b { color: var(--fg2); background:
+  linear-gradient(90deg, var(--m-q) 50%, transparent 0) repeat-x 0 0 / 12px 1.5px,
+  linear-gradient(90deg, var(--m-q) 50%, transparent 0) repeat-x 0 100% / 12px 1.5px,
+  linear-gradient(0deg, var(--m-q) 50%, transparent 0) repeat-y 0 0 / 1.5px 12px,
+  linear-gradient(0deg, var(--m-q) 50%, transparent 0) repeat-y 100% 0 / 1.5px 12px;
+  animation: museQueue 1.4s linear infinite; }
+@keyframes museQueue { to { background-position: 12px 0, -12px 100%, 0 -12px, 100% 12px; } }
+.muse-wd { width: 24px; height: 24px; display: grid; place-items: center; color: var(--fg3); border-radius: var(--r); }
+.muse-wd:hover { color: var(--accent); }
+.muse-refs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.muse-m { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 10px; align-self: stretch; }
+.muse-m > .muse-pot { padding-top: 3px; align-self: start; }
+.muse-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.muse-tx { font: 400 14.5px/1.66 var(--font-sans, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.muse-lk { border-bottom: 1px solid var(--ps-select, currentColor); font: inherit; color: inherit; padding: 0 1px; }
+.muse-lk:hover { background: var(--edit); }
+.muse-wait { display: flex; align-items: center; gap: 8px; min-height: 22px; font: 600 12px var(--font-mono, ui-monospace, monospace); color: var(--fg2); }
+.muse-t { font-weight: 500; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.muse-fail { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.muse-err { font: 600 12px var(--font-mono, ui-monospace, monospace); color: var(--danger); }
+.muse-m .muse-resend { display: none; }
+.muse-m.fail:is(:hover, :focus-within) .muse-resend { display: inline-flex; }
+
+/* ---------- 引用芯片 ---------- */
+.muse-chip { position: relative; display: inline-flex; align-items: center; height: 26px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r); color: var(--fg2); font: 500 12px var(--font-sans, inherit); white-space: nowrap; }
+.muse-chip-main { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px 0 2px; min-width: 0; color: inherit; font: inherit; }
+.muse-chip-name { overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.muse-chip-x { display: grid; place-items: center; width: 20px; height: 24px; margin-left: -6px; color: var(--fg3); }
+.muse-chip-x:hover { color: var(--accent); }
+.muse-chip.selref { background: var(--m-input); color: var(--fg); }
+.muse-chip.selref .muse-th, .muse-chip.selref .muse-frames { outline: 2px solid var(--ps-select, var(--accent)); outline-offset: 0; }
+.muse-chip.gone { opacity: .5; }
+.muse-dot { position: absolute; right: -3px; top: -3px; width: 6px; height: 6px; background: var(--accent); }
+.muse-th { width: 22px; height: 20px; flex: none; border-radius: 0; background: var(--media-placeholder) center / cover no-repeat; display: grid; place-items: center; color: var(--media-placeholder-fg); }
+.muse-th.tx { background: var(--ps-card); border: 1px solid var(--ps-card-border); color: var(--fg); }
+.muse-th.md { background: var(--edit); color: var(--fg2); }
+.muse-th.hatch { background: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 5px); }
+.muse-frames { display: flex; gap: 1px; flex: none; }
+.muse-frames i { width: 9px; height: 20px; background: var(--media-placeholder) center / cover no-repeat; display: block; }
+
+/* ---------- 候选：最亮的一层纸；上了画布变回画布卡色 ---------- */
+.muse-cand { position: relative; margin: 16px 0 0 4px; background: var(--m-card); border: 1.25px solid var(--m-card-border); border-radius: var(--r); cursor: grab; }
+.muse-capt { position: absolute; left: 0; top: -19px; font: 600 12px var(--font-mono, ui-monospace, monospace); color: var(--fg2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.muse-body { padding: 10px 34px 10px 16px; font: 400 14px/1.62 var(--font-sans, inherit); cursor: text; }
+.muse-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.muse-cand.open .muse-clamp { -webkit-line-clamp: unset; }
+.muse-edit { display: block; width: 100%; min-height: 80px; resize: none; border: none; padding: 10px 34px 10px 16px; font: 400 14px/1.62 var(--font-sans, inherit); color: var(--fg); background: var(--m-input); outline: 1px solid var(--fg2); outline-offset: -5px; border-radius: var(--r); }
+.muse-cp { position: absolute; right: 4px; top: 4px; width: 26px; height: 26px; min-width: 0; min-height: 0; color: var(--fg3); }
+.muse-port { position: absolute; left: -12px; top: 50%; margin-top: -11px; width: 22px; height: 22px; z-index: 2; display: grid; place-items: center; background: var(--m-port); border: 1px solid var(--m-done-border); border-radius: var(--r); color: var(--m-port-fg); font: 700 14px var(--font-mono, ui-monospace, monospace); line-height: 1; }
+html[data-musepot="darkroom"] .muse-port { border-color: var(--ps-select); }
+.muse-cand:not(.done) .muse-port:hover { background: var(--m-done-border); color: var(--m-base); }
+.muse-cand.done { background: var(--m-done); border-color: var(--m-done-border); cursor: pointer; }
+.muse-cand.done .muse-capt { color: var(--m-done-border); }
+.muse-cand.done .muse-port { background: var(--m-done-border); border-color: var(--m-done-border); color: var(--m-base); }
+.muse-cand.done .muse-body { color: var(--fg2); cursor: pointer; }
+.muse-stub { position: absolute; right: 100%; top: 50%; width: 34px; border-top: 2px dashed var(--m-done-border); margin-right: 10px; }
+
+/* ---------- 空态 ---------- */
+.muse-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 0 16px 16px; }
+.muse-empty-w { display: flex; align-items: flex-end; gap: 12px; font: 600 17px/1.35 var(--font-sans, inherit); }
+.muse-sugs { display: flex; flex-wrap: wrap; gap: 6px; }
+.muse-sug { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); font: 400 13px var(--font-sans, inherit); color: var(--fg); }
+.muse-sug svg { color: var(--fg3); }
+.muse-sug:hover { background: var(--m-input); }
+
+/* ---------- 输入盒：和候选同亮度 ---------- */
+.muse-box { flex: none; margin: 0 12px 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--m-input); border: 1px solid var(--m-input-border); border-radius: var(--r); }
+.muse-box.rec { border: 1.25px solid var(--accent); }
+.muse-box.dropping { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.muse-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.muse-ta { display: block; width: 100%; min-height: 40px; max-height: 168px; resize: none; border: none; outline: none; background: transparent; padding: 2px 4px; color: var(--fg); font: 400 14.5px/1.6 var(--font-sans, inherit); }
+.muse-ta::placeholder { color: var(--fg3); }
+.muse-box .musepot-loader { min-height: 40px; justify-content: flex-start; padding: 0 4px; }
+.muse-tools { display: flex; align-items: center; gap: 2px; }
+.muse-tools .grow { flex: 1; }
+.muse-tools .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; color: var(--fg2); }
+.muse-voice { display: contents; }
+.muse-send { width: 32px; height: 32px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--ps-ember, var(--accent)); border-radius: var(--r); }
+.muse-send.off { background: transparent; color: var(--fg3); border-color: var(--line); }
+
+/* ---------- 第 2 期：模式芯片（鼠尾草，与左栏选中同色） ---------- */
+.muse-mode { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 9px; margin-right: 4px; background: var(--ps-pill-bg); color: var(--ps-pill-fg); border: 1px solid var(--ps-pill-border); border-radius: var(--r); font: 600 12.5px var(--font-mono, ui-monospace, monospace); white-space: nowrap; }
+.muse-mode svg { color: inherit; opacity: .7; }
+.muse-mode:hover { filter: brightness(.97); }
+.muse-sheet .muse-mode { height: 44px; }
+
+/* ---------- 确认卡：层 ③ 的一张卡；时间轴代替参数表，拍摄方式不预选 ---------- */
+.muse-gen { margin-left: 4px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; background: var(--m-card); border: 1.25px solid var(--m-card-border); border-radius: var(--r); }
+.muse-tl { display: flex; gap: 3px; height: 44px; }
+.muse-tl i { position: relative; flex: 1; min-width: 0; background: var(--media-placeholder) center / cover no-repeat; }
+.muse-tl i + i::before { content: ""; position: absolute; left: -3px; top: -3px; bottom: -3px; width: 2px; background: var(--accent); }
+.muse-tl b { position: absolute; left: 3px; bottom: 2px; padding: 0 3px; background: var(--media-scrim); color: var(--media-fg); font: 700 11px var(--font-mono, ui-monospace, monospace); }
+.muse-gen-meta { display: flex; justify-content: space-between; gap: 8px; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--fg2); font-variant-numeric: tabular-nums; }
+.muse-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.muse-modes button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1.25px dashed var(--fg3); border-radius: var(--r); color: var(--fg); font: 600 14px var(--font-sans, inherit); }
+.muse-modes button svg { color: var(--fg2); }
+.muse-modes button.on { border-style: solid; border-color: var(--ps-pill-border); background: var(--ps-pill-bg); color: var(--ps-pill-fg); }
+.muse-modes button.on svg { color: inherit; }
+.muse-modes button:disabled { opacity: .55; }
+.muse-gen-opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.muse-gen-opts .lv-toggle { min-height: 32px; font-size: 13px; }
+.muse-gen-opts .lv-toggle i { width: 32px; }
+.muse-gen-opts .lv-toggle i:before { width: 12px; height: 12px; }
+.muse-gen-opts .lv-toggle[aria-checked=true] i:before { transform: translateX(14px); }
+.muse-gen-opts .grow { flex: 1; }
+.muse-fee { margin-left: auto; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--fg3); }
+.muse-gen-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.muse-gen-foot .btn { min-height: 36px; padding-inline: 14px; }
+/* 确认后收成一行 */
+.muse-gen-line { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); font: 600 12.5px var(--font-mono, ui-monospace, monospace); color: var(--fg2); }
+.muse-gen-line.off { color: var(--fg3); border-style: dashed; }
+
+/* ---------- 进度卡与成片卡：画布生成卡同一套两段式进度与点阵退幕 ---------- */
+.muse-film { margin-left: 4px; }
+.muse-film.running { padding: 8px 8px 6px; background: var(--m-card); border: 1.25px solid var(--m-card-border); border-radius: var(--r); display: flex; flex-direction: column; gap: 6px; }
+.muse-frame { position: relative; width: 100%; max-height: 52dvh; flex: none; }
+.muse-film.running .muse-wait { padding: 0 4px; }
+/* 阶段词放在卡下一行（带转圈和时长），进度画面里不再重复 */
+.muse-film .musepot-progress-meta { display: none; }
+.muse-cand.muse-film { padding: 8px; cursor: grab; }
+.muse-cand.muse-film.done { cursor: default; }
+.muse-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--media-bg); }
+.muse-dur { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; background: var(--media-scrim); color: var(--media-fg); font: 700 12px var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; pointer-events: none; }
+.muse-pass { display: flex; align-items: center; gap: 6px; padding: 8px 4px 0; font: 600 12.5px var(--font-mono, ui-monospace, monospace); color: var(--fg2); }
+.muse-sheet .muse-modes button, .muse-sheet .muse-gen-foot .btn, .muse-sheet .muse-gen-opts .lv-toggle { min-height: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .muse-panel, .muse-log > *, .muse-u.queued .muse-b { animation: none !important; }
+}

@@ -1,0 +1,229 @@
+/* 在视口坐标定位，编辑区和点击目标不随画布缩放。 */
+.canvas-frame .inspector {
+  --panel-bottom:8px;
+  --panel-left:8px;
+  --panel-w:min(360px, 100% - 16px);
+  --panel-h:min(132px, 56%);
+  grid-area:stage; position:absolute; z-index:6;
+  width:var(--panel-w); max-height:var(--panel-h); overflow-y:auto; overscroll-behavior:contain;
+  background:var(--ps-surface, var(--bg2)); border:1px solid var(--ps-surface-border, var(--line)); border-radius:var(--r);
+  padding:4px 10px 10px; box-shadow:2px 2px 0 var(--ps-hard);
+  touch-action:auto;
+}
+.inspector.node-composer {
+  --panel-w:min(588px, 100% - 16px);
+  --panel-h:min(304px, 56%);
+  height:var(--panel-h); overflow:hidden;
+}
+@container (width < 660px) {
+  .inspector.node-composer {--panel-bottom:60px}
+}
+@container (width >= 660px) {
+  .inspector.node-composer {--panel-left:64px}
+}
+.inspector.edge-panel {--panel-h:min(360px, 90%); padding:12px 16px}
+.inspector.text-composer {--panel-h:min(204px,56%)}
+.node-heading .composer-extras {margin-left:auto;gap:0;flex:none}
+.node-heading .composer-extras .btn {padding:0 6px;font-size:13px}
+.inspector:focus-within {border-color:var(--ps-pill-border, var(--accent))}
+.inspector.node-composer>.stack {gap:6px}
+.inspector.text-composer>.stack {height:100%}
+.node-composer .node-heading {flex:none; height:40px}
+.output-types {display:flex;align-items:center;min-width:0}
+.output-types button {
+  display:flex;align-items:center;height:40px;padding:0 10px;
+  color:var(--fg3);font-size:15px;font-weight:550;white-space:nowrap
+}
+.output-types button:first-child {padding-left:5px}
+.output-types::before {content:"";height:14px;width:1px;background:var(--line);order:1}
+.output-types button:last-child {order:2}
+.output-types button[aria-pressed=true] {color:var(--fg);font-weight:700}
+.output-types button:enabled:hover {color:var(--accent)}
+.node-composer .composer-rail .add-reference {
+  width:42px; height:44px; flex:none; font-size:22px; color:var(--fg2); padding:0
+}
+.node-composer .composer-rail .add-reference:hover {color:var(--accent)}
+.node-composer .node-heading input.plain {font-size:15px; flex:1; text-overflow:ellipsis}
+.node-composer .node-heading .icon-btn {height:40px}
+.node-heading .composer-extras .more-btn {color:var(--fg)}
+.node-heading .composer-extras .more-btn svg {stroke-width:4.5}
+.node-composer .gen-fields {
+  background:var(--edit); border-radius:var(--r); padding:10px 12px;
+  flex:1; gap:9px; scrollbar-width:thin;
+}
+.node-composer .gen-fields>* {flex:none}
+.node-composer .gen-fields .composer-text {
+  flex:1 0 74px; padding:0; width:100%; min-height:74px; max-height:130px;
+  font-size:16px; line-height:1.55; resize:none; overflow:auto; scrollbar-width:thin;
+}
+@media (pointer:coarse) {
+  .canvas-layer.overview .node .clip-view:not(:modal):has(.v-play) {pointer-events:none}
+  .canvas-wrap:not(.connecting) .canvas-layer.overview .node .clip-view:not(:modal) :is(.v-play,.clip-expand,.card-download) {pointer-events:auto}
+}
+.node .text-body {margin:20px 10px 10px; padding:0 14px 0 6px; border-radius:0; cursor:grab}
+.node .text-body:has(svg) {display:grid;place-items:center;color:var(--fg3);padding:0;margin:0}
+.composer-rail,.rail-items,.composer-controls,.composer-duration {display:flex;align-items:center;gap:7px;min-width:0}
+.rail-items {flex:1;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+.composer-rail .rail-item,.node-composer.inspector .upload-reference {
+  flex:none; height:60px; width:64px; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; border-radius:var(--r); border:1px solid var(--line);
+  background:var(--ps-surface, var(--bg2)); color:var(--fg2); position:relative; overflow:hidden;
+}
+.node-composer.inspector .upload-reference {width:auto; min-width:48px; border-style:dashed; font-size:12px; gap:4px; padding:0 6px}
+.composer-rail .rail-item svg {margin-bottom:4px}
+@media (pointer:coarse) {
+  .composer-rail .rail-item svg {height:16px;margin:9px 0 0}
+}
+.rail-cell {position:relative; flex:none}
+.rail-cell .rail-item {touch-action:none; user-select:none; -webkit-touch-callout:none; cursor:grab}
+.rail-cell.dragging .rail-item {opacity:.8; cursor:grabbing; z-index:1; border-color:var(--accent)}
+.rail-cell.dragging {background:var(--bg2); border-radius:var(--r)}
+.rail-cell.before::after,.rail-cell.after::after {
+  content:""; position:absolute; z-index:2; inset:3px auto 3px -4px; width:3px; border-radius:var(--r); background:var(--accent)
+}
+.rail-cell.after::after {left:auto; right:-4px}
+.rail-cell.after:last-child::after {right:0}
+.rail-cell.before:first-child::after {left:0}
+.rail-remove,.rail-options {
+  display:grid; place-items:center; position:absolute; top:1px; right:1px; width:24px; height:24px;
+  color:var(--media-fg); background:color-mix(in srgb, var(--media-bg) 86%, transparent); border:1px solid color-mix(in srgb, var(--media-fg) 31%, transparent); border-radius:var(--r);
+  opacity:0; pointer-events:none;
+}
+.rail-options {left:1px;right:auto;opacity:1;pointer-events:auto}
+.rail-cell:is(:hover,:focus-within) .rail-remove {opacity:1;pointer-events:auto}
+@media (hover:none),(pointer:coarse) {
+  .rail-remove,.rail-options {opacity:1;pointer-events:auto;width:27px;height:27px}
+}
+.rail-items:has(.dragging) :is(.rail-remove,.rail-options) {opacity:0;pointer-events:none}
+.rail-item img {width:100%;height:100%;object-fit:cover}
+.rail-item span {
+  position:absolute; bottom:0; left:0; right:0; padding:8px 3px 2px;
+  color:var(--media-fg); background:linear-gradient(transparent,color-mix(in srgb, var(--media-shade) 80%, transparent)); font-size:12px; font-weight:550;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.composer-rail .rail-item.missing {border-color:var(--danger)}
+.composer-rail button:is(:hover,:focus-visible) {outline:1px solid var(--accent);outline-offset:-1px;color:var(--accent)}
+.composer-controls {flex:none; gap:6px}
+.composer-controls .select.bare {width:auto; min-width:0; font-size:15px; height:44px; padding-left:6px}
+.composer-controls .composer-duration {color:var(--fg2); gap:1px; font-size:14px}
+.composer-controls .duration {width:48px;height:40px;padding:0; text-align:center; font-size:16px}
+.composer-controls .run-generation {margin-left:auto; gap:4px}
+.composer-controls .video-input {font-size:14px; white-space:nowrap}
+.node-composer .composer-controls:has(.video-input) .run-generation {
+  width:auto; padding-inline:10px; border-radius:var(--r);
+}
+.composer-controls:has(.video-input) .run-generation svg {display:none}
+.node-composer .composer-controls:has(.video-input) .run-generation span {
+  position:static; width:auto; height:auto; clip-path:none; white-space:nowrap;
+}
+.node-composer .composer-rail .icon-btn {width:36px}
+.canvas-frame .canvas-tools .icon-btn.on {background:var(--ps-pill-bg);color:var(--ps-pill-fg);box-shadow:inset 0 0 0 1px var(--ps-pill-border)}
+.result-target img {object-fit:cover;border-radius:var(--r)}
+.ref-counts,.ref-counts span {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ref-counts {font-size:14px;color:var(--fg2);column-gap:18px}
+.ref-counts:empty {display:none}
+body:has(.node-composer) .toasts {top:calc(106px + var(--safe-t));bottom:auto;pointer-events:none}
+body:has(.node-composer) .toast button {pointer-events:auto}
+.v-dialog header b {text-wrap:balance;word-break:keep-all}
+.v-compare figure {min-width:0;overflow:hidden}
+.v-compare video {display:block;width:100%;max-height:32dvh;object-fit:contain;background:var(--media-bg);border-radius:var(--r)}
+.source-options summary {color:var(--fg3);cursor:pointer;font-size:13px}
+.generation-frame {
+  position:relative; flex:1; min-height:0; border-radius:var(--r); overflow:hidden;
+  display:grid;place-items:center; background:var(--ps-film); color:var(--fg2)
+}
+.generation-frame.empty {background:var(--bg2)}
+.generation-frame :is(img,video) {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.generation-frame button {
+  position:relative; display:flex; gap:6px; justify-content:center; align-items:center;
+  height:44px; min-width:44px; border-radius:var(--r); color:var(--ps-overlay-fg); background:var(--ps-overlay-bg);
+  border:1px solid var(--ps-overlay-border)
+}
+.card-upload {display:grid;justify-items:center;gap:16px;color:var(--fg3)}
+.generation-frame .card-upload button {padding:0 16px;color:var(--fg);background:var(--edit);font-size:15px;font-weight:600}
+@media(max-width:420px) {
+  .node-heading .composer-extras .btn {width:34px;font-size:0;gap:0;padding:0}
+}
+.generation-frame .generation-retry {padding:0 12px}
+.generation-frame .output-thumb {position:absolute;top:6px;right:6px;min-width:36px;height:36px;border-radius:var(--r)}
+.generation-frame button:is(:hover,:focus-visible) {color:var(--accent);border-color:var(--accent)}
+.generation-progress {
+  position:absolute; inset:0; background:color-mix(in srgb, var(--ps-card) 86%, transparent); display:flex; align-items:center; justify-content:center;
+  gap:10px; color:var(--accent); font-size:15px
+}
+@media (pointer:coarse) {
+  .generation-frame .output-thumb {min-width:44px;height:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .generation-progress .spinner {animation:none}
+}
+
+@media(max-width:767px) {
+  .node-composer .composer-rail,.composer-controls {gap:3px}
+  .output-types button {height:44px;padding-inline:8px;font-size:15px}
+  .node-composer .composer-rail .add-reference {width:44px}
+  .node-composer .composer-rail .icon-btn {width:44px}
+  .node-composer .rail-item {width:58px}
+  .node-composer .rail-items {gap:5px}
+  .node-composer.inspector .upload-reference {min-width:44px}
+  .canvas-frame .inspector.node-composer {padding:4px 7px 8px}
+  .node-composer .gen-fields {padding:8px}
+  .node-composer .composer-controls .select.bare {
+    font-size:15px!important; padding:0 17px 0 3px;
+    background-position:calc(100% - 10px) 52%,calc(100% - 5px) 52%;
+  }
+  .node-composer .composer-controls .run-generation {width:44px;height:44px; border-radius:var(--r); padding:0}
+  .node-composer .run-generation span {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);white-space:nowrap
+  }
+  .node-composer .run-generation:disabled {background:var(--line)}
+}
+@media(max-width:359px) {
+  .node-composer .composer-controls {gap:1px}
+  .node-composer .composer-duration {gap:0}
+  .node-composer .composer-controls .duration {width:38px}
+  .node-composer .composer-controls .select.bare {font-size:14px!important}
+}
+/* 桌面工具合为一行，触控保留文字与手动框选。 */
+.canvas-wrap.panning,.canvas-wrap.panning * {cursor:grabbing!important}
+.canvas-frame .canvas-buttons button[aria-label]:last-child:is(:hover,:focus-visible)::after {right:0;left:auto;transform:none}
+.canvas-frame .canvas-action svg {flex:none}
+.canvas-context .canvas-action svg {display:none}
+@media(min-width:768px) and (pointer:fine) {
+  .canvas-buttons .select-tool {display:none}
+  .canvas-wrap:not(.connecting) {cursor:crosshair}
+}
+@media(min-width:768px) {
+  .canvas-frame :is(.canvas-context,.canvas-tools,.canvas-strip) {overflow:visible}
+  .canvas-frame .canvas-context {padding-inline:6px;border-left:1px solid var(--line)}
+  .canvas-frame .canvas-context:empty {display:none}
+  .canvas-frame .canvas-buttons {border-left:0;padding-left:0}
+  .canvas-frame .canvas-context .canvas-action svg {display:block}
+  .canvas-frame .canvas-action,.canvas-frame .canvas-fit {min-width:44px;width:44px;padding:0;border:none}
+  .canvas-frame :is(.canvas-action,.canvas-fit) span {display:none}
+  .canvas-frame :is(.canvas-tools,.canvas-strip) button[aria-label] {position:relative}
+  .canvas-frame :is(.canvas-tools,.canvas-strip) button[aria-label]:is(:hover,:focus-visible)::after {
+    content:attr(aria-label);position:absolute;z-index:12;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+    padding:4px 9px;border-radius:var(--r);background:var(--ps-tip-bg);color:var(--ps-tip-fg);border:1px solid var(--ps-tip-border);font-size:13px;font-weight:500;
+    white-space:nowrap;pointer-events:none;box-shadow:2px 2px 0 var(--ps-hard)
+  }
+  .canvas-frame .canvas-zoom .canvas-fit[aria-label]:hover::after {right:0;left:auto;transform:none}
+  .canvas-zoom .zoom-value {display:grid;place-items:center}
+  .canvas-strip .link-guide {gap:2px;max-width:230px}
+}
+@media(min-width:1024px) {
+  .canvas-frame {
+    grid-template:"tools strip" auto "stage stage" minmax(0,1fr) "compose compose" auto / minmax(0,1fr) auto
+  }
+  .canvas-frame .canvas-strip {background:var(--bg2);gap:8px;padding:4px 10px 4px 0}
+  .canvas-frame .canvas-tools {gap:4px;padding-right:4px}
+  .canvas-tools input.plain {width:0}
+  .canvas-zoom {padding-left:6px;border-left:1px solid var(--line);border-radius:0}
+}
+.keyboard .canvas-add {display:none}
+.keyboard .canvas-frame .inspector.node-composer.text-composer {--panel-h:min(204px, 100% - 8px)}
+.keyboard .canvas-frame:has(.inspector) {grid-template-rows:auto 0 minmax(0,1fr) 0}
+.keyboard .canvas-frame .inspector.node-composer {
+  --panel-h:min(290px, 100% - 8px);
+  top:auto!important;bottom:4px;
+}

@@ -1,0 +1,111 @@
+{
+  "name": "MusePot Stylized ASCII Wordmark Logo",
+  "concept": "Balanced 60x12 (5:1) pixel wordmark pairing Muse's official azure blue (#006FF0) for MUSE (M, wide 8px open hotpot bowl U matching 2px stem weight with side ears and 2 rows of crisp red broth, no steam or bubble, S, E) with MusePot warm/ink tones for POT (P, solid lidded cast-iron stock pot O with compact 2-row steam & bottom embers, T). Uniform 2px stem weight and 2px letter spacing across all glyphs, 3px word gap between MUSE and POT, and balanced vertical rhythm (3px above / 2px below the 7px cap band).",
+  "gridWidth": 60,
+  "gridHeight": 12,
+  "aspectRatio": "5:1",
+  "rendering": "crispEdges",
+  "displayHeightsPx": {
+    "canvasTopbar": 22,
+    "sidebar": 24,
+    "homeHeroDesktop": 56,
+    "homeHeroMobile": 36
+  },
+  "skinColors": {
+    "paper": {
+      "muse": "#006FF0",
+      "letters": "#16161A",
+      "potBody": "#16161A",
+      "steam": "#E8432A",
+      "broth": "#E8432A",
+      "flame": "#E8432A"
+    },
+    "darkroom": {
+      "muse": "#006FF0",
+      "letters": "#EDE8DE",
+      "potBody": "#EDE8DE",
+      "steam": "#EDE8DE",
+      "broth": "#F0553A",
+      "flame": "#F0553A"
+    }
+  },
+  "layers": {
+    "museLetters": {
+      "ox": 0,
+      "oy": 3,
+      "rows": [
+        "##....##.............####...######",
+        "###..###............##..##..##....",
+        "##.##.##............##......##....",
+        "##.##.##.............####...#####.",
+        "##....##................##..##....",
+        "##....##............##..##..##....",
+        "##....##.............####...######"
+      ]
+    },
+    "potLetters": {
+      "ox": 37,
+      "oy": 3,
+      "rows": [
+        "#####............######",
+        "##..##.............##..",
+        "##..##.............##..",
+        "#####..............##..",
+        "##.................##..",
+        "##.................##..",
+        "##.................##.."
+      ]
+    },
+    "uBody": {
+      "ox": 9,
+      "oy": 3,
+      "rows": [
+        ".##....##.",
+        "###....###",
+        ".##....##.",
+        ".##....##.",
+        ".##....##.",
+        "..#....#..",
+        "...####..."
+      ]
+    },
+    "uBroth": {
+      "ox": 9,
+      "oy": 7,
+      "rows": [
+        "...####...",
+        "...####..."
+      ]
+    },
+    "potSteam": {
+      "ox": 44,
+      "oy": 0,
+      "rows": [
+        "..#...#..",
+        ".#...#..."
+      ]
+    },
+    "potBody": {
+      "ox": 44,
+      "oy": 2,
+      "rows": [
+        "...###...",
+        "..#####..",
+        "#########",
+        ".##.#.##.",
+        ".##...##.",
+        ".##.#.##.",
+        ".##...##.",
+        "..#####.."
+      ]
+    },
+    "potFlame": {
+      "ox": 44,
+      "oy": 10,
+      "rows": [
+        ".........",
+        ".#..#..#."
+      ]
+    }
+  }
+}
