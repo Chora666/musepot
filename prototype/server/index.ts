@@ -264,7 +264,7 @@ route('POST', '/api/canvas/:id/nodes', async ({ params, req }) => {
   });
 });
 route('POST', '/api/canvas/:id/extend', async ({ params, req }) => {
-  const { from, node } = await json(req);
+  const { from, node, inputs } = await json(req);
   const canvas_id = params[0];
   return tx(() => {
     const source = get('canvas_nodes', from);
@@ -273,7 +273,15 @@ route('POST', '/api/canvas/:id/extend', async ({ params, req }) => {
       throw bad('来源节点已不可用', 409);
     const { type, title, x, y, w, h, data } = node;
     const created = insert('canvas_nodes', { canvas_id, type, title, x, y, w, h, data });
-    insert('canvas_edges', { canvas_id, from_id: from, to_id: created.id, kind: 'ref', ord: 0 });
+    if(type==='edit'){
+      const items=inputs??[{id:from}];
+      if(!Array.isArray(items)||items[0]?.id!==from)throw bad('来源节点已不可用',409);
+      for(const [ord,item] of items.entries()){
+        const n=get('canvas_nodes',item.id);
+        if(!n||item.version!==undefined&&n.updated_at!==item.version)throw bad('请回到原画布，核对素材版本',409);
+        connectInput({canvas_id,from_id:n.id,to_id:created.id,kind:'ref',ord});
+      }
+    }else insert('canvas_edges', { canvas_id, from_id: from, to_id: created.id, kind: 'ref', ord: 0 });
     return created;
   });
 });
@@ -282,6 +290,13 @@ route('POST', '/api/canvas/:id/duplicate', ({ params }) => tx(()=>{
   const n=get('canvas_nodes',params[0]);
   if(!n || n.deleted_at)throw bad('节点已删除',409);
   const { taskId, status, error, sourceTaskId, edit, ...data }=n.data;
+  if(n.type==='edit'){
+    const copy=insert('canvas_nodes',{canvas_id:n.canvas_id,type:n.type,x:n.x+30,y:n.y+30,
+      w:n.w,h:n.h,title:n.title+' 副本',data:{editDraft:data.editDraft}});
+    for(const e of list('canvas_edges',{to_id:n.id}))
+      insert('canvas_edges',{canvas_id:n.canvas_id,from_id:e.from_id,to_id:copy.id,kind:'ref',ord:e.ord});
+    return copy;
+  }
   if(n.type!=='text'){
     const {mode,refs}=resolveInputs(n);
     data.mode=mode;

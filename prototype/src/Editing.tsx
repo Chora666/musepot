@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t, tParts } from './i18n';
-import { api, ApiError, invalidate, useQuery } from './api';
+import { api, ApiError, invalidate, useQuery, inputsSaved, fileUrl, run } from './api';
 import { Icon, Sheet } from './ui';
 import type { CanvasNode, CanvasEdge } from '../shared/model';
-import type { MediaIndex } from '../shared/canvasInputs';
+import { useDraft, flushAll } from './drafts';
+import { NodeComposer } from './NodeComposer';
+import { ReferenceRail, ReferencePicker, useInputOrder } from './CanvasInputs';
+import { editInputs, type MediaIndex } from '../shared/canvasInputs';
 import type { EditRequest, EditRecord } from '../shared/editing';
 import './editing.css';
 
-export type EditSeed={ids?:string[];prompt?:string;seconds?:number|null;previous?:string};
+export type EditSeed={inputs:{id:string;version?:number}[];prompt?:string;seconds?:number|null};
 export function askEdit(canvas:string,seed:EditSeed){
   window.dispatchEvent(new CustomEvent('musepot:edit',{detail:{canvas,seed}}));
 }
 const refresh=()=>invalidate('/api/t/canvas_nodes','/api/t/canvas_edges');
 
 export function useEdits(nodes:CanvasNode[],canvas:string,open:(s:EditSeed)=>void){
-  const running=nodes.filter(n=>n.data.edit?.id===n.id&&n.data.edit.state==='running'&&n.data.edit.stage!=='待核对').map(n=>n.id).join(',');
+  const running=nodes.filter(n=>n.data.edit?.state==='running'&&n.data.edit.stage!=='待核对').map(n=>n.id).join(',');
   useEffect(()=>{
     function receive(event:Event){
       const {detail} = event as CustomEvent<{canvas:string;seed:EditSeed}>;
@@ -37,116 +40,146 @@ export function useEdits(nodes:CanvasNode[],canvas:string,open:(s:EditSeed)=>voi
   },[running]);
 }
 
-function status(record:EditRecord){
+export function editStatus(record:EditRecord){
   return record.state==='running'?t(record.stage):record.state==='sample'?t('样片待复核'):
     record.state==='failed'?t('剪辑失败'):t('已完成');
 }
-export function EditCard({record,open}:{record:EditRecord;open:()=>void}){
-  return <div className="nb cut-card">
-    <strong>{status(record)}</strong>
-    <div>{record.prompt}</div>
+export function EditCard({node,open,count}:{node:CanvasNode;open:()=>void;count:number}){
+  const [v]=useDraft('canvas_nodes',node);
+  if(node.type==='text')return <div className="nb cut-card">
+    <strong>{editStatus(node.data.edit!)}</strong><div>{node.data.edit!.prompt}</div>
     <button className="btn" onPointerDown={e=>e.stopPropagation()} onClick={open}>{t('查看剪辑')}</button>
+  </div>;
+  return <div className="cut-empty">
+    <Icon name="cut" size={32}/>
+    <strong>{t('剪辑')}</strong>
+    <span>{v.data.editDraft?.prompt||(!count?t('连接视频或文本'):t('填写剪辑要求'))}</span>
   </div>;
 }
 
-export function EditSheet({canvas,seed,nodes,edges,media,close,created,inspect}:{
-  canvas:string;seed:EditSeed;nodes:CanvasNode[];edges:CanvasEdge[];media:MediaIndex;
-  close:()=>void;created:(id:string)=>void;inspect:(id:string)=>void;
+export function EditComposer({node,edges,byId,media,close,heading,history,connect,focus}:{
+  node:CanvasNode;edges:CanvasEdge[];byId:Map<string,CanvasNode>;media:MediaIndex;
+  close:()=>void;history:()=>void;heading:(children:React.ReactNode)=>React.ReactNode;
+  connect:(from:string,to:string)=>Promise<void>;focus:(ids:string[])=>void;
 }){
+  const [v,set]=useDraft('canvas_nodes',node);
+  const draft=v.data.editDraft!;
+  const {prompt,duration,optimize}=draft;
+  const change=(patch:Partial<typeof draft>)=>set({data:{...v.data,editDraft:{...draft,...patch}}});
+  const {incoming,refs,sources,notes,invalid}=editInputs(node.id,edges,byId,media);
+  const actions=useInputOrder(node,incoming,byId,media,refs,()=>{},false);
+  const [confirm,setConfirm]=useState<EditRequest>();
+  const edit=node.data.edit;
+  const seconds=duration===''?null:Number(duration);
+  const warning=invalid?t('请检查空白文本、缺失或重复的视频'):sources.length>12?t('最多选择 12 个视频'):
+    seconds!==null&&(!(seconds>0)||!Number.isSafeInteger(seconds*24))?t('请按每秒 24 帧填写整帧时长'):'';
+  async function review(){
+    if(!await inputsSaved()||!await flushAll())return;
+    setConfirm({id:crypto.randomUUID(),target:node.id,canvas:node.canvas_id,previous:edit?.id,
+      sources,notes,prompt:prompt.trim(),seconds,optimize});
+  }
+  if(edit?.state==='running')return <div className="stack cut-working">
+    <div className="between"><strong>{editStatus(edit)}</strong><button className="icon-btn" onClick={close} aria-label={t('关闭')}><Icon name="close"/></button></div>
+    <p>{edit.prompt}</p>
+    <button className="btn" onClick={history}>{t('剪辑记录')}</button>
+    {edit.stage==='待核对'&&<CheckEdit id={node.id}/>}
+  </div>;
+  return <>
+    <NodeComposer heading={heading(<>
+      <strong className="cut-title"><Icon name="cut" size={18}/>{t('剪辑')}</strong>
+      {edit&&<button className="btn ghost" onClick={history}>{t('剪辑记录')}</button>}
+    </>)} close={close} fieldLabel="剪辑要求" value={prompt} change={value=>change({prompt:value.slice(0,4000)})}
+      placeholder={t('描述节奏、画面顺序或想保留的声音')}
+      rail={<div className="composer-rail">
+        <ReferencePicker target={node.id} byId={byId} media={media} refs={refs} connect={connect} attach={()=>{}}/>
+        {!refs.length?<span className="muted">{t('连接视频或文本')}</span>:
+          <ReferenceRail refs={refs} keys={incoming.map(e=>e.id)} actions={actions} insert={()=>{}} focus={focus} target={node.id} snapshot={false}/>}
+      </div>}
+      controls={<>
+        <label className="composer-duration"><input className="plain duration" type="number" step="any" min="0"
+          aria-label={t('成片秒数')} placeholder={t('自动')} value={duration} onChange={e=>change({duration:e.target.value})}/>{t('秒')}</label>
+        <label className="cut-opt"><input type="checkbox" checked={optimize} onChange={()=>change({optimize:!optimize})}/>{t('自动审片优化')}</label>
+      </>}
+      label={edit?t('剪出新版'):t('开始剪辑')} submit={review}
+      disabled={!!warning||!sources.length||!prompt.trim()||actions.pending}>
+      {warning&&<small role="status">{warning}</small>}
+    </NodeComposer>
+    {confirm&&<ConfirmEdit request={confirm} byId={byId} close={()=>setConfirm(undefined)}/>}
+  </>;
+}
+
+function ConfirmEdit({request,byId,close}:{request:EditRequest;byId:Map<string,CanvasNode>;close:()=>void}){
   const {data:service}=useQuery<{editing?:boolean}>('/api/status');
-  const history=nodes.filter(n=>n.data.edit?.id===n.id).sort((a,b)=>b.created_at-a.created_at);
-  const previous=history.find(n=>n.id===seed.previous)?.data.edit;
-  const output=nodes.find(n=>n.id===previous?.output);
-  const videos=nodes.filter(n=>media.available.get(n.id)?.type==='video');
-  const [picked,setPicked]=useState(()=>previous?.sources.map(({node,file})=>({node,file}))??
-    videos.filter(n=>seed.ids?.includes(n.id)).map(n=>({node:n.id,file:media.available.get(n.id)!.file})));
-  const [prompt,setPrompt]=useState(seed.prompt??previous?.prompt??nodes.filter(n=>seed.ids?.includes(n.id)&&n.type==='text').map(n=>n.data.text).join('\n'));
-  const [duration,setDuration]=useState(String(seed.seconds??previous?.seconds??''));
-  const [optimize,setOptimize]=useState(previous?.optimize??true);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [unknown,setUnknown]=useState(false);
-  const id=useRef('');
-  const valid=picked.every(s=>media.available.get(s.node)?.file===s.file&&!media.available.get(s.node)?.missing);
-  const seconds=duration===''?null:Number(duration);
-  const badTime=seconds!==null&&(!(seconds>0)||!Number.isSafeInteger(seconds*24));
-  const pending=previous?.state==='running';
-  const review=previous?.review;
-  const problems=review?.revisions.at(-1)?.issues;
-  const ids=new Set(picked.map(s=>s.node));
-  const neighbors=new Set(edges.flatMap(e=>ids.has(e.from_id)?[e.to_id]:ids.has(e.to_id)?[e.from_id]:[]));
-  const extra=videos.filter(n=>neighbors.has(n.id)&&!ids.has(n.id)&&!media.available.get(n.id)?.missing);
-  function linked(){
-    setPicked([...picked,...extra.map(n=>({node:n.id,file:media.available.get(n.id)!.file}))]);
-  }
   async function submit(){
     if(busy)return;
     setBusy(true);setError('');
     try{
-      id.current ||= crypto.randomUUID();
-      const request:EditRequest={id:id.current,canvas,prompt,seconds,optimize,sources:picked,previous:seed.previous};
-      if(unknown)await api('/api/t/canvas_nodes/'+id.current);
-      else await api('/api/edits',{body:request});
-      refresh();created(id.current);
+      if(unknown){
+        const n=await api<CanvasNode>('/api/t/canvas_nodes/'+request.target);
+        if(n.data.edit?.id!==request.id)throw Error();
+      }else await api('/api/edits',{body:request});
+      refresh();close();
     }catch(err){
-      if(!unknown&&err instanceof ApiError&&err.status===409)setError(t(err.message));
+      if(!unknown&&err instanceof ApiError&&err.status===409){refresh();setError(t(err.message));}
       else {setUnknown(true);setError(t('尚未收到回执，请核对原任务'));}
     }finally{setBusy(false);}
   }
   return <Sheet open onClose={()=>{if(!busy)close();}}>
     <div className="cut-sheet">
-      <header><h2>{t('智能剪辑')}</h2><button className="icon-btn" aria-label={t('关闭')} onClick={close} disabled={busy}><Icon name="close"/></button></header>
-      {!previous&&history.length>0&&<details className="cut-history">
-        <summary>{t('剪辑记录')} · {history.length}</summary>
-        <div className="cut-list">{history.map(n=><button key={n.id} onClick={()=>inspect(n.id)}>
-          <strong>{tParts(n.title)} · {status(n.data.edit!)}</strong><span>{n.data.edit!.prompt}</span>
-        </button>)}</div>
-      </details>}
-      {previous&&<section className="cut-review">
-        <header><strong>{status(previous)}</strong>
-          {output&&<button className="btn" onClick={()=>created(output.id)}>{t('定位视频')}</button>}
-          {pending&&previous.stage==='待核对'&&<button className="btn" disabled={busy} onClick={async()=>{
-            setBusy(true);
-            try{await api('/api/edits/'+previous.id+'/check',{body:{}});refresh();}
-            catch{setError(t('尚未收到回执，请核对原任务'));}
-            finally{setBusy(false);}
-          }}>{t('核对原任务')}</button>}
-        </header>
-        {problems?.map((p,i)=><div key={i}>{p}</div>)}
-        {review&&<details><summary>{t('剪辑表与审片记录')}</summary>
-          {review.cuts.map((c,i)=><p key={i}>{i+1} · {previous.sources.find(s=>s.node===c.node)?.title} · {c.start}–{c.end} {t('帧')} · {t('叠化')} {c.overlap}<br/>{c.reason}</p>)}
-          {review.revisions.map((r,i)=><p key={i}>V{i+1} · {r.action}<br/>{r.issues.join(' · ')} {!r.watched&&t('未完整实播')} {!r.listened&&t('未确认试听')}</p>)}
-        </details>}
-      </section>}
-      <fieldset disabled={busy||unknown||pending}>
-        <header><strong>{t('视频素材')} · {picked.length}</strong>
-          {extra.length>0&&<button className="btn ghost" onClick={linked}>{t('加入相连视频')}</button>}
-        </header>
-        <div className="cut-list">
-          {!videos.length&&<p>{t('请先在画布导入或生成视频')}</p>}
-          {videos.map(n=>{
-            const m=media.available.get(n.id)!;
-            const on=picked.some(s=>s.node===n.id);
-            return <label key={n.id}><input type="checkbox" checked={on} disabled={m.missing&&!on}
-              onChange={()=>setPicked(on?picked.filter(s=>s.node!==n.id):[...picked,{node:n.id,file:m.file}])}/>
-              <Icon name="video" size={17}/><span>{tParts(n.title)}</span>{m.missing&&t('附件缺失')}</label>;
-          })}
-        </div>
-        {!valid&&<button className="btn" onClick={()=>setPicked([])}>{t('素材已变化，重新选择')}</button>}
-        <label className="cut-brief">{t('剪辑要求')}
-          <textarea className="textarea" rows={3} value={prompt} maxLength={4000} placeholder={t('描述节奏、画面顺序或想保留的声音')} onChange={e=>setPrompt(e.target.value)}/>
-        </label>
-        <div className="cut-options">
-          <label>{t('成片秒数')}<input className="input" type="number" step="any" min="0" placeholder={t('自动')} value={duration} onChange={e=>setDuration(e.target.value)}/></label>
-          <label><input type="checkbox" checked={optimize} onChange={()=>setOptimize(!optimize)}/>{t('自动审片优化')}</label>
-        </div>
-      </fieldset>
+      <header><h2>{t('确认剪辑')}</h2><button className="icon-btn" aria-label={t('关闭')} onClick={close} disabled={busy}><Icon name="close"/></button></header>
+      <strong>{t('视频素材')} · {request.sources.length}　{request.seconds===null?t('自动'):request.seconds+' '+t('秒')}</strong>
+      <div className="cut-list">
+        {request.sources.map(({node},i)=><p key={node}>{i+1} · {tParts(byId.get(node)?.title??t('附件缺失'))}</p>)}
+        {request.notes.map(({node,text})=><p key={node}><Icon name="text" size={16}/> {text}</p>)}
+      </div>
+      <div className="cut-prompt">{request.prompt}</div>
+      <span>{t('自动审片优化')} · {request.optimize?t('开启'):t('关闭')}</span>
       <footer>
         <span className="muted">{t('仅剪所选视频，原片保留')}</span>
-        {!pending&&<button className="btn primary" disabled={busy||(!unknown&&(!service?.editing||badTime||!valid||!picked.length||picked.length>12||!prompt.trim()))} onClick={submit}>
-          {unknown?t('核对原任务'):previous?t('剪出新版'):t('确认剪辑')}</button>}
+        <button className="btn primary" disabled={busy||(!unknown&&(!service?.editing||!!error))} onClick={submit}>
+          {unknown?t('核对原任务'):t('确认剪辑')}</button>
       </footer>
-      <div role="status">{error||(badTime?t('请按每秒 24 帧填写整帧时长'):picked.length>12?t('最多选择 12 个视频'):service&&!service.editing?t('当前工作台尚未连接剪辑服务'):'')}</div>
+      <div role="status">{error||(service&&!service.editing?t('当前工作台尚未连接剪辑服务'):'')}</div>
+    </div>
+  </Sheet>;
+}
+
+function CheckEdit({id}:{id:string}){
+  const [busy,setBusy]=useState(false);
+  return <button className="btn" disabled={busy} onClick={async()=>{
+    setBusy(true);
+    await run(api('/api/edits/'+id+'/check',{body:{}}));refresh();setBusy(false);
+  }}>{t('核对原任务')}</button>;
+}
+
+export function EditHistory({nodes,selected,locate,close}:{
+  nodes:CanvasNode[];selected:string;locate:(id:string)=>void;close:()=>void;
+}){
+  const entries=nodes.filter(n=>n.data.edit&&(!selected||n.id===selected)).sort((a,b)=>b.updated_at-a.updated_at);
+  return <Sheet open onClose={close}>
+    <div className="cut-sheet">
+      <header><h2>{t('剪辑记录')}</h2><button className="icon-btn" aria-label={t('关闭')} onClick={close}><Icon name="close"/></button></header>
+      {entries.map(n=>{
+        const versions=[n.data.edit!,...n.data.editHistory??[]];
+        return versions.map((item,i)=><details className="cut-review" key={item.id} open={!!selected&&i===0}>
+          <summary>{tParts(n.title)} · V{versions.length-i} · {editStatus(item)}</summary>
+          <p>{item.prompt}</p>
+          {item.notes?.map(note=><p key={note.node}>{note.text}</p>)}
+          <header>
+            <button className="btn" onClick={()=>locate(item.output??n.id)}>{t(item.output?'定位视频':'定位节点')}</button>
+            {item.file&&<a className="btn" href={fileUrl(item.file)+'?download=1'} download>{t('下载')}</a>}
+            {item.state==='running'&&item.stage==='待核对'&&<CheckEdit id={n.id}/>}
+          </header>
+          {item.file&&<video controls playsInline preload="none" src={fileUrl(item.file)}/>}
+          {item.review&&<details><summary>{t('剪辑表与审片记录')}</summary>
+            {item.review.cuts.map((c,i)=><p key={i}>{i+1} · {item.sources.find(s=>s.node===c.node)?.title} · {c.start}–{c.end} {t('帧')} · {t('叠化')} {c.overlap}<br/>{c.reason}</p>)}
+            {item.review.revisions.map((r,i)=><p key={i}>V{i+1} · {r.action}<br/>{r.issues.join(' · ')} {!r.watched&&t('未完整实播')} {!r.listened&&t('未确认试听')}</p>)}
+          </details>}
+        </details>);
+      })}
     </div>
   </Sheet>;
 }

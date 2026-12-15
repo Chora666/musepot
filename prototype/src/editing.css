@@ -1,26 +1,30 @@
-.cut-sheet, .cut-sheet fieldset, .cut-brief, .node .nb.cut-card { display:flex; flex-direction:column; gap:14px; min-width:0; }
-.cut-sheet fieldset { margin:0; padding:0; border:0; }
-.cut-sheet header, .cut-sheet footer, .cut-options, .cut-sheet label:not(.cut-brief) { display:flex; align-items:center; gap:10px; }
-.cut-sheet header, .cut-sheet footer, .cut-options { justify-content:space-between; flex-wrap:wrap; }
-.cut-sheet h2 { margin:0; font-size:20px; }
-.cut-sheet button, .cut-sheet label:not(.cut-brief) { min-height:44px; }
-.cut-list,.cut-review { background:var(--ps-card); border:1px solid var(--line); border-radius:var(--r); max-height:23dvh; overflow:auto; overscroll-behavior:contain; }
-.cut-list label,.cut-review,.cut-list p { padding:8px 12px; overflow-wrap:anywhere; }
-.cut-list label+label { border-top:1px solid var(--line); }
-.cut-list label:has(:checked) svg, .cut-review summary { color:var(--ps-select); }
-.cut-review summary { cursor:pointer; padding-block:8px; }
-.cut-sheet input[type=checkbox] { margin:0; accent-color:var(--ps-select); }
-.cut-brief { gap:8px; font-weight:600; }
-.cut-brief textarea { width:100%; min-height:84px; font-weight:400; resize:vertical; }
-.cut-options input[type=number] { width:88px; min-height:44px; padding-inline:10px; }
-.cut-sheet footer { border-top:1px solid var(--line); padding-top:14px; }
-.cut-sheet footer button { margin-left:auto; }
-.cut-sheet [role=status]:empty { display:none; }
-.cut-sheet [role=status] { color:var(--accent); }
-.node .nb.cut-card { padding:26px 18px 16px; }
-.cut-card div { overflow:hidden; flex:1; }
-.cut-card button { align-self:flex-start; }
-.cut-history summary { cursor:pointer; padding-block:12px; color:var(--ps-select); }
-.cut-history button { width:100%; display:grid; gap:4px; padding:10px 12px; text-align:left; }
-.cut-history button+button { border-top:1px solid var(--line); }
-.cut-history button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--fg2); }
+.cut-sheet,.node .nb.cut-card,.cut-empty {display:flex;flex-direction:column;gap:14px;min-width:0}
+.cut-sheet header,.cut-sheet footer,.cut-title,.cut-opt {display:flex;align-items:center;gap:8px}
+.cut-sheet header,.cut-sheet footer {justify-content:space-between;flex-wrap:wrap}
+.cut-sheet h2 {margin:0;font-size:20px}
+.cut-sheet button,.cut-opt,.cut-review a {min-height:44px}
+.cut-list,.cut-review {background:var(--ps-card);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px}
+.cut-list {max-height:30dvh;overflow:auto;overscroll-behavior:contain}
+.cut-sheet,.cut-working {overflow-wrap:anywhere}
+.cut-prompt,.cut-review p {white-space:pre-wrap}
+.cut-review summary {cursor:pointer;padding-block:12px;color:var(--ps-select)}
+.cut-review video {display:block;width:100%;max-height:32dvh;margin-top:8px;background:var(--media-bg)}
+.cut-sheet footer {border-top:1px solid var(--line);padding-top:14px}
+.cut-sheet footer button {margin-left:auto}
+.cut-sheet [role=status]:empty {display:none}
+.cut-sheet [role=status],.node-composer [role=status] {color:var(--danger)}
+.node .nb.cut-card {padding:26px 18px 16px}
+.cut-card div,.cut-working p {overflow:auto;flex:1}
+.cut-card button {align-self:flex-start}
+.cut-status {position:absolute;z-index:2;left:8px;top:8px;background:var(--ps-card);color:var(--fg);padding:6px 10px;border-radius:var(--r)}
+.cut-empty {flex:1;align-items:center;justify-content:center;text-align:center;padding:24px;gap:8px;cursor:grab}
+.cut-empty svg,.cut-title svg {color:var(--ps-select)}
+.cut-empty span {line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:var(--fg2)}
+.cut-opt {font-size:14px;gap:5px;line-height:1.3}
+.cut-opt input {margin:0;accent-color:var(--ps-select);width:16px;height:16px}
+.cut-working,.node-composer>.stack:has(.cut-opt) {height:100%}
+.node-composer .composer-controls:has(.cut-opt) .run-generation {width:auto;padding-inline:10px;flex:none}
+.composer-controls:has(.cut-opt) .run-generation svg {display:none}
+.node-composer .composer-controls:has(.cut-opt) .run-generation span {position:static;width:auto;height:auto;clip-path:none;white-space:nowrap}
+.node-composer .composer-controls:has(.cut-opt) .duration {width:52px;appearance:textfield}
+.composer-controls:has(.cut-opt) .duration::-webkit-inner-spin-button {display:none}

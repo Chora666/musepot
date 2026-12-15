@@ -53,6 +53,8 @@ export interface Canvas extends Base { title: string; project_id: string | null;
 export interface WhiteboxPoint { id: string; label: string; kind: 'person' | 'camera' | 'prop'; x: number; y: number; angle: number }
 export interface NodeData {
   edit?: import('./editing').EditRecord;
+  editHistory?: import('./editing').EditRecord[];
+  editDraft?: { prompt:string; duration:string; optimize:boolean };
   shotMode?:string;
   remixOf?:string;
   suggestedShot?:string;
@@ -63,7 +65,7 @@ export interface NodeData {
 }
 export type ShotPlan = Pick<import('./studio').Spec,'mode'|'aspect'|'video'|'refs'>;
 export type SourceFields = { plan?:ShotPlan; title: string; text?: string; prompt?: string; duration?: number | null };
-export interface CanvasNode extends Base { fileMissing?:boolean; canvas_id: string; type: 'text' | 'image' | 'video' | 'generate' | 'whitebox'; x: number; y: number; w: number; h: number; title: string; data: NodeData; origin_key: string | null; source_snapshot: Partial<SourceFields> | null }
+export interface CanvasNode extends Base { fileMissing?:boolean; canvas_id: string; type: 'text' | 'image' | 'video' | 'edit' | 'generate' | 'whitebox'; x: number; y: number; w: number; h: number; title: string; data: NodeData; origin_key: string | null; source_snapshot: Partial<SourceFields> | null }
 export interface CanvasEdge extends Base { canvas_id: string; from_id: string; to_id: string; kind: 'ref' | 'first' | 'last'; ord: number; reference?: import('./studio').Ref }
 export interface GenTask extends Base { canvas_id: string; node_id: string; mode: string; status: 'queued' | 'running' | 'succeeded' | 'failed'; input: GenInput; error: string | null; attempts: number; provider: string; result_node_ids: string[] }
 export interface FileRow extends Base { name: string; mime: string; size: number; path: string; sha256?: string | null }

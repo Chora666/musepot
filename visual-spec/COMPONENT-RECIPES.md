@@ -159,7 +159,7 @@ const rgba = octx.getImageData(0, 0, cols, rows).data;
 
 | # | 原子组件 | 全站复用场景 | 核心视觉契约与语义变量 |
 |---|---|---|---|
-| 1 | **`Icon`** | 全站 55 枚界面图标（导航、顶栏、卡内、太阳/月亮/键盘） | 唯一源 `assets/pixel-icons-grid.json`（`16×16 crispEdges`），继承 `currentColor`，零散落手写 `<svg>` |
+| 1 | **`Icon`** | 全站 56 枚界面图标（导航、顶栏、卡内、太阳/月亮/键盘） | 唯一源 `assets/pixel-icons-grid.json`（`16×16 crispEdges`），继承 `currentColor`，零散落手写 `<svg>` |
 | 2 | **`BrandMark`** | 首页大标（56/36px）、侧栏顶标（24px）、画布顶栏（22px / 窄屏 9×12 迷你标，生成中砂锅冒烟）、制作进度砂锅（58px） | 源 `musepot-logo-grid.json` 与 `musepot-mascot-grid.json`；顶栏与侧栏施加 `translateY(-2px)` 光学居中；展开侧栏时顶栏自动隐藏避免重复 |
 | 3 | **`KeycapButton`** | 主 CTA（生成/保存）、卡内上传键、次按钮（`.btn.line`）、左下 `+`、媒体浮钮 | 圆角 `var(--r)`（`2px`），等宽微字距 `13px`，主键与浮钮带 `2px 2px 0 var(--ps-hard)` 硬投影、按压 `translate(1px,1px)`；浮钮用 `--ps-overlay-bg / --ps-overlay-fg / --ps-overlay-border` |
 | 4 | **`SegmentedControl`** | 明暗切换 `[☀\|☾]`（仅侧栏底部与手机首页）、连线列表筛选、弹窗模式、剧本切换、长视频双模式 | 容器 `background: var(--edit); border: 1px solid var(--line); border-radius: var(--r); padding: 2–3px`；选中态统一用 `--ps-pill-bg / --ps-pill-fg / --ps-pill-border` |

@@ -8,7 +8,8 @@ const set = (t: Toast[]) => { toasts = t; subs.forEach((s) => s()); };
 let n = 0;
 export function toast(text: string, kind?: 'err', action?: Toast['action'], ms = 4000) {
   const t = { id: ++n, text, kind, action };
-  set([...toasts.slice(-2), t]);
+  const visible=text==='已连线'?toasts.filter(x=>x.text!==text):toasts;
+  set([...visible.slice(-2), t]);
   setTimeout(() => set(toasts.filter((x) => x.id !== t.id)), ms);
 }
 export function dismissHints() {

@@ -2,6 +2,27 @@ import type { CanvasNode, CanvasEdge, Shot, Take } from './model.ts';
 import type { Ref, Spec } from './studio.ts';
 import { GEN_MODES } from './labels.ts';
 
+// 剪辑逐条保留显式连线，缺失或重复的素材也必须能在输入栏移除。
+export function editInputs(id:string,edges:CanvasEdge[],byId:Map<string,CanvasNode>,media:MediaIndex){
+  const incoming=edges.filter(e=>e.to_id===id&&byId.has(e.from_id)).sort((a,b)=>a.ord-b.ord);
+  const sources:{node:string;file:string}[]=[],notes:{node:string;text:string}[]=[];
+  const refs:Ref[]=incoming.map(e=>{
+    const n=byId.get(e.from_id)!;
+    const base={name:n.title,sourceId:n.id};
+    if(n.type==='text'&&!n.data.edit){
+      const text=n.data.text??'';
+      notes.push({node:n.id,text});
+      return {...base,text,use:'文字参考',missing:!text.trim()};
+    }
+    const m=media.available.get(n.id);
+    const missing=m?.type!=='video'||m.missing;
+    if(!missing)sources.push({node:n.id,file:m!.file});
+    return {...base,file:m?.file,poster:m?.poster,media:'video',use:'视频参考',missing};
+  });
+  const invalid=refs.some(r=>r.missing)||new Set(sources.map(s=>s.file)).size!==sources.length;
+  return {incoming,refs,sources,notes,invalid};
+}
+
 export type Media = {
   type:'image'|'video'; file:string; poster?:string; take?:string;
   seconds?:number; aspect?:string; frame?:number; missing?:boolean;
@@ -181,6 +202,14 @@ export function changedInputs(cards:CanvasNode[],media:MediaIndex,takes:Take[]){
 export function connectionKind(from:string,to:string,edges:CanvasEdge[],byId:Map<string,CanvasNode>,media:MediaIndex):CanvasEdge['kind']|undefined {
   const target=byId.get(to);
   if(!target||!byId.has(from)||from===to||target.type==='text'||target.type==='whitebox')return;
+  const source=byId.get(from)!;
+  const item=media.available.get(from);
+  if(source.type==='edit'&&(!item||item.missing))return;
+  if(target.type==='edit'){
+    if(source.type==='text'){
+      if(source.data.edit)return;
+    }else if(item?.type!=='video'||item.missing)return;
+  }
   const inputs=edges.filter(e=>e.to_id===to);
   if(inputs.some(e=>e.from_id===from))return;
   if(media.fixed.has(to))return;

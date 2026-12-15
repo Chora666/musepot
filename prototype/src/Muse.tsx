@@ -401,6 +401,11 @@ export function MusePanel() {
 
   if (!open) return mobile ? <button className="muse-fab" aria-label={t('问 Muse')} onClick={() => setMuseOpen(true)}><Icon name="ai" size={20} />{unreadState && <i className="muse-mark" />}</button> : null;
 
+  const editRefs=draftRefs.filter(r=>{
+    const n=r.kind==='node'?nodeById.get(r.id):undefined;
+    return n&&(n.type==='text'&&!n.data.edit||n.type==='video'||n.type==='edit'&&n.data.file||
+      n.type==='generate'&&n.data.mime?.startsWith('video/'));
+  });
   const selNode = autoIds.length === 1 ? nodeById.get(autoIds[0]) : undefined;
   const sugs = selNode?.type === 'video' ? ['拆分镜', '一致性检查', '声音重构'] : selNode?.type === 'image' ? ['六段式镜头提示词', '五个方向', '拆分镜'] : ['拆分镜', '五个方向', '六段式镜头提示词'];
   const sugIcon: Record<string, string> = { 拆分镜: 'grid', 五个方向: 'spark', 六段式镜头提示词: 'video', 一致性检查: 'check', 声音重构: 'sound' };
@@ -458,8 +463,9 @@ export function MusePanel() {
                 if(!sel.canvasId||selected.some(r=>!r||r.canvas_id!==sel.canvasId||nodeById.get(r.id)?.updated_at!==r.version)){
                   toast(t('请回到原画布，核对素材版本'));return;
                 }
-                askEdit(sel.canvasId,{ids:selected.map(r=>r.id),prompt:edit.prompt,seconds:edit.seconds});
-              }}>{t('查看剪辑提议')}</button>}
+                askEdit(sel.canvasId,{inputs:selected.map(({id,version})=>({id,version})),prompt:edit.prompt,seconds:edit.seconds});
+                if(mobile)setMuseOpen(false);
+              }}>{t('创建剪辑节点')}</button>}
               {(m.reply?.candidates ?? []).map((k, i) => {
                 const id = m.id + ':' + i;
                 const applied = m.applied?.[i];
@@ -518,8 +524,12 @@ export function MusePanel() {
             }} />}
       <div className="muse-tools">
         <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('添加参考 · 或输入 @')} onClick={e => refMenu(e.currentTarget.getBoundingClientRect())}><Icon name="plus" size={16} /></button>
-        {sel.canvasId && draftRefs.some(r=>r.kind==='node') && <button className="btn ghost" onClick={()=>
-          askEdit(sel.canvasId!,{ids:draftRefs.filter(r=>r.kind==='node').map(r=>r.id),prompt:draft.text})}>{t('智能剪辑')}</button>}
+        {sel.canvasId && editRefs.some(r=>nodeById.get(r.id)?.type!=='text') &&
+          <button className="btn ghost" onClick={()=>{
+            const inputs=editRefs.map(({id})=>({id}));
+            askEdit(sel.canvasId!,{inputs,prompt:draft.text});
+            if(mobile)setMuseOpen(false);
+          }}>{t('新建剪辑节点')}</button>}
         <span className="grow" />
         <span className="muse-voice"><VoiceButton busy={voice === 'busy'} begin={() => { setVoice('rec'); return true; }} end={voiceEnd} part={(id, audio, silent) => void voicePart(id, audio, silent)} fallback={audio => void voiceFallback(audio)} /></span>
         <button className={'muse-send' + (draft.text.trim() ? '' : ' off')} disabled={!draft.text.trim()} onClick={send} aria-label={t('发送')} data-tip={t('发送 ⏎ · 换行 ⇧⏎')}><Icon name="up" size={16} /></button>

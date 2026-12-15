@@ -52,7 +52,11 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 
 ## 智能剪辑节点（F10、F11）
 
-以 canvas_nodes 的文本卡承载独立剪辑记录，data.edit.id 等于节点 id。旧卡无此字段。同画布的剪辑卡和输出标题分别自 1 起取空闲编号。剪辑记录视图只读，复制仅作普通文字。保存原始要求、目标秒数或 null、优化选项、规则摘要、来源顺序与 node/file/sha256/title、上版 previous、state、stage、output 和 review。来源引用线从视频指向剪辑卡，输出引用线从剪辑卡指向新视频卡。连线可变，不能修改历史任务的冻结来源。新版本重新确认并保留旧结果。运行中重开只查原号，删除后不自动复活。
+新建 canvas_nodes.type 为 edit，按「剪辑 1」独立编号。data.editDraft 保存 prompt、duration（空字符串表示自动）和 optimize。来源为指向此卡的显式 ref 边，ord 决定顺序。复制只带草稿与来源线，不复制任务或输出。点空白、刷新、取消确认仍保留草稿和输入。
+
+确认后 data.edit 保存当前任务，id 为委托 UUID，target 为原剪辑节点 id，previous 指向上版任务。保存 canvas、prompt、seconds 或 null、optimize、rulesVersion、rulesHash、sources（node/file/sha256/title）、notes（node/text）、state、stage、file 和 review。连线和文本后续变动不改任务快照。只有可信执行路径能写任务、结果和历史，普通操作只能改草稿、标题或布局。重剪时旧记录按新到旧压入 data.editHistory，data.file 和 mime 继续指向最后可播放的结果，直至新版通过文件校验。每版独立保留文件与审片记录。无文件时禁止将剪辑卡当作视频来源，严禁沿输入反向继承原片。重开只查原号，删除后不自动复活。
+
+兼容旧版 type=text 且 data.edit.id 等于节点 id 的只读记录，沿 output 定位原独立视频。旧版在途任务按原布局恢复，不要求迁移已有画布。
 
 review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end、overlap、reason，统一为 24 fps 时间线上的源帧号，左闭右开。每段长度须大于入叠和出叠总和，最后 overlap 为零。revisions 按顺序逐版记录 sha256、issues、action、watched、listened。最后一项须对应交付文件。宿主保留每版完整剪辑表、源时间基、各接点视觉和声音证据，节点只存必要摘要。状态为 running、failed、sample、done。旧备份无新字段仍可打开。
 

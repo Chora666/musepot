@@ -15,7 +15,7 @@
 3. **[assets/](assets/)** — 直接按原数据复刻全部视觉资产（零外部 CDN 依赖）：
    - `musepot-logo-grid.json`：60×12 风格化 ASCII 大 Logo 纯文本像素矩阵（均衡 `5:1` 字标，第 2 位 `U` 融同字重半汤火锅 + 第 6 位 `O` 融铸铁砂锅，无前置红点）
    - `musepot-logo-paper.svg` / `musepot-logo-darkroom.svg`：双皮肤 ASCII Logo 矢量原稿
-   - `pixel-icons-grid.json`：全站 55 枚 `16×16` 像素矩阵图标纯文本资产（零外部字体依赖）
+   - `pixel-icons-grid.json`：全站 56 枚 `16×16` 像素矩阵图标纯文本资产（零外部字体依赖）
    - `musepot-mascot-grid.json`：31×36 铸铁砂锅纯文本像素矩阵，用于卡内制作进度（纯文本渠道也能逐像素还原）
    - `musepot-mascot-paper.svg` / `musepot-mascot-darkroom.svg`：双皮肤矢量原稿
    - `paper-grain.svg`：棉纸纤维噪声 SVG 原件与 CSS Data URI

@@ -30,7 +30,7 @@ for(const doc of [parts[0],parts[1],parts[3],parts[5],read('docs/architecture.md
 }
 const release=JSON.parse(read('version.json'));
 if(release.editing?.file!==editor||release.editing.delivery!=='workbench-inline'||
-   release.editing.version!=='1.0.0'||!read(editor).includes('name: musepot-editor')||
+   release.editing.version!=='1.0.1'||!read(editor).includes('name: musepot-editor')||
    createHash('sha256').update(read(editor)).digest('hex')!==release.editing.sha256)
   throw Error('智能剪辑内置规则不匹配');
 if(release.product!=='MusePot'||release.revision!==version||release.displayVersion!=='V1.0'||
@@ -86,7 +86,7 @@ function blank(id) {
   if (phoneChecks.has(id)) item.phoneVerified = false;
   if (id === 'P6') Object.assign(item, { fileBytes: null, coldReadyMs: null, coldRequests: null, warmRequests: null });
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
-  if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,originalsPreserved:false,generations:null});
+  if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,nodeFirstVerified:false,inPlaceVerified:false,originalsPreserved:false,generations:null});
   if(id==='F11')Object.assign(item,{backgroundVerified:false,recutVerified:false,replayVerified:false,revisionEvidence:''});
   if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
@@ -168,7 +168,7 @@ function check(report) {
     if(status==='通过'){
       if(id==='F10'&&row.generations!==0)problems.push('已有素材剪辑须零生成');
       if(id==='F11'&&!filled(row.revisionEvidence))problems.push('缺少返剪前后版本证据');
-      const required={F10:['canvasVerified','agentVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
+      const required={F10:['canvasVerified','agentVerified','nodeFirstVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
       if(required[id]?.some(key=>row[key]!==true)||(id==='F8'&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
       if(id==='I1'&&!filled(row.capabilityEvidence))problems.push('未核实能力');

@@ -141,7 +141,8 @@ function done(id: string, reply: ReplyIn) {
   if (edit) {
     const refs = edit.refs.map(i=>user.refs[i]);
     if (reply.proposal || new Set(edit.refs).size!==refs.length ||
-        refs.some(r=>r?.kind!=='node'||!r.frames?.length||!r.canvas_id||r.canvas_id!==refs[0].canvas_id)) throw Error('edit refs');
+        !refs.some(r=>r?.frames?.length)||refs.some(r=>r?.kind!=='node'||(!r.frames?.length&&r.type!=='text')||
+          !r.canvas_id||r.canvas_id!==refs[0].canvas_id)) throw Error('edit refs');
   }
   const proposal = proposalOf(reply, user);
   return update('messages', id, { status: 'done', stage: null, error: null, text: reply.text, reply: { candidates: reply.candidates, ...(edit ? { edit } : {}), ...(proposal ? { proposal } : {}) } });

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.4",
+  "version": "1.0.5",
   "target": "",
   "build": "",
   "effective": false,
@@ -535,6 +535,8 @@
       "followUp": "待验证",
       "canvasVerified": false,
       "agentVerified": false,
+      "nodeFirstVerified": false,
+      "inPlaceVerified": false,
       "originalsPreserved": false,
       "generations": null
     },

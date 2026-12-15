@@ -56,11 +56,12 @@ export function ReferencePicker({target,byId,media,refs,connect,attach,snapshot}
   connect:(from:string,to:string)=>Promise<void>;
 }) {
   const [open,show]=useState(false);
-  const notes=[...byId.values()].filter(n=>n.type==='text'&&n.data.text?.trim());
+  const editing=byId.get(target)?.type==='edit';
+  const notes=[...byId.values()].filter(n=>n.type==='text'&&n.data.text?.trim()&&!(editing&&n.data.edit));
   const groups=new Map<string,CanvasNode[]>();
   for(const [key,item] of media.available){
     const source=byId.get(key);
-    if(!source||item.missing||key===target)continue;
+    if(!source||item.missing||key===target||(editing&&item.type!=='video'))continue;
     const group=groups.get(item.file)??[];
     group.push(source);
     groups.set(item.file,group);

@@ -25,13 +25,15 @@ export const NODE_TYPES = {
   text: { label: '文本', icon: 'text' },
   image: { label: '图片', icon: 'image' },
   video: { label: '视频', icon: 'video' },
+  edit: { label: '剪辑', icon: 'cut' },
   whitebox: { label: '白模', icon: 'box' },
 };
 export function cardType(n:CanvasNode) {
+  if(n.type==='edit')return 'edit';
   if(!isMediaCard(n))return n.type === 'text'?'text':'whitebox';
   return isVideoMode(n.data.mode)||(!n.data.mode&&n.type==='video')?'video':'image';
 }
-export function nextTitle(type:'text'|'image'|'video',nodes:Iterable<CanvasNode>){
+export function nextTitle(type:'text'|'image'|'video'|'edit',nodes:Iterable<CanvasNode>){
   const prefix=t(NODE_TYPES[type].label);
   const names=new Set(Array.from(nodes,n=>n.title));
   let index=1;

@@ -57,7 +57,7 @@ export function trackMentions(ids:string|string[],downstreamOnly=false) {
   };
 }
 
-export function connectInput(data:CanvasEdge) {
+export function connectInput(data:Pick<CanvasEdge,'canvas_id'|'from_id'|'to_id'|'kind'|'ord'>) {
   return tx(()=>{
     const target=get('canvas_nodes',data.to_id);
     const filter={canvas_id:data.canvas_id};

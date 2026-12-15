@@ -75,7 +75,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
-    if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,originalsPreserved:true,generations:0});
+    if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,nodeFirstVerified:true,inPlaceVerified:true,originalsPreserved:true,generations:0});
     if(row.id==='F11')Object.assign(row,{backgroundVerified:true,recutVerified:true,replayVerified:true,revisionEvidence:'A → B'});
     if(row.id==='F9')Object.assign(row,{catalogVerified:true,coverVerified:true,sharedFilesIntact:true,controlsVerified:true});
     if(row.id==='F8')Object.assign(row,{dependenciesVerified:true,preserved:true,dispatchCount:0});
@@ -105,7 +105,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1,(_,row)=>Object.assign(row('I4'),reminder,{consent:false}));
   verify(1,(_,row)=>Object.assign(row('I5'),reminder,{once:false}));
   for(const [id,key,value] of [['L1','interactiveMs',0],['I2','revision','1.0.0'],['F8','dispatchCount',1],
-    ['F10','generations',1],['F10','agentVerified',false],['F11','recutVerified',false],['F11','revisionEvidence',''],
+    ['F10','nodeFirstVerified',false],['F10','inPlaceVerified',false],['F10','generations',1],['F10','agentVerified',false],['F11','recutVerified',false],['F11','revisionEvidence',''],
     ['F9','catalogVerified',false],['F9','coverVerified',false],['F9','sharedFilesIntact',false],['F9','controlsVerified',false],
     ['P7','nodeCount',49],['P7','originalRequests',1],['P8','phoneVerified',false],['U2','rollbackVerified',false]])
     verify(1,(_,row)=>{row(id)[key]=value;});

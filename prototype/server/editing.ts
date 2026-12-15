@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { canvasMedia } from '../shared/canvasInputs.ts';
+import { canvasMedia, editInputs } from '../shared/canvasInputs.ts';
 import { editStages, type EditRecord, type EditReview, type EditStage } from '../shared/editing.ts';
 import { FILES_DIR, get, list, insert, tx, update, newId } from './db.ts';
 import { fileAvailable, activeNodes } from './inputs.ts';
@@ -22,7 +22,8 @@ export interface EditingHost {
 
 const key=z.string().min(1).max(128);
 const request=z.strictObject({
-  id:z.uuid(),canvas:key,prompt:z.string().trim().min(1).max(4000),optimize:z.boolean(),
+  id:z.uuid(),canvas:key,target:key,notes:z.array(z.strictObject({node:key,text:z.string().min(1)})),
+  prompt:z.string().trim().min(1).max(4000),optimize:z.boolean(),
   seconds:z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable(),
   sources:z.array(z.strictObject({node:key,file:key})).min(1).max(12),previous:key.optional()
 });
@@ -40,14 +41,15 @@ function directive(){
   const {editing}=JSON.parse(readFileSync(new URL('../../version.json',import.meta.url),'utf8'));
   const file='skills/musepot-editor/SKILL.md';
   const rules=readFileSync(new URL('../../'+file,import.meta.url),'utf8').trim();
-  if(editing?.file!==file||editing.delivery!=='workbench-inline'||editing.version!=='1.0.0'||
+  if(editing?.file!==file||editing.delivery!=='workbench-inline'||editing.version!=='1.0.1'||
     digest(Buffer.from(rules))!==editing.sha256)throw conflict('剪辑规则版本不一致');
   return {rules,rulesVersion:editing.version,rulesHash:editing.sha256};
 }
 
 function pending(id:string){
   const n=get('canvas_nodes',id);
-  if(n&&!n.deleted_at&&n.data.edit?.id===id&&n.data.edit.state==='running'&&n.canvas_id===n.data.edit.canvas)return n;
+  const task=n?.data.edit;
+  if(n&&!n.deleted_at&&task?.state==='running'&&(task.target??task.id)===id&&n.canvas_id===task.canvas)return n;
 }
 function change(id:string,patch:Partial<EditRecord>){
   const n=pending(id);
@@ -68,21 +70,31 @@ function place(canvas_id:string,x:number,y:number){
 export function startEdit(raw:unknown){
   const parsed=request.safeParse(raw);
   if(!parsed.success)throw conflict('请核对剪辑要求、秒数和素材');
-  const b=parsed.data, id=b.id;
-  const old=get('canvas_nodes',id);
+  const b=parsed.data, id=b.target;
+  const card=get('canvas_nodes',id);
+  if(!card||card.deleted_at||card.type!=='edit'||card.canvas_id!==b.canvas)throw conflict('剪辑节点不可用');
+  const {edit:previous,editDraft:draft,editHistory=[]}=card.data;
+  const old=[previous,...editHistory].find(e=>e?.id===b.id);
   if(old){
-    const e=old.data.edit;
-    if(old.deleted_at||e?.id!==id||e.canvas!==b.canvas||e.prompt!==b.prompt||e.seconds!==b.seconds||
-      e.optimize!==b.optimize||e.previous!==b.previous||e.sources.length!==b.sources.length||
-      e.sources.some((s,i)=>s.file!==b.sources[i].file||s.node!==b.sources[i].node))throw conflict('剪辑请求已变化');
+    if(old.prompt!==b.prompt||old.seconds!==b.seconds||old.optimize!==b.optimize||old.previous!==b.previous||
+      JSON.stringify(old.notes)!==JSON.stringify(b.notes)||old.sources.length!==b.sources.length||
+      old.sources.some((s,i)=>s.file!==b.sources[i].file||s.node!==b.sources[i].node))throw conflict('剪辑请求已变化');
     return {id};
   }
+  if(previous?.state==='running'||previous?.id!==b.previous||draft?.prompt.trim()!==b.prompt||
+    draft.optimize!==b.optimize||(draft.duration===''?null:Number(draft.duration))!==b.seconds)
+    throw conflict('剪辑请求已变化');
   const host=getHost()?.editing;
   if(!host)throw conflict('当前工作台尚未连接剪辑服务');
   const canvas=get('canvases',b.canvas);
   if(!canvas||canvas.deleted_at)throw conflict('画布已不可用');
   const canvas_id=b.canvas, nodes=activeNodes({canvas_id});
-  const media=canvasMedia(nodes,list('canvas_edges',{canvas_id}),list('takes'),list('shots'),fileAvailable);
+  if(nodes.some(n=>n.data.edit?.id===b.id||n.data.editHistory?.some(e=>e.id===b.id)))throw conflict('剪辑请求已变化');
+  const edges=list('canvas_edges',{canvas_id});
+  const media=canvasMedia(nodes,edges,list('takes'),list('shots'),fileAvailable);
+  const linked=editInputs(id,edges,new Map(nodes.map(n=>[n.id,n])),media);
+  if(linked.invalid||JSON.stringify(linked.sources)!==JSON.stringify(b.sources)||JSON.stringify(linked.notes)!==JSON.stringify(b.notes))
+    throw conflict('素材已变化或不可读，请重新选择');
   const sources=b.sources.map(({node,file})=>{
     const n=nodes.find(x=>x.id===node),m=media.available.get(node),f=get('files',file);
     if(!n||m?.type!=='video'||m.file!==file||!f?.mime.startsWith('video/')||!f.sha256||!fileAvailable(file))
@@ -90,17 +102,11 @@ export function startEdit(raw:unknown){
     return {node,file,sha256:f.sha256,title:n.title};
   });
   if(new Set(sources.map(s=>s.sha256)).size!==sources.length)throw conflict('同一视频只需选择一次');
-  const previous=nodes.find(n=>n.id===b.previous)?.data.edit;
-  if(b.previous&&(!previous||previous.id!==b.previous||previous.state==='running'))throw conflict('请核对上版剪辑');
   const {rules,rulesVersion,rulesHash}=directive();
   const snapshot:EditRecord={...b,sources,rulesVersion,rulesHash,stage:'读取素材',state:'running'};
   if(host.accept(structuredClone(snapshot))!==true)throw conflict('剪辑授权未确认');
-  tx(()=>{
-    const inputs=nodes.filter(n=>sources.some(s=>s.node===n.id));
-    const box=place(canvas_id,Math.max(...inputs.map(n=>n.x+n.w))+120,Math.min(...inputs.map(n=>n.y)));
-    insert('canvas_nodes',{...box,id,title:title(canvas_id,'智能剪辑'),type:'text',data:{text:b.prompt,edit:snapshot}},'editing');
-    sources.forEach((s,ord)=>insert('canvas_edges',{canvas_id,from_id:s.node,to_id:id,kind:'ref',ord}));
-  });
+  update('canvas_nodes',id,{data:{...card.data,edit:snapshot,
+    editHistory:previous?[previous,...editHistory]:editHistory}},'editing');
   active.add(id);
   const progress=(stage:EditStage)=>{if(editStages.includes(stage))change(id,{stage});};
   void (async()=>{
@@ -152,7 +158,8 @@ export function checkTimeline(edit:EditRecord,review:EditReview,lengths:Map<stri
 }
 
 async function finish(edit:EditRecord,{clip,review:raw}:Output){
-  if(!pending(edit.id))return;
+  const target=edit.target??edit.id;
+  if(pending(target)?.data.edit?.id!==edit.id)return;
   const review=report.parse(raw), last=review.revisions.at(-1)!;
   if(!Buffer.isBuffer(clip)||clip.toString('ascii',4,8)!=='ftyp'||digest(clip)!==review.sha256||last.sha256!==review.sha256||
     (!edit.optimize&&review.revisions.length>1))throw Error();
@@ -179,10 +186,16 @@ async function finish(edit:EditRecord,{clip,review:raw}:Output){
     if(Number(decoded.stdout.match(/^frame=(\d+)$/gm)?.at(-1)?.slice(6))!==frames)throw Error();
   }finally{await unlink(path).catch(()=>{});}
   tx(()=>{
-    const n=pending(edit.id);
-    if(!n)return;
+    const n=pending(target);
+    if(!n||n.data.edit?.id!==edit.id)return;
     const pass=last.watched&&(!sound||last.listened)&&!last.issues.length;
     const file=saveFile(clip,'剪辑.mp4','video/mp4');
+    if(n.type==='edit'){
+      update('canvas_nodes',target,{data:{...n.data,file:file.id,mime:file.mime,requestedDuration:edit.seconds??undefined,
+        edit:{...edit,state:pass?'done':'sample',review,file:file.id}}},'editing');
+      return;
+    }
+    // 旧版已派发的任务仍按原布局恢复。
     const output=insert('canvas_nodes',{...place(n.canvas_id,n.x+n.w+120,n.y),type:'video',title:title(n.canvas_id,pass?'剪辑成片':'剪辑样片'),
       data:{file:file.id,mime:file.mime,prompt:edit.prompt,requestedDuration:frames/24}});
     insert('canvas_edges',{canvas_id:n.canvas_id,from_id:n.id,to_id:output.id,kind:'ref',ord:0});

@@ -98,9 +98,22 @@ function checkCanvas(table: TableName, data: Record<string, unknown>, id?: strin
   const canvas = typeof canvasId === 'string' && get('canvases', canvasId);
   if (!canvas || canvas.deleted_at || (current && current.canvas_id !== canvas.id)) throw conflict('画布已不可用');
   if (table === 'canvas_nodes') {
-    const editing=current&&'data' in current&&current.data.edit;
-    if(!source&&((data.data as {edit?:unknown})?.edit!==undefined||
-        (editing&&('data' in data||'type' in data))))throw conflict('剪辑记录只读');
+    const node=current&&'data' in current?current:undefined;
+    const next=data.data as RowMap['canvas_nodes']['data']|undefined;
+    if(!source){
+      if(node?.type==='edit'||data.type==='edit'){
+        if(node&&data.type!==undefined&&data.type!==node.type)throw conflict('剪辑节点不能转换类型');
+        if(!node&&!next)throw conflict('剪辑节点不可用');
+        if('data' in data){
+          const {editDraft,...rest}=next??{};
+          const {editDraft:prior,...locked}=node?.data??{};
+          if(!editDraft||typeof editDraft.prompt!=='string'||typeof editDraft.duration!=='string'||
+            typeof editDraft.optimize!=='boolean'||JSON.stringify(rest)!==JSON.stringify(locked)||
+            node?.data.edit?.state==='running')throw conflict('剪辑记录只读');
+        }
+      }else if(next?.edit!==undefined||next?.editHistory!==undefined||
+        (node?.data.edit&&('data' in data||'type' in data)))throw conflict('剪辑记录只读');
+    }
     const mode = (data.data as {mode?:string})?.mode;
     if (source !== 'backup' && (data.type === 'whitebox' || mode?.startsWith('whitebox')))
       throw conflict('白模已暂停');

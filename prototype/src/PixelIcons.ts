@@ -1,11 +1,29 @@
 /* =========================================================================
-   MUSEPOT 16x16 Pixel-ASCII Icon System (51 icons, zero external deps)
+   MUSEPOT 16x16 Pixel-ASCII Icon System (56 icons, zero external deps)
    All icons share the exact crispEdges pixel grammar of the MUSEPOT logo
    and 31x36 cast-iron stock pot mascot.
    Mirrored in visual-spec/assets/pixel-icons-grid.json for 1:1 Muse handoff.
    ========================================================================= */
 
 export const PIXEL_ICON_GRIDS: Record<string, readonly string[]> = {
+  cut: [
+    '................',
+    '..###...........',
+    '..#.##.......##.',
+    '.##..#......##..',
+    '..#.##....###...',
+    '..####...##.....',
+    '.....##.##......',
+    '......###.......',
+    '......###.......',
+    '.....##.##......',
+    '..####...##.....',
+    '..#.##....###...',
+    '.##..#......##..',
+    '..#.##.......##.',
+    '..###...........',
+    '................',
+  ],
   home: [
     '.......##.......',
     '......####......',

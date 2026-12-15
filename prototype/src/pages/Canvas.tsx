@@ -20,7 +20,7 @@ import { useLocal } from '../ui';
 import { Dialog, Review, ShotRename, Versions, useTakes, shotUrl } from '../Takes';
 import { aspects, number, issue, type Spec } from '../../shared/studio';
 import { isMediaCard, canvasInputs, canvasMedia, connectionKind, changedInputs } from '../../shared/canvasInputs';
-import { EditSheet, EditCard, useEdits, type EditSeed } from '../Editing';
+import { EditHistory, EditCard, EditComposer, useEdits, editStatus, type EditSeed } from '../Editing';
 import { MUSE_DROP } from '../Muse';
 import { TextComposer } from '../NodeComposer';
 import { dismissHints, pushUndo, toast } from '../ui-store';
@@ -347,7 +347,7 @@ export function CanvasPage({ id }: { id: string }) {
     setVp((v) => { const z = Math.min(3, Math.max(Math.min(0.1,v.zoom), v.zoom * factor)); return { zoom: z, x: px - ((px - v.x) / v.zoom) * z, y: py - ((py - v.y) / v.zoom) * z }; });
   };
 
-  function nodeTemplate(type: 'image'|'video'|'text', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string) {
+  function nodeTemplate(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string) {
     const r = rect(); const c = at ?? toWorld(r.left + r.width / 2, r.top + r.height / 2);
     const size = type==='text'?{w:260,h:160}:{w:300,h:230};
     const x = c.x - size.w / 2;
@@ -360,17 +360,17 @@ export function CanvasPage({ id }: { id: string }) {
     }
     const output=linkFrom?media.available.get(linkFrom):undefined;
     const source=linkFrom?byId.get(linkFrom):undefined;
-    const defaults=type==='text'?{text:''}:{mode:type==='video'?'t2v':'t2i',prompt:'',params:{
+    const defaults=type==='edit'?{editDraft:{prompt:'',duration:'',optimize:true}}:type==='text'?{text:''}:{mode:type==='video'?'t2v':'t2i',prompt:'',params:{
       aspect:output?.aspect||source?.data.params?.aspect||'16:9',
       duration:type==='video'?(output?.seconds??source?.data.params?.duration):undefined
     }};
     return { canvas_id:id,type,x,y,...size,title:title??nextTitle(type,nodes),data:{...defaults,...data} };
   }
-  async function addNode(type: 'image'|'video'|'text', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string) {
+  async function addNode(type: 'image'|'video'|'text'|'edit', at?: { x: number; y: number }, data: CanvasNode['data'] = {}, title?: string, linkFrom?: string, inputs?:EditSeed['inputs']) {
     if(!await flushAll())return;
     const node = nodeTemplate(type, at, data, title, linkFrom);
     const n = linkFrom
-      ? await api<CanvasNode>('/api/canvas/' + id + '/extend', { body: { from: linkFrom, node } })
+      ? await api<CanvasNode>('/api/canvas/' + id + '/extend', { body: { from: linkFrom, node, inputs } })
       : await db.create('canvas_nodes', node);
     if (linkFrom) {
       invalidate('/api/t/canvas_nodes', '/api/t/canvas_edges');
@@ -479,13 +479,13 @@ export function CanvasPage({ id }: { id: string }) {
     if(!await flushAll() || !await inputsSaved())return;
     const copy=await run(api<CanvasNode>('/api/canvas/'+n.id+'/duplicate',{body:{}}));
     if(copy){
-      invalidate('/api/t/canvas_nodes');
-      setSel(new Set([copy.id]));
+      invalidate('/api/t/canvas_nodes','/api/t/canvas_edges');
+      clearPanels(); setSel(new Set([copy.id]));
     }
   }
 
   function editNode(n: CanvasNode) {
-    if(n.data.edit?.id===n.id){void openEdit({previous:n.id});return;}
+    if(n.data.edit?.id===n.id){setHistory(n.id);return;}
     if(n.data.sourceTaskId&&takes.some(t=>t.id===n.data.sourceTaskId)){
       setWatch(n.data.sourceTaskId);
       return;
@@ -552,7 +552,7 @@ export function CanvasPage({ id }: { id: string }) {
         });
         const src = byId.get(from);
         if(src)pulseWire(src,target,20);
-        if(isMediaCard(target)){
+        if(isMediaCard(target)||target.type==='edit'){
           setSel(new Set([target.id])); setEditing(true);
         }else setSelEdge(ed.id);
       }
@@ -769,6 +769,7 @@ export function CanvasPage({ id }: { id: string }) {
       if (to && to !== d.from) await connect(d.from, to);
       else if (distance < 5) beginLink(d.from);
       else if (distance >= 56 && isBlank(hit)) {
+        if(byId.get(d.from)?.type==='edit'&&!media.available.has(d.from))return toast(t('请先完成剪辑'));
         clearPanels();
         setDrop({ from: d.from, side:d.side, ...toWorld(e.clientX, e.clientY), left: Math.min(e.clientX, rect().right - 188), top: Math.min(e.clientY, rect().bottom - 332) });
       }
@@ -782,18 +783,19 @@ export function CanvasPage({ id }: { id: string }) {
     }
   };
 
-  const [cut,setCut]=useState<EditSeed>();
+  const [history,setHistory]=useState<string>();
   useEdits(nodes,id,openEdit);
-  async function openEdit(seed:EditSeed={ids:[...sel]}) {
-    if(!await inputsSaved() || !await flushAll())return;
-    setDrop(undefined);
-    setCut(seed);
+  async function openEdit({inputs,prompt='',seconds}:EditSeed,at?:{x:number;y:number}){
+    if(!await inputsSaved()||!await flushAll())return;
+    const editDraft={prompt,duration:String(seconds??''),optimize:true};
+    const made=await run(addNode('edit',at,{editDraft},undefined,inputs[0]?.id,inputs));
+    if(made)setEditing(true);
   }
   const addTools=(at?:{x:number;y:number})=>[
-    ...(['text','image','video'] as const).map(type=>({
+    ...(['text','image','video','edit'] as const).map(type=>({
       label:t('{type}节点', { type: t(NODE_TYPES[type].label) }),icon:NODE_TYPES[type].icon,fn:()=>addNode(type,at)
     })),
-    {label:'智能剪辑',icon:'video',fn:()=>openEdit()},
+    ...(nodes.some(n=>n.data.edit)?[{label:'剪辑记录',icon:'timer',fn:()=>setHistory('')}]:[]),
     {label:'批量导入',icon:'share',fn:()=>importMedia(at)}
   ];
   const bgMenu = (e: React.MouseEvent | { clientX: number; clientY: number }) => {
@@ -819,7 +821,8 @@ export function CanvasPage({ id }: { id: string }) {
     return task?.status==='failed'?task:undefined;
   };
   const nodeMenu = (n: CanvasNode): MenuItem[] => [
-    ...(media.available.get(n.id)?.type==='video'?[{label:'智能剪辑',icon:'video',fn:()=>openEdit({ids:sel.has(n.id)?[...sel]:[n.id]})}]:[]),
+    ...(media.available.get(n.id)?.type==='video'?[{label:'新建剪辑节点',icon:'cut',fn:()=>openEdit({inputs:(sel.has(n.id)?[...sel]:[n.id]).filter(key=>
+      byId.get(key)?.type==='text'&&!byId.get(key)?.data.edit||media.available.get(key)?.type==='video').map(id=>({id}))})}]:[]),
     ...(isMediaCard(n) && !n.data.sourceTaskId && !activeTask(n.id) && !generationUnavailable(n.data.mode, status?.generation) ? [{ label: '生成', icon: 'play', fn: () => runGen(n.id) }] : []),
     { label: '复制节点', icon: 'copy', fn: () => duplicate(n) },
     { label: '删除', icon: 'trash', danger: true, fn: () => removeSelected(n.id) },
@@ -1138,10 +1141,11 @@ export function CanvasPage({ id }: { id: string }) {
               {pendingSource(n, sources?.[n.id]) ? <span style={{ color: 'var(--amber)' }}>{t('源稿有更新')}</span>:
                 outdated.has(n.id)?<span style={{color:'var(--amber)'}}>{t('上游已更新')}</span>:
                 linked.has(n.id) && <span className="muted">{t('已连接')}</span>}</div>
-              {n.data.edit?.id===n.id?<EditCard record={n.data.edit} open={()=>editNode(n)}/>:n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
+              {n.type==='edit'&&n.data.edit&&<button className="cut-status" onPointerDown={e=>e.stopPropagation()} onClick={()=>setHistory(n.id)}>{editStatus(n.data.edit)}</button>}
+              {(n.type==='edit'&&!output)||n.data.edit?.id===n.id?<EditCard node={n} open={()=>editNode(n)} count={liveEdges.filter(e=>e.to_id===n.id).length}/>:n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
                 output?.missing&&!activeTask(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
                 output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
-                <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.data.prompt} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
+                <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.type==='edit'?[n.data.edit,...n.data.editHistory??[]].find(e=>e?.file===output.file)?.prompt:n.data.prompt} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
                 <GenerationFrame key={output?.file} node={box} media={output} onPlay={videos.playing} skin={skin}
                   refUrl={(() => {
                     const refs = cardInputs.get(n.id) ?? [];
@@ -1208,8 +1212,8 @@ export function CanvasPage({ id }: { id: string }) {
             :<MoreButton label={t('更多工具')} items={() => tools} />}
         </div>
       </div>
-      {cut && <EditSheet key={cut.previous??'new'} canvas={id} seed={cut} inspect={key=>setCut({previous:key})} nodes={nodes} media={media} edges={liveEdges}
-        close={()=>setCut(undefined)} created={key=>{setCut(undefined);clearPanels();setEditing(false);focusOn([key]);}}/>}
+      {history!==undefined&&<EditHistory nodes={nodes} selected={history} close={()=>setHistory(undefined)}
+        locate={key=>{setHistory(undefined);clearPanels();setEditing(false);focusOn([key]);}}/>}
       {drop && <dialog className="drop-menu" aria-label={t('新建并连接')} ref={el => { if (el && !el.open) el.showModal(); }}
         style={{ left: `clamp(8px, ${drop.left}px, 100vw - 188px)`, top: `clamp(8px, ${drop.top}px, 100dvh - 332px)` }} onCancel={() => setDrop(undefined)}
         onPointerDown={e => e.stopPropagation()} onClick={e => { if (e.target === e.currentTarget) setDrop(undefined); }}>
@@ -1220,7 +1224,8 @@ export function CanvasPage({ id }: { id: string }) {
             <button key={type} onClick={() => { setDrop(undefined); void run(addNode(type, drop, {}, undefined, drop.from)); }}>
               <Icon name={NODE_TYPES[type].icon} size={17} />{NODE_TYPES[type].label}
             </button>)}
-          {media.available.get(drop.from)?.type==='video' && <button onClick={()=>openEdit({ids:[drop.from]})}><Icon name="video"/>{t('智能剪辑')}</button>}
+          {(media.available.get(drop.from)?.type==='video'||byId.get(drop.from)?.type==='text'&&!byId.get(drop.from)?.data.edit)&&
+            <button onClick={()=>openEdit({inputs:[{id:drop.from}]},drop)}><Icon name="cut"/>{t('剪辑')}</button>}
           <hr /><button onClick={() => beginLink(drop.from, true)}>{t('连接已有节点')}</button>
         </div>
       </dialog>}
@@ -1316,7 +1321,10 @@ export function CanvasPage({ id }: { id: string }) {
             top:'clamp(4px, '+(vp.y+panelAnchor.y*vp.zoom+12)+'px, 100% - var(--panel-h) - var(--panel-bottom))'
           }:undefined}
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-          {single?.type==='text'?<TextComposer key={single.id} node={single} projectId={canvas?.project_id||undefined} close={()=>setEditing(false)}
+          {single?.type==='edit'?<EditComposer key={single.id} node={single} edges={liveEdges} byId={byId} media={media} connect={connect}
+            history={()=>setHistory(single.id)} focus={focusOn} close={()=>setEditing(false)}
+            heading={children=><TextHeading n={single} title={single.title} menu={()=>nodeMenu(single)}>{children}</TextHeading>}/>:
+          single?.type==='text'?<TextComposer key={single.id} node={single} projectId={canvas?.project_id||undefined} close={()=>setEditing(false)}
             heading={modes=><TextHeading n={savedNodes?.find(n=>n.id===single.id)??single} title={single.title}
               menu={()=>nodeMenu(single)} source={sources?.[single.id]}>{modes}</TextHeading>}/>:
           single && <MediaComposer base={outputTake} branch={async data=>{
