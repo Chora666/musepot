@@ -747,7 +747,8 @@ html[data-musepot="darkroom"] .v-latest {
   border-radius: 0;
   image-rendering: pixelated;
 }
-.musepot-dot-grid.is-home {
+.musepot-dot-grid.is-home,
+.musepot-dot-grid.is-page {
   position: fixed;
   inset: 0;
   z-index: -1;

@@ -105,16 +105,17 @@ function NewProjectSheet({ state, onClose, series }: { state: { series_id: strin
   const [title, setTitle] = useState('');
   const [type, setType] = useState('创意短视频');
   const [sid, setSid] = useState('');
+  const [key, setKey] = useState<unknown>(null);
+  if (state !== key) { setKey(state); setSid(state?.series_id ?? ''); }
   const open = !!state;
-  const cur = state ? (sid || state.series_id) : '';
   return (
     <Sheet open={open} onClose={onClose}>
       <div className="h2" style={{ marginBottom: 12 }}>{t('新项目')}</div>
       <div className="stack">
         <div><label className="label">{t('名称')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名项目')} /></div>
         <div><label className="label">{t('类型')}</label><Select value={type} options={PROJECT_TYPES} onChange={setType} /></div>
-        <div><label className="label">{t('系列（可空）')}</label><Select value={cur} options={[['', '独立作品'], ...series.map((s) => [s.id, s.title] as [string, string])]} onChange={setSid} /></div>
-        <button className="btn primary" onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: cur || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav(resumeLink(p)); }}>{t('创建')}</button>
+        {series.length > 0 && <div><label className="label">{t('系列（可空）')}</label><Select value={sid} options={[['', '无（独立作品）'], ...series.map((s) => [s.id, s.title] as [string, string])]} onChange={setSid} /></div>}
+        <button className="btn primary" onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: sid || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav(resumeLink(p)); }}>{t('创建')}</button>
       </div>
     </Sheet>
   );

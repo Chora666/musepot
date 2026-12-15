@@ -554,21 +554,23 @@ export class MusePotFxController {
    - Mobile (touch): expanding pixel dot-grid ripple rings from touch origin
    - Zero idle rAF when settled; honors busy pause & prefers-reduced-motion
    ========================================================================= */
-export type MusePotDotGridVariant = 'canvas' | 'home';
+export type MusePotDotGridVariant = 'canvas' | 'home' | 'page';
 export type MusePotDotGridMode = 'idle' | 'hover' | 'ripple' | 'static' | 'reduced';
 
 interface DotGridPalette {
+  /** 'spotlight' = circular multi-tier glow (canvas/home); 'draft' = diamond crosshair whisper (content pages) */
+  style: 'spotlight' | 'draft';
   /** 4 stepped static base-dot shades (dark -> subtle -> bright -> sparse accent speck) */
   base: readonly [string, string, string, string];
-  /** Tier 1 outer stepped pixel (2x2) */
+  /** Tier 1 outer stepped pixel (spotlight: 2x2; draft: 1x1) */
   tier1: string;
-  /** Tier 2 mid stepped pixel (2x2 core + 4x4 halo) */
+  /** Tier 2 mid stepped pixel (spotlight: 2x2 core + 4x4 halo; draft: 2x2) */
   tier2Core: string;
   tier2Halo: string;
-  /** Tier 3 peak stepped pixel (3x3 core + 5x5 halo) */
+  /** Tier 3 peak stepped pixel (spotlight: 3x3 core + 5x5 halo; draft: 3x3 1px + crosshair) */
   tier3Core: string;
   tier3Halo: string;
-  /** Interaction radius (px) */
+  /** Interaction radius (px; Manhattan units for 'draft') */
   hoverRadius: number;
   rippleMaxRadius: number;
 }
@@ -576,6 +578,7 @@ interface DotGridPalette {
 export const DOT_GRID_PALETTES: Record<MusePotDotGridVariant, Record<MusePotSkin, DotGridPalette>> = {
   canvas: {
     darkroom: {
+      style: 'spotlight',
       base: [
         'rgba(237, 232, 222, 0.09)',
         'rgba(237, 232, 222, 0.17)',
@@ -591,6 +594,7 @@ export const DOT_GRID_PALETTES: Record<MusePotDotGridVariant, Record<MusePotSkin
       rippleMaxRadius: 160,
     },
     paper: {
+      style: 'spotlight',
       base: [
         'rgba(22, 22, 26, 0.12)',
         'rgba(22, 22, 26, 0.21)',
@@ -608,6 +612,7 @@ export const DOT_GRID_PALETTES: Record<MusePotDotGridVariant, Record<MusePotSkin
   },
   home: {
     darkroom: {
+      style: 'spotlight',
       base: [
         'rgba(237, 232, 222, 0.055)',
         'rgba(237, 232, 222, 0.105)',
@@ -623,6 +628,7 @@ export const DOT_GRID_PALETTES: Record<MusePotDotGridVariant, Record<MusePotSkin
       rippleMaxRadius: 172,
     },
     paper: {
+      style: 'spotlight',
       base: [
         'rgba(22, 22, 26, 0.06)',
         'rgba(22, 22, 26, 0.11)',
@@ -636,6 +642,40 @@ export const DOT_GRID_PALETTES: Record<MusePotDotGridVariant, Record<MusePotSkin
       tier3Halo: 'rgba(197, 57, 36, 0.18)',
       hoverRadius: 164,
       rippleMaxRadius: 172,
+    },
+  },
+  page: {
+    darkroom: {
+      style: 'draft',
+      base: [
+        'rgba(237, 232, 222, 0.042)',
+        'rgba(237, 232, 222, 0.078)',
+        'rgba(237, 232, 222, 0.118)',
+        'rgba(237, 232, 222, 0.165)',
+      ],
+      tier1: 'rgba(237, 232, 222, 0.26)',
+      tier2Core: 'rgba(136, 174, 230, 0.36)',
+      tier2Halo: 'transparent',
+      tier3Core: 'rgba(237, 232, 222, 0.50)',
+      tier3Halo: 'transparent',
+      hoverRadius: 176,
+      rippleMaxRadius: 184,
+    },
+    paper: {
+      style: 'draft',
+      base: [
+        'rgba(22, 22, 26, 0.048)',
+        'rgba(22, 22, 26, 0.088)',
+        'rgba(22, 22, 26, 0.132)',
+        'rgba(22, 22, 26, 0.180)',
+      ],
+      tier1: 'rgba(22, 22, 26, 0.26)',
+      tier2Core: 'rgba(38, 102, 192, 0.32)',
+      tier2Halo: 'transparent',
+      tier3Core: 'rgba(22, 22, 26, 0.46)',
+      tier3Halo: 'transparent',
+      hoverRadius: 176,
+      rippleMaxRadius: 184,
     },
   },
 };
@@ -769,9 +809,9 @@ export class MusePotDotGridEngine {
       x,
       y,
       age: 0,
-      duration: 0.58,
+      duration: pal.style === 'draft' ? 0.62 : 0.58,
       maxRadius: pal.rippleMaxRadius,
-      band: 66,
+      band: pal.style === 'draft' ? 68 : 66,
     });
   }
 
@@ -1009,11 +1049,15 @@ export class MusePotDotGridEngine {
     const startGy = Math.floor((minY - originY) / spacing);
     const endGy = Math.ceil((maxY - originY) / spacing);
 
+    const isDraft = pal.style === 'draft';
     const t1: number[] = [];
     const t2: number[] = [];
     const t3: number[] = [];
     const hoverR = pal.hoverRadius;
     const hoverR2 = hoverR * hoverR;
+    const minLevel = isDraft ? 0.12 : 0.14;
+    const t2Thresh = isDraft ? 0.34 : 0.40;
+    const t3Thresh = isDraft ? 0.68 : 0.72;
 
     for (let gy = startGy; gy <= endGy; gy++) {
       const py = Math.round(originY + gy * spacing);
@@ -1026,11 +1070,20 @@ export class MusePotDotGridEngine {
         if (hasHover) {
           const dx = px - this.hoverX;
           const dy = py - this.hoverY;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < hoverR2) {
-            const norm = 1 - Math.sqrt(d2) / hoverR;
-            const v = norm * norm * (3 - 2 * norm) * this.hoverEnergy;
-            if (v > intensity) intensity = v;
+          if (isDraft) {
+            const manhattan = Math.abs(dx) + Math.abs(dy);
+            if (manhattan < hoverR) {
+              const norm = 1 - manhattan / hoverR;
+              const v = norm * norm * (3 - 2 * norm) * this.hoverEnergy;
+              if (v > intensity) intensity = v;
+            }
+          } else {
+            const d2 = dx * dx + dy * dy;
+            if (d2 < hoverR2) {
+              const norm = 1 - Math.sqrt(d2) / hoverR;
+              const v = norm * norm * (3 - 2 * norm) * this.hoverEnergy;
+              if (v > intensity) intensity = v;
+            }
           }
         }
 
@@ -1039,7 +1092,7 @@ export class MusePotDotGridEngine {
             const rg = rippleRings[k];
             const dx = px - rg.x;
             const dy = py - rg.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
+            const dist = isDraft ? Math.abs(dx) + Math.abs(dy) : Math.sqrt(dx * dx + dy * dy);
             const delta = Math.abs(dist - rg.radius);
             if (delta < rg.halfBand) {
               const ringNorm = 1 - delta / rg.halfBand;
@@ -1049,43 +1102,68 @@ export class MusePotDotGridEngine {
           }
         }
 
-        if (intensity < 0.14) continue;
+        if (intensity < minLevel) continue;
         // Subtle deterministic grain modulation (+/- 10%) for organic pixel-noise texture
         const grain = 0.90 + hashGridCell(gx, gy) * 0.20;
         const level = intensity * grain;
-        if (level >= 0.72) t3.push(px, py);
-        else if (level >= 0.40) t2.push(px, py);
-        else if (level >= 0.14) t1.push(px, py);
+        if (level >= t3Thresh) t3.push(px, py);
+        else if (level >= t2Thresh) t2.push(px, py);
+        else if (level >= minLevel) t1.push(px, py);
       }
     }
 
     // 6. Batch-draw stepped crisp square pixels (zero blur, zero anti-aliased gradients)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (t1.length) {
-      ctx.fillStyle = pal.tier1;
-      for (let i = 0; i < t1.length; i += 2) {
-        ctx.fillRect(t1[i], t1[i + 1], 2, 2);
+    if (isDraft) {
+      if (t1.length) {
+        ctx.fillStyle = pal.tier1;
+        for (let i = 0; i < t1.length; i += 2) {
+          ctx.fillRect(t1[i], t1[i + 1], 1, 1);
+        }
       }
-    }
-    if (t2.length) {
-      ctx.fillStyle = pal.tier2Halo;
-      for (let i = 0; i < t2.length; i += 2) {
-        ctx.fillRect(t2[i] - 1, t2[i + 1] - 1, 4, 4);
+      if (t2.length) {
+        ctx.fillStyle = pal.tier2Core;
+        for (let i = 0; i < t2.length; i += 2) {
+          ctx.fillRect(t2[i], t2[i + 1], 2, 2);
+        }
       }
-      ctx.fillStyle = pal.tier2Core;
-      for (let i = 0; i < t2.length; i += 2) {
-        ctx.fillRect(t2[i], t2[i + 1], 2, 2);
+      if (t3.length) {
+        ctx.fillStyle = pal.tier3Core;
+        for (let i = 0; i < t3.length; i += 2) {
+          const x = t3[i];
+          const y = t3[i + 1];
+          // Crisp 3x3 1px drafting crosshair (+) — distinct from canvas/home solid blocks
+          ctx.fillRect(x - 1, y, 3, 1);
+          ctx.fillRect(x, y - 1, 1, 3);
+        }
       }
-    }
-    if (t3.length) {
-      ctx.fillStyle = pal.tier3Halo;
-      for (let i = 0; i < t3.length; i += 2) {
-        ctx.fillRect(t3[i] - 2, t3[i + 1] - 2, 5, 5);
+    } else {
+      if (t1.length) {
+        ctx.fillStyle = pal.tier1;
+        for (let i = 0; i < t1.length; i += 2) {
+          ctx.fillRect(t1[i], t1[i + 1], 2, 2);
+        }
       }
-      ctx.fillStyle = pal.tier3Core;
-      for (let i = 0; i < t3.length; i += 2) {
-        ctx.fillRect(t3[i] - 1, t3[i + 1] - 1, 3, 3);
+      if (t2.length) {
+        ctx.fillStyle = pal.tier2Halo;
+        for (let i = 0; i < t2.length; i += 2) {
+          ctx.fillRect(t2[i] - 1, t2[i + 1] - 1, 4, 4);
+        }
+        ctx.fillStyle = pal.tier2Core;
+        for (let i = 0; i < t2.length; i += 2) {
+          ctx.fillRect(t2[i], t2[i + 1], 2, 2);
+        }
+      }
+      if (t3.length) {
+        ctx.fillStyle = pal.tier3Halo;
+        for (let i = 0; i < t3.length; i += 2) {
+          ctx.fillRect(t3[i] - 2, t3[i + 1] - 2, 5, 5);
+        }
+        ctx.fillStyle = pal.tier3Core;
+        for (let i = 0; i < t3.length; i += 2) {
+          ctx.fillRect(t3[i] - 1, t3[i + 1] - 1, 3, 3);
+        }
       }
     }
 

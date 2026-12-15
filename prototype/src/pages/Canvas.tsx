@@ -64,7 +64,7 @@ export function CanvasList() {
 // ================= 画布编辑器 =================
 type Drag =
   | { kind: 'pan'; right?: boolean; moved?: boolean; target?: string; edge?: string; sx: number; sy: number; vx: number; vy: number }
-  | { kind: 'move'; id: string; sx: number; sy: number; start: Record<string, Box>; moved: boolean; videoToggle?: HTMLElement }
+  | { kind: 'move'; id?: string; group?: string; sx: number; sy: number; start: Record<string, Box>; moved: boolean; videoToggle?: HTMLElement }
   | { kind: 'resize'; id: string; sx: number; sy: number; start: Box; original:{w:number;h:number} }
   | { kind: 'link'; side: number; edge?: CanvasEdge; from: string; hover?: string; sx: number; sy: number; x: number; y: number }
   | { kind: 'marquee'; x0: number; y0: number; x1: number; y1: number; add: boolean }
@@ -595,6 +595,24 @@ export function CanvasPage({ id }: { id: string }) {
     el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w);
   });
 
+  const projectShots=shots.filter(s=>s.project_id===canvas?.project_id).sort((a,b)=>a.sort-b.sort);
+  const groups=projectShots.filter(s=>s.canvas_group?.canvas_id===id);
+  const grouped=new Set(groups.flatMap(s=>s.canvas_group!.node_ids));
+  const groupOf=new Map<string,Shot>();
+  for(const s of groups)for(const key of s.canvas_group!.node_ids)groupOf.set(key,s);
+  const expandGroupIds=(ids:Iterable<string>)=>{
+    const out=new Set<string>();
+    for(const key of ids){
+      const g=groupOf.get(key);
+      if(g){
+        for(const m of g.canvas_group!.node_ids)if(byId.has(m))out.add(m);
+      } else if(byId.has(key)){
+        out.add(key);
+      }
+    }
+    return out;
+  };
+
   // ---------- 指针 ----------
   // 在节点和端口拦截事件之前登记触点，第二指接管正在进行的拖动。
   const onCanvasDown = (e: React.PointerEvent) => {
@@ -612,7 +630,7 @@ export function CanvasPage({ id }: { id: string }) {
         edge:target.closest<SVGGElement>('[data-edge]')?.dataset.edge});
       return;
     }
-    const control = target.closest('.clip-controls, dialog.clip-view:modal, a, button:not(.port):not([data-video-toggle]), textarea, input');
+    const control = target.closest('.clip-controls, dialog.clip-view:modal, a, button:not(.port):not([data-video-toggle]):not(.shot-tag-handle), textarea, input');
     if (control || e.button !== 0 || pointers.current.size) lastTap.current = undefined;
     if (e.pointerType !== 'touch' || control) return;
     if (pointers.current.size >= 2) { e.stopPropagation(); return; }
@@ -632,6 +650,24 @@ export function CanvasPage({ id }: { id: string }) {
     if (!linkSource && (e.pointerType==='mouse'||e.shiftKey || selectMode)) { const w = toWorld(e.clientX, e.clientY); setDrag({ kind: 'marquee', x0: w.x, y0: w.y, x1: w.x, y1: w.y, add: e.shiftKey }); }
     else setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vx: liveVp.current.x, vy: liveVp.current.y });
   };
+  const onGroupDown = (e: React.PointerEvent, g: Shot) => {
+    if (e.button !== 0 || linkSource || selectMode) return;
+    e.stopPropagation();
+    wrap.current!.setPointerCapture(e.pointerId);
+    const members = g.canvas_group!.node_ids.filter(key => byId.has(key));
+    if (!members.length) return;
+    setCompose(false); setSelectMode(false); setEditing(false); setSelEdge(null); closeList();
+    const next = (e.shiftKey || e.metaKey) ? expandGroupIds([...sel, ...members]) : new Set(members);
+    setSel(next);
+    setDrag({
+      kind: 'move',
+      group: g.id,
+      sx: e.clientX,
+      sy: e.clientY,
+      moved: false,
+      start: Object.fromEntries([...next].map(k => { const x = byId.get(k)!; return [k, { x: x.x, y: x.y, w: x.w, h: x.h }]; })),
+    });
+  };
   const onNodeDown = (e: React.PointerEvent, n: CanvasNode) => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -646,9 +682,10 @@ export function CanvasPage({ id }: { id: string }) {
     let s = sel;
     if (e.shiftKey || e.metaKey) { s = new Set(sel); s.has(n.id) ? s.delete(n.id) : s.add(n.id); }
     else if (!sel.has(n.id)) s = new Set([n.id]);
+    const moveSet = expandGroupIds(s);
     const videoToggle = (e.target as Element).closest<HTMLElement>('[data-video-toggle]') ?? undefined;
     setSel(s); setSelEdge(null);
-    setDrag({ kind: 'move', id: n.id, sx: e.clientX, sy: e.clientY, moved: false, videoToggle, start: Object.fromEntries(nodes.filter((x) => s.has(x.id)).map((x) => [x.id, { x: x.x, y: x.y, w: x.w, h: x.h }])) });
+    setDrag({ kind: 'move', id: n.id, group: groupOf.get(n.id)?.id, sx: e.clientX, sy: e.clientY, moved: false, videoToggle, start: Object.fromEntries(nodes.filter((x) => moveSet.has(x.id)).map((x) => [x.id, { x: x.x, y: x.y, w: x.w, h: x.h }])) });
   };
   const onMove = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') {
@@ -669,6 +706,10 @@ export function CanvasPage({ id }: { id: string }) {
     else if (drag.kind === 'move') {
       const dx = (e.clientX - drag.sx) / vp.zoom, dy = (e.clientY - drag.sy) / vp.zoom;
       if (!drag.moved && Math.hypot(dx, dy) * vp.zoom < 5) return;
+      if (!drag.moved && drag.group) {
+        setEditing(false);
+        setSel(new Set(Object.keys(drag.start)));
+      }
       drag.moved = true;
       setLocal(Object.fromEntries(Object.entries(drag.start).map(([k, b]) => [k, { ...b, x: Math.round(b.x + dx), y: Math.round(b.y + dy) }])));
     } else if (drag.kind === 'resize') {
@@ -719,6 +760,7 @@ export function CanvasPage({ id }: { id: string }) {
     if (blankClick || ((d.kind === 'pan' || d.kind === 'move') && !d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5)) {
       if (linkSource && d.kind === 'pan' && d.target) { await connect(linkSource, d.target); return; }
       if (d.kind === 'pan' && d.edge) return selectEdge(d.edge,e.clientX,e.clientY);
+      if (d.kind === 'move' && !d.id && d.group) return;
       const key = d.kind === 'move' ? d.id : undefined;
       if(key && sel.size>1 && !e.shiftKey && !e.metaKey)setSel(new Set([key]));
       if (d.kind === 'move' && d.videoToggle && !e.shiftKey && !e.metaKey) {
@@ -919,9 +961,6 @@ export function CanvasPage({ id }: { id: string }) {
   ];
   if (canvas?.project_id) tools.unshift({ label: '项目分镜', icon: 'folder', fn: () => leaveCanvas(returnLabel==='返回分镜'?returnTo:'/projects/' + canvas.project_id + '/script?mode=shots') });
   const showDelete = !selEdge && !origin && !drag && !listOpen && vp.zoom >= .1;
-  const projectShots=shots.filter(s=>s.project_id===canvas?.project_id).sort((a,b)=>a.sort-b.sort);
-  const groups=projectShots.filter(s=>s.canvas_group?.canvas_id===id);
-  const grouped=new Set(groups.flatMap(s=>s.canvas_group!.node_ids));
   const [choosing,chooseProject]=useState(false);
   const {data:projects=[]}=useQuery<Project[]>(choosing?q('projects'):null);
   const [renaming,renameGroup]=useState<Shot>();
@@ -944,17 +983,18 @@ export function CanvasPage({ id }: { id: string }) {
     const width=Math.max(...members.map(n=>n.x+n.w))*vp.zoom+vp.x-left+12;
     const height=Math.max(...members.map(n=>n.y+n.h))*vp.zoom+vp.y-top+12;
     const name=s.title||shotLabel(s);
-    return <div key={s.id} data-shot-group={s.id} className={'shot-frame'+(members.some(n=>sel.has(n.id))?' active':'')}
-      style={{left,top,width,height}}>
-      {vp.zoom>=.1&&!linkSource&&<div className="shot-tag" onPointerDown={e=>e.stopPropagation()}>
-        <button className="ellipsis" title={name} onClick={()=>{
-          clearPanels();setEditing(false);setSel(new Set(members.map(n=>n.id)));
+    const draggingGroup=drag?.kind==='move'&&drag.moved&&drag.group===s.id;
+    return <div key={s.id} data-shot-group={s.id} className={'shot-frame'+(members.some(n=>sel.has(n.id))?' active':'')+(draggingGroup?' dragging':'')}
+      style={{left,top,width,height}} onPointerDown={e=>onGroupDown(e,s)}>
+      {vp.zoom>=.1&&!linkSource&&<div className="shot-tag">
+        <button className="ellipsis shot-tag-handle" title={name} onPointerDown={e=>onGroupDown(e,s)} onClick={e=>{
+          if(e.detail===0){clearPanels();setEditing(false);setSel(new Set(members.map(n=>n.id)));}
         }}>{name}</button>
-        <MoreButton label={t('{name} 组操作', { name: tParts(name) })} items={()=>[
+        <span onPointerDown={e=>e.stopPropagation()}><MoreButton label={t('{name} 组操作', { name: tParts(name) })} items={()=>[
           {label:'查看分镜',icon:'back',fn:()=>leaveCanvas(shotUrl(s))},
           {label:'分镜改名',icon:'edit',fn:()=>renameGroup(s)},
           {label:'解除编组',icon:'unlink',fn:()=>changeGroup(s)}
-        ]}/>
+        ]}/></span>
       </div>}
     </div>;
   }
@@ -1043,7 +1083,7 @@ export function CanvasPage({ id }: { id: string }) {
 
   return (
     <div className="canvas-frame" data-musepot={skin}>
-      <div className={'canvas-wrap' + (linkSource ? ' connecting' : '')+(drag?.kind==='pan'&&drag.right?' panning':'')} ref={wrap}
+      <div className={'canvas-wrap' + (linkSource ? ' connecting' : '') + (selectMode ? ' selecting' : '') + (drag?.kind==='pan'&&drag.right?' panning':'')} ref={wrap}
       onContextMenuCapture={e=>{
         if(e.button===2&&!isEditable(e.target)&&!(e.target as Element).closest('video,dialog:modal')){
           e.preventDefault();e.stopPropagation();

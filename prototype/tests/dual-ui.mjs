@@ -73,6 +73,34 @@ for(const width of [1280,390,320]){
     assert.deepEqual(new Set(s.canvas_group.node_ids),new Set([a.id,b.id]));
     assert.equal(s.visual,a.data.text);
     await check(p,'P27-group',width);
+    if(width>=768){
+      // 编组后拖组名或任一成员卡片均整体同步移动，保持相对位置固定；解除编组后再各自独立拖动
+      const readPos=async()=>{
+        const rows=await api('t/canvas_nodes?canvas_id='+c);
+        return [rows.find(n=>n.id===a.id),rows.find(n=>n.id===b.id)];
+      };
+      const [a0,b0]=await readPos();
+      const tagBox=await p.locator('.shot-tag-handle').boundingBox();
+      await p.mouse.move(tagBox.x+tagBox.width/2,tagBox.y+tagBox.height/2);
+      await p.mouse.down();
+      await p.mouse.move(tagBox.x+tagBox.width/2+60,tagBox.y+tagBox.height/2+40,{steps:6});
+      await p.mouse.up();
+      await p.waitForTimeout(250);
+      const [a1,b1]=await readPos();
+      assert.ok(Math.abs(a1.x-a0.x)>10&&Math.abs(a1.y-a0.y)>10,'拖分镜组标签整体移动');
+      assert.equal(b1.x-a1.x,b0.x-a0.x,'拖组标签后成员水平间距固定');
+      assert.equal(b1.y-a1.y,b0.y-a0.y,'拖组标签后成员垂直间距固定');
+      const cardBox=await p.locator(`[data-node="${a.id}"]`).boundingBox();
+      await p.mouse.move(cardBox.x+cardBox.width/2,cardBox.y+cardBox.height/2);
+      await p.mouse.down();
+      await p.mouse.move(cardBox.x+cardBox.width/2-40,cardBox.y+cardBox.height/2-20,{steps:6});
+      await p.mouse.up();
+      await p.waitForTimeout(250);
+      const [a2,b2]=await readPos();
+      assert.ok(Math.abs(a2.x-a1.x)>10,'拖组内单个节点同样带动整组移动');
+      assert.equal(b2.x-a2.x,b0.x-a0.x,'拖组成员后水平相对位置保持固定');
+      assert.equal(b2.y-a2.y,b0.y-a0.y,'拖组成员后垂直相对位置保持固定');
+    }
     await menu.click();await p.getByText('分镜改名',{exact:true}).click();
     await p.getByLabel('分镜名称').fill('站台灯光');
     await btn(p.locator('dialog'),'保存').click();

@@ -114,7 +114,7 @@ function OverviewTab({ p, patch }: { p: Project; patch: (x: Partial<Project>) =>
       {(all || p.series_id || p.cover) && <>
       <hr className="sep" />
       <div className="row wrap project-details">
-        <div><label className="label">{t('系列')}</label><Select value={p.series_id ?? ''} options={[['', '独立作品'], ...(series ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={(v) => patch({ series_id: v || null })} /></div>
+        {((series?.length ?? 0) > 0 || !!p.series_id) && <div><label className="label">{t('系列')}</label><Select value={p.series_id ?? ''} options={[['', '无（独立作品）'], ...(series ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={(v) => patch({ series_id: v || null })} /></div>}
         <div className="project-cover"><label className="label">{t('封面')}</label>
           <div className="row wrap">
             {p.cover && <img src={fileUrl(p.cover)} alt="" style={{ width: 120, aspectRatio: '16/9', objectFit: 'cover', borderRadius: 'var(--r)' }} />}

@@ -34,7 +34,7 @@ function banner(lang, skin) {
     header {height:60px;margin:0 0 12px 4px;font-size:32px}
     header svg {width:32px}
     .links {position:absolute;inset:0;fill:var(--ps-select);stroke:var(--ps-select);stroke-width:6}
-    footer {position:absolute;bottom:0;left:120px;right:120px;border-top:3px solid var(--line);height:194px;display:flex;gap:86px;align-items:center}
+    footer {position:absolute;bottom:0;left:120px;right:120px;border-top:3px solid var(--line);height:194px;display:flex;gap:64px;align-items:center}
     footer svg {width:48px;color:var(--accent)}
     footer span:last-child {margin-left:auto;font:500 30px var(--font-mono);color:var(--fg2)}
     footer img {width:93px;margin-left:28px}
@@ -57,6 +57,7 @@ function banner(lang, skin) {
       <span>${icon('canvas')}${zh?'无限画布':'Infinite canvas'}</span>
       <span>${icon('grid')}${zh?'剧本与分镜':'Scripts & storyboards'}</span>
       <span>${icon('video')}${zh?'智能长视频':'Smart long video'}</span>
+      <span>${icon('ai')}${zh?'全链路 AI 智能工作流':'End-to-end AI workflow'}</span>
       <span>chora666  /  MIT<img src="${brand('mascot')}"></span>
     </footer></html>`;
 }

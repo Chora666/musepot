@@ -123,7 +123,7 @@ export function App() {
 
   return (
     <div className={'app' + (collapsed ? ' collapsed' : ' expanded')} data-hash={hash}>
-      {!fullBleed && <MusePotDotGrid variant="home" skin={skin} interactive={isHome} />}
+      {!fullBleed && <MusePotDotGrid variant={isHome ? 'home' : 'page'} skin={skin} />}
       <nav className="sidebar" aria-label={t('主导航')}>
         <div className="brand"><span className="musepot-sidebar-brand"><MusePotLogoSvg height={24} /></span><button className="icon-btn" onClick={() => {
           if(fullBleed)expandCanvas(collapsed);

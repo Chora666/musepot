@@ -155,6 +155,7 @@ export const EN: Record<string, string> = {
   "列表": "List",
   "封面": "Covers",
   "独立作品": "Standalone works",
+  "无（独立作品）": "None (standalone)",
   "作品": "Work",
   "系列公共设定": "Series bible",
   "编辑系列": "Edit series",

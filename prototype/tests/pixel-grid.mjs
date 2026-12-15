@@ -43,6 +43,15 @@ for(const width of [1440,390])for(const skin of ['paper','darkroom']){
     const p=await page(t,width,skin);
     await go(p,'/');await audit(p,'home',{R5:'未测',R6:'未测',R7:'未测'});
     assert.equal(await p.locator('.musepot-logo-svg:not(.musepot-mark-svg)').first().getAttribute('viewBox'),'0 0 60 12','Logo 使用均衡 60×12 矩阵');
+    if(width>=900){
+      const measureDeck=()=>p.evaluate(()=>[...document.querySelectorAll('.home-deck > *')].map(el=>{const r=el.getBoundingClientRect();return {top:Math.round(r.top),height:Math.round(r.height)};}));
+      const beforeDeck=await measureDeck();
+      await btn(p,'类型与标签').click();
+      await p.getByPlaceholder('标签，用空格分隔').waitFor();
+      const afterDeck=await measureDeck();
+      assert.deepEqual(afterDeck,beforeDeck,'首页展开类型与标签前后，三张顶栏卡片高度与位置保持固定');
+      await btn(p,'类型与标签').click();
+    }
     const switches=p.getByRole('group',{name:'明暗模式切换'}).or(btn(p,skin==='paper'?'黑暗模式':'明亮模式'));
     assert.ok(await switches.count()>=1,'首页或侧栏可切换明暗');
     await go(p,'/projects/train/script?mode=shots&scene=platform');await p.locator('.v-shot').first().waitFor();await audit(p,'shots',{R5:'未测',R6:'未测',R7:'未测'});
@@ -101,14 +110,15 @@ for(const width of [1440,1024,390])for(const skin of ['paper','darkroom']){
   });
 }
 
-// 像素噪点点阵底纹交互回归：首页彩色跟随、其他页纯静态零动效、画布世界坐标跟随与手机涟漪、reduced-motion 降级
-test('像素噪点点阵：首页跟随停绘、他页纯静态、画布跟随与手机涟漪、减少动态降级', async t => {
-  // 1. 桌面首页：鼠标移动激活 hover，静止后自动停绘；切到项目/分镜页只留极淡静态点阵不触发 rAF
+// 像素噪点点阵底纹交互回归：首页彩色跟随、内容页极淡菱形十字微光、画布世界坐标跟随与手机涟漪、reduced-motion 降级
+test('像素噪点点阵：首页跟随停绘、内容页淡墨菱形微光、画布跟随与手机涟漪、减少动态降级', async t => {
+  // 1. 桌面首页：鼠标移动激活 hover，静止后自动停绘
   const desktop = await page(t, 1440, 'darkroom');
   await go(desktop, '/');
   const homeGrid = desktop.locator('canvas.musepot-dot-grid[data-variant="home"]');
   await homeGrid.waitFor();
   assert.equal(await homeGrid.getAttribute('data-interactive'), '1', '首页开启交互点阵');
+  assert.equal(await homeGrid.getAttribute('data-spacing'), '28', '首页使用 28px 点距');
   assert.equal(await homeGrid.getAttribute('data-active'), '0', '首页初始静止停绘');
   assert.equal(await homeGrid.evaluate(el => getComputedStyle(el).pointerEvents), 'none', '点阵不拦截事件');
   await desktop.mouse.move(460, 140);
@@ -119,18 +129,32 @@ test('像素噪点点阵：首页跟随停绘、他页纯静态、画布跟随�
   await desktop.waitForTimeout(950);
   assert.equal(await homeGrid.getAttribute('data-active'), '0', '桌面首页鼠标静止后自动停绘');
 
-  // 非首页（项目列表 / 分镜 / 灵感库）：同款极淡静态点阵，不随鼠标亮起、0 rAF
-  for (const route of ['/projects', '/projects/train/script?mode=shots&scene=platform', '/ideas']) {
+  // 内容页（项目列表 / 项目内分镜、写作、资料 / 灵感库 / 素材库）：32px 淡墨菱形十字微光，与首页/画布区分，静止后自动停绘
+  for (const route of ['/projects', '/projects/train/script?mode=shots&scene=platform', '/projects/train/script', '/projects/train/overview', '/ideas', '/library']) {
     await go(desktop, route);
-    const ambientGrid = desktop.locator('canvas.musepot-dot-grid[data-variant="home"]');
-    await ambientGrid.waitFor();
-    assert.equal(await ambientGrid.getAttribute('data-interactive'), '0', `${route} 仅静态点阵`);
-    assert.equal(await ambientGrid.getAttribute('data-mode'), 'static', `${route} 锁定 static 模式`);
+    const pageGrid = desktop.locator('canvas.musepot-dot-grid[data-variant="page"]');
+    await pageGrid.waitFor();
+    assert.equal(await pageGrid.getAttribute('data-interactive'), '1', `${route} 开启淡墨交互点阵`);
+    assert.equal(await pageGrid.getAttribute('data-spacing'), '32', `${route} 使用 32px 宽松点距`);
+    assert.equal(await pageGrid.getAttribute('data-active'), '0', `${route} 初始静止停绘`);
     await desktop.mouse.move(520, 260);
     await desktop.mouse.move(640, 320, { steps: 4 });
     await desktop.waitForTimeout(80);
-    assert.equal(await ambientGrid.getAttribute('data-active'), '0', `${route} 鼠标划过不激活 rAF`);
+    assert.equal(await pageGrid.getAttribute('data-mode'), 'hover', `${route} 鼠标划过进入淡墨 hover`);
+    assert.equal(await pageGrid.getAttribute('data-active'), '1', `${route} hover 期间激活`);
+    await desktop.waitForTimeout(950);
+    assert.equal(await pageGrid.getAttribute('data-active'), '0', `${route} 静止后自动停绘`);
   }
+
+  // 内容页输入聚焦时暂停背景跟随，避免写作/编辑时干扰
+  await go(desktop, '/ideas');
+  const ideasGrid = desktop.locator('canvas.musepot-dot-grid[data-variant="page"]');
+  await ideasGrid.waitFor();
+  await desktop.locator('input').first().focus();
+  await desktop.mouse.move(720, 320);
+  await desktop.mouse.move(800, 360, { steps: 4 });
+  await desktop.waitForTimeout(80);
+  assert.equal(await ideasGrid.getAttribute('data-active'), '0', '内容页输入聚焦时不激活背景跟随');
 
   await go(desktop, '/canvas/' + canvas.id + '?focus=' + b.id);
   await desktop.locator('.node').nth(1).waitFor();
@@ -161,6 +185,20 @@ test('像素噪点点阵：首页跟随停绘、他页纯静态、画布跟随�
   assert.equal(await mobileGrid.getAttribute('data-active'), '1', '涟漪扩散期间激活');
   await mobile.waitForTimeout(700);
   assert.equal(await mobileGrid.getAttribute('data-active'), '0', '涟漪散尽后自动停绘');
+
+  // 2b. 手机内容页（项目页）：单指触碰触发淡墨菱形涟漪，扩散结束后自动停绘
+  await go(mobile, '/projects');
+  const mobilePageGrid = mobile.locator('canvas.musepot-dot-grid[data-variant="page"]');
+  await mobilePageGrid.waitFor();
+  await mobile.evaluate(() => {
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 220, clientY: 420, pointerId: 2, pointerType: 'touch', isPrimary: true }));
+    document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 220, clientY: 420, pointerId: 2, pointerType: 'touch', isPrimary: true }));
+  });
+  await mobile.waitForTimeout(120);
+  assert.equal(await mobilePageGrid.getAttribute('data-mode'), 'ripple', '手机内容页触碰激发菱形涟漪');
+  assert.equal(await mobilePageGrid.getAttribute('data-active'), '1', '内容页涟漪扩散期间激活');
+  await mobile.waitForTimeout(760);
+  assert.equal(await mobilePageGrid.getAttribute('data-active'), '0', '内容页涟漪散尽后自动停绘');
 
   // 3. prefers-reduced-motion: reduce 退化为静态噪点点阵，不激活 rAF
   const reducedPage = await page(t, 1280, 'paper');

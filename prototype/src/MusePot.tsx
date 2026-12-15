@@ -973,15 +973,14 @@ export function MusePotDotGrid({
       cv.height = ph;
     }
 
-    const coarse = window.matchMedia('(pointer: coarse)').matches || w < 768;
     const curVp = vpRef.current;
-    const baseStep = variant === 'home' ? (coarse ? 28 : 28) : 24;
+    const baseStep = variant === 'page' ? 32 : variant === 'home' ? 28 : 24;
     const spacing =
       variant === 'canvas'
         ? Math.max(16, Math.min(48, Math.round(baseStep * curVp.zoom)))
         : baseStep;
-    const ox = variant === 'canvas' ? curVp.x : 14;
-    const oy = variant === 'canvas' ? curVp.y : 14;
+    const ox = variant === 'canvas' ? curVp.x : baseStep >> 1;
+    const oy = variant === 'canvas' ? curVp.y : baseStep >> 1;
 
     engineRef.current!.configure({
       width: w,
@@ -1031,7 +1030,7 @@ export function MusePotDotGrid({
         return;
       }
 
-      const muteHover = busyRef.current || (variant === 'home' && isTypingFocused());
+      const muteHover = busyRef.current || (variant !== 'canvas' && isTypingFocused());
       const stats = engine.stepAndDraw(ctx, dt, muteHover, reducedRef.current);
       syncDomAttrs(stats.mode, stats.active, stats.spacing, stats.calcMs);
 
@@ -1121,7 +1120,7 @@ export function MusePotDotGrid({
       if (reducedRef.current || !interactiveRef.current || busyRef.current) return;
       if (e.pointerType === 'touch') return;
       if (
-        variant === 'home' &&
+        variant !== 'canvas' &&
         (isTypingFocused() ||
           (e.target instanceof Element && e.target.closest('.sidebar, .muse-drawer, dialog, .sheet')))
       ) {
@@ -1151,7 +1150,7 @@ export function MusePotDotGrid({
       activeTouches.add(e.pointerId);
       // Skip ripple during multi-touch pinch, busy video playback, or active typing on home
       if (activeTouches.size > 1 || busyRef.current) return;
-      if (variant === 'home' && e.target instanceof Element && e.target.closest('.sidebar, .bottom-nav, .muse-drawer, dialog, .sheet, input, textarea')) {
+      if (variant !== 'canvas' && e.target instanceof Element && e.target.closest('.sidebar, .bottom-nav, .muse-drawer, dialog, .sheet, input, textarea')) {
         return;
       }
       const pt = toLocal(e.clientX, e.clientY);
@@ -1166,7 +1165,7 @@ export function MusePotDotGrid({
     };
 
     const onFocusIn = () => {
-      if (variant === 'home' && isTypingFocused()) {
+      if (variant !== 'canvas' && isTypingFocused()) {
         engine.pauseHover();
         if (engine.isAnimating()) wakeLoop();
       }
@@ -1214,7 +1213,7 @@ export function MusePotDotGrid({
   return (
     <canvas
       ref={canvasRef}
-      className={`musepot-dot-grid${variant === 'home' ? ' is-home' : ''}`}
+      className={`musepot-dot-grid${variant === 'home' ? ' is-home' : variant === 'page' ? ' is-page' : ''}`}
       data-variant={variant}
       data-skin={skin}
       data-interactive={interactive ? '1' : '0'}

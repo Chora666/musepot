@@ -254,7 +254,7 @@ function ToProjectSheet({ open, onClose, idea }: { open: boolean; onClose: () =>
       <div className="stack">
         <div><label className="label">{t('项目名')}</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         <div><label className="label">{t('类型')}</label><Select value={type} options={PROJECT_TYPES} onChange={setType} /></div>
-        <div><label className="label">{t('系列（可空）')}</label><Select value={series} options={[['', '独立作品'], ...(allSeries ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={setSeries} /></div>
+        {(allSeries?.length ?? 0) > 0 && <div><label className="label">{t('系列（可空）')}</label><Select value={series} options={[['', '无（独立作品）'], ...(allSeries ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={setSeries} /></div>}
         <div className="muted">{t('原灵感会保留，并作为项目的来源灵感出现在灵感板。')}</div>
         <button className="btn primary" onClick={async () => { const p = await run(api<Project>(`/api/ideas/${idea.id}/to-project`, { body: { title, type, series_id: series || null } })); if (p) { invalidate('/api/t/'); onClose(); nav(`/projects/${p.id}`); } }}>{t('创建项目')}</button>
       </div>
