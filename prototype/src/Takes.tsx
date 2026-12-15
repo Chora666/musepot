@@ -2,7 +2,7 @@ import { t, tn, tParts } from './i18n';
 import { LongSwitch, LongVideo, usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
 import { VideoDuration } from './DurationInput';
-import { defaultOptions, longFor, type Quote, type Options } from '../shared/longVideo';
+import { unavailable, type Features, defaultOptions, longFor, type Quote, type Options } from '../shared/longVideo';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, db, ApiError, fileUrl, invalidate, q, useQuery } from './api';
@@ -117,7 +117,8 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
   }
   const long=spec.video&&longFor(spec.seconds,enabled)&&!unknown&&!retryOf&&!spec.whitebox;
   const usage=useQuery<Quote>(unknown||edit?null:'/api/usage/'+(long?'long':spec.video?'video':'image'));
-  const warning=issue(spec,long);
+  const features=useQuery<{features?:Features}>(unknown?null:'/api/status').data?.features;
+  const warning=issue(spec,long)||(!edit&&unavailable(features,spec.video,long,spec.seconds==null,options.mode)?'当前工作台不支持此生成方式':'');
   function removeRef(item:Ref){
     set(reviseSpec(spec,spec.refs.filter(r=>r!==item)));
   }
@@ -146,7 +147,7 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
     } catch (e) {
       if(unknown&&e instanceof ApiError&&e.status===404){forget();check(false);fail('未找到任务，可重新确认');}
       else if(unknown || (dispatched&&(!(e instanceof ApiError)||e.status>=500))){check(true);fail('提交状态未知');}
-      else {if(dispatched){forget();invalidate('/api/usage/');}fail(e instanceof ApiError&&e.status===404?'生成服务版本已更新，请刷新页面':(e as Error).message);}
+      else {if(dispatched){forget();invalidate('/api/usage/','/api/status');}fail(e instanceof ApiError&&e.status===404?'生成服务版本已更新，请刷新页面':(e as Error).message);}
     } finally {
       if(shot&&spec.video)invalidate('/api/t/shots','/api/t/canvases','/api/t/canvas_nodes','/api/canvas/');
       submitting.current=false;busy(false);
@@ -186,7 +187,7 @@ export function Review({boards,input,longVideo=true,shot,node,close,quick:templa
       {!!spec.refs.length && <div><ReferenceCounts refs={spec.refs}/>
         {spec.refs.map((r,i)=><RefRow key={i} item={r} remove={unknown||sending||retryOf?undefined:()=>removeRef(r)}/>)}</div>}
       {!edit&&long&&<fieldset style={{border:0,padding:0,margin:0,minWidth:0}} disabled={sending}>
-        <LongVideo value={options} change={v=>{configure(v);fail('');}}/>
+        <LongVideo features={features} value={options} change={v=>{configure(v);fail('');}}/>
       </fieldset>}
       {!edit&&!unknown&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
       {(warning||error||volatile)&&<div role="alert">{t(warning||error||'草稿仅在当前页面')}</div>}

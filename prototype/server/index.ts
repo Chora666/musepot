@@ -18,7 +18,7 @@ import { querySkillIndex } from '../shared/skillIndex.ts';
 import { IDEA_CATEGORIES } from '../shared/labels.ts';
 import { exportAll, importAll, importMarkdownIdeas, projectMarkdown } from './io.ts';
 
-import { getHost, usage, markInterrupted, checkInterrupted } from './production.ts';
+import { getHost, usage, features, markInterrupted, checkInterrupted } from './production.ts';
 import { render, adopt, groupShot, ungroupShot } from './studio.ts';
 markInterrupted();
 const PORT = Number(process.env.API_PORT ?? 5194);
@@ -376,6 +376,7 @@ route('GET','/api/usage/:kind',({params:[kind]})=>{
 });
 route('GET', '/api/status', () => ({
   generation: getHost() ? 'muse' : 'disconnected',
+  features: features(),
   ai: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE) ? 'env' : 'auto',
 }));
 

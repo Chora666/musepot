@@ -4,7 +4,7 @@ import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { directorEvidenceComplete, takeEvidenceComplete } from '../../tools/video-workbench.mjs';
-import { defaultQuote, type UsageKind, type Quote, type Options } from '../shared/longVideo.ts';
+import { unavailable, type Features, defaultQuote, type UsageKind, type Quote, type Options } from '../shared/longVideo.ts';
 import type { Take } from '../shared/model.ts';
 import type { Spec } from '../shared/studio.ts';
 import type { runAi } from './ai.ts';
@@ -25,11 +25,12 @@ type Stage=typeof stages[number];
 
 // Bound by the workspace server. accept only reads an existing, request-bound grant.
 export interface ProductionHost {
+  features?:Features;
   quote?(kind:UsageKind):Quote;
-  productionStatus?(id:string):Promise<{status:'running';stage?:Stage}|{status:'failed'}|{status:'done';output:Output}|null>;
+  productionStatus?(id:string,checkpoint?:Take['checkpoint']):Promise<{status:'running';stage?:Stage;artifacts?:string[]}|{status:'failed'}|{status:'done';output:Output}|null>;
   accept(input:{id:string;quote:Quote;spec:Spec;source:Source;plan?:Plan['snapshot'];version?:string}):Grant|null;
   plan?(id:string,directive:Plan['directive']):Promise<Timing>;
-  produce(input:{task:Take;grant:Grant;directive?:Plan['directive']},progress:(stage:Stage)=>void):Promise<Output>;
+  produce(input:{task:Take;grant:Grant;directive?:Plan['directive']},progress:(stage:Stage,artifacts?:string[])=>void):Promise<Output>;
   write?:typeof runAi;
   /** 侧栏 Muse 对话：一条消息对应一个后台任务，只回文字、候选和可选的生成提议；对话任务本身不生成、不消费。见 docs/generation-api.md「侧栏对话」 */
   chat?(input:ChatInput,progress:(stage:ChatStage)=>void):Promise<ChatReply>;
@@ -53,6 +54,21 @@ export function installHost(service:ProductionHost){host=service;}
 export function getHost(){return host;}
 function reject(message:string):never {throw Object.assign(new Error(message),{status:409});}
 
+export function features():Features {
+  if(!host)return {};
+  return {...host.features,autoDuration:!!host.plan&&host.features?.autoDuration!==false,taskLookup:!!host.productionStatus};
+}
+
+// Only opaque, task-local artifact IDs. The actual materials stay with the host.
+function rememberStage(id:string,stage:Stage,artifacts?:string[]) {
+  const task=get('takes',id);
+  if(!stages.includes(stage)||task?.status!=='running')return;
+  const prior=task.checkpoint?.artifacts??[];
+  const ids=[...new Set([...prior,...(Array.isArray(artifacts)?artifacts:[]).filter(s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(s))])].slice(0,128);
+  if(task.stage===stage&&task.checkpoint?.stage===stage&&ids.length===prior.length)return;
+  update('takes',id,{stage,checkpoint:{stage,artifacts:ids,at:Date.now()}});
+}
+
 export function usage(kind:UsageKind):Quote {
   const cap=defaultQuote(kind);
   if(!host?.quote)return cap;
@@ -69,6 +85,7 @@ export async function prepareProduction(id:string,spec:Spec,options:Options|unde
   const service=host;
   if(!service)reject('生成服务未连接，请检查 Muse 工作台连接');
   if(plan?.snapshot.seconds===null&&!service.plan)reject('当前服务不支持自动时长');
+  if(unavailable(features(),spec.video,!!plan,spec.seconds==null,options?.mode))reject('当前工作台不支持此生成方式');
   const kind=plan?'long':spec.video?'video':'image';
   const quote=usage(kind);
   if(!isDeepStrictEqual(shown??defaultQuote(kind),quote))reject('用量或费用已变化，请重新确认');
@@ -85,9 +102,7 @@ export async function prepareProduction(id:string,spec:Spec,options:Options|unde
   if(plan&&spec.seconds!=null&&videos*maxClipSeconds-(videos-1)*0.5<spec.seconds)
     reject('本次用量不足以覆盖剪辑损耗');
   return async (task:Take)=>{
-    const progress=(stage:Stage)=>{
-      if(stages.includes(stage)&&get('takes',id)?.status==='running')update('takes',id,{stage});
-    };
+    const progress=(stage:Stage,artifacts?:string[])=>rememberStage(id,stage,artifacts);
     try {
       let directive;
       if(plan){
@@ -132,10 +147,11 @@ export async function checkInterrupted(id:string){
   if(!task||task.deleted_at||task.status!=='running'){interrupted.delete(id);return;}
   interrupted.set(id,Infinity);
   try{
-    const result=await host.productionStatus(id);
+    const result=await host.productionStatus(id,task.checkpoint??undefined);
     if(!result||result.status==='running'){
       const stage=result?.stage&&stages.includes(result.stage)?result.stage:'等待核对原任务';
-      if(task.stage!==stage)update('takes',id,{stage});
+      if(stage!=='等待核对原任务')rememberStage(id,stage,result?.artifacts);
+      else if(task.stage!==stage)update('takes',id,{stage});
       return;
     }
     interrupted.delete(id);

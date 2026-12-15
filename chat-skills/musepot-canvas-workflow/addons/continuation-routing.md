@@ -6,15 +6,15 @@
 
 ## 1. Silent Continuation Capability Routing (Never Ask the User)
 
-Do **not** ask the user whether their Muse environment supports snapshot continuation (`resume_from_snapshot_id`). Inspect the active video tool's parameter schema and the prior clip's actual response payload **silently** before drafting Segment `N+1`, then apply this deterministic decision tree:
+Do **not** ask the user whether their Muse environment supports snapshot continuation (`resume_from_snapshot_id`). Inspect the active video tool's parameter schema and the prior clip's actual response payload **silently** before drafting Segment `N+1`, then weigh the next shot's purpose, motion, identity, scene, trim and reference constraints. These are options to evaluate for each segment. Capability alone never decides the cut or requires continuation.
 
 | Active Mode | Tool & Prior-Clip Condition (Verified Silently) | Continuation Strategy |
 |---|---|---|
-| **One-Take** (`long-take-spec.md`) | Tool schema exposes `resume_from_snapshot_id` **AND** prior clip returned a valid `snapshot_id` **AND** prior clip's tail is clean (no bad-tail truncation required) | **Prefer `resume_from_snapshot_id`** (alongside fixed `@Ref` anchors if the tool accepts both). Still decode and run full `LV12`–`LV17` checks on the returned clip—especially checking Frame 0 for duplicate frames or startup stall. |
-| **One-Take** (`long-take-spec.md`) | Prior clip's tail has defects and must be trimmed mid-clip (meaning `snapshot_id` points to a corrupted tail) **OR** tool schema has no `resume_from_snapshot_id` | **Do NOT use `resume_from_snapshot_id`.** Trim the bad tail, extract clean motion frames around the chosen seam via `addons/scripts/extract_frames.py --mode seam`, and chain with those frames + original `@Ref` anchors. |
+| **One-Take** (`long-take-spec.md`) | Tool schema exposes `resume_from_snapshot_id` **AND** prior clip returned a valid `snapshot_id` **AND** prior clip's tail is clean (no bad-tail truncation required) | **Consider `resume_from_snapshot_id` when it serves the next shot** (alongside fixed `@Ref` anchors if the tool accepts both). Still decode and run full `LV12`–`LV17` checks on the returned clip—especially checking Frame 0 for duplicate frames or startup stall. |
+| **One-Take** (`long-take-spec.md`) | Prior clip's tail has defects and must be trimmed mid-clip (meaning `snapshot_id` points to a corrupted tail) **OR** tool schema has no `resume_from_snapshot_id` | **Do NOT use `resume_from_snapshot_id`.** Trim defective frames if needed. Choose clean motion references around the seam and original `@Ref` anchors as the shot requires. Use `addons/scripts/extract_frames.py --mode seam` when appropriate. |
 | **AI Director** (`director-spec.md`) | Intentionally cutting to a new camera angle, framing, or shot size | **Do NOT chain `resume_from_snapshot_id`** (it tends to lock the previous camera setup and fight the cut). Use explicit ordered `@Ref` identity/location anchors per `LV7`. Only consider `resume_from_snapshot_id` when two consecutive clips intentionally keep the exact same camera setup and the prior tail is clean. |
 
-Record the exact continuation mechanism used (`resume_from_snapshot_id` vs. `clean-seam @Ref frames`) and verified tool receipt in the `LV13` input log.
+Record the decision and the exact continuation mechanism used (`resume_from_snapshot_id` vs. `clean-seam @Ref frames`) and verified tool receipt in the `LV13` input log.
 
 ---
 

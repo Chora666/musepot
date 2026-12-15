@@ -1088,6 +1088,27 @@ html[data-musepot="darkroom"] .musepot-skin-switch button[aria-pressed="true"] {
 /* =========================================================================
    5. PIXEL-ASCII POT SVG (generation progress)
    ========================================================================= */
+.studio-opening {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+}
+.studio-opening section {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  padding: 24px;
+  text-align: center;
+  color: var(--fg2);
+  font-size: 14px;
+}
+.studio-opening button { min-height: 44px; min-width: 108px; }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-opening section { animation: studioEnter 140ms ease-out; }
+  @keyframes studioEnter { from { opacity: 0; transform: translateY(3px); } }
+}
 .musepot-svg {
   display: block;
   overflow: visible;

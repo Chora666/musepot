@@ -1,5 +1,9 @@
 # MusePot 动效架构与性能契约（MOTION-SPEC）
 
+### 工作台启动段（L1–L3）
+
+见 prototype/src/Startup.tsx、screenshots/desktop/startup.png、screenshots/mobile/startup.png。宿主启动期间不承诺自定义画面。工作台首次读取超过约 180ms 后才出现居中的 93px 像素砂锅、32px 高 MusePot 字标和 14px 状态文字，间距 24px，继承当前主题。使用已有 CSS 蒸汽和锅盖，轻量入场 140ms，数据就绪立即进入，无强制停留、假进度、原片预载或背景视频。页面切换不重复遮屏。减动效仅保留字标和状态。原型 12 秒超时或断开时可手动重试，只重新读取首屏数据，不能重发生成。启动和视频显影分开验收。
+
 > 宿主可用能力在目标空间逐项核实。
 > 性能验收依据：`PERFORMANCE.md`（特别是 P1 按压 ≤ 50ms、P3 手机手势中位数 ≥ 58fps 零冻结、P6 媒体限频）。
 > 实现参考：`src/MusePotEngine.ts`、`src/MusePot.tsx`、`src/CanvasVideo.tsx`、`src/pages/Canvas.tsx`。

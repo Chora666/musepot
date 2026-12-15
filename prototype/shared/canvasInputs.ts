@@ -155,6 +155,29 @@ export function canvasInputs(node:CanvasNode,edges:CanvasEdge[],byId:Map<string,
   return {mode:muted?'t2v':mode,incoming,keys,refs:tagged,activeRefs:muted?[]:tagged,muted};
 }
 
+// Follow only the references actually used by the displayed take. Never mutate the graph.
+export function changedInputs(cards:CanvasNode[],media:MediaIndex,takes:Take[]){
+  const results=new Map(takes.map(t=>[t.id,t]));
+  const changed=new Set<string>(),children=new Map<string,string[]>();
+  for(const node of cards){
+    const id=media.available.get(node.id)?.take;
+    const take=id&&results.get(id);
+    if(!take||take.node_id!==node.id||take.from_shot||node.data.skipReferences)continue;
+    for(const ref of take.spec.refs){
+      if(!ref.sourceId)continue;
+      const current=node.data.refs?.find(r=>r.sourceId===ref.sourceId);
+      if(!current||current.missing||current.file!==ref.file||current.take!==ref.take||current.text!==ref.text)
+        changed.add(node.id);
+      const next=children.get(ref.sourceId)??[];
+      next.push(node.id);
+      children.set(ref.sourceId,next);
+    }
+  }
+  // Set iteration visits new entries once and terminates even with cyclic links.
+  for(const source of changed)for(const child of children.get(source)??[])changed.add(child);
+  return changed;
+}
+
 export function connectionKind(from:string,to:string,edges:CanvasEdge[],byId:Map<string,CanvasNode>,media:MediaIndex):CanvasEdge['kind']|undefined {
   const target=byId.get(to);
   if(!target||!byId.has(from)||from===to||target.type==='text'||target.type==='whitebox')return;

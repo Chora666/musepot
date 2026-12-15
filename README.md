@@ -33,11 +33,17 @@ This release bundles the built-in [long-video rule pack](skills/README.md) (`1.1
 
 Attach the release ZIP (`MusePot-Muse-V1.0.zip`) or a link pinned to the same commit in your Muse side chat and send:
 
-> Please work strictly from the MusePot repository and my explicit authorization without relying on past chats. Read `MUSE.md` first and report Round 0 checks, follow the prototype reproduction order in `HANDOFF.md` with screenshots and control-by-control verification, reproduce the UI/interactions before binding native capabilities, and verify against `V4`. Build a private "MusePot" space visible only to me in rounds. Load both bundled long-video rule sets on the studio server and complete the `LV1–LV20` zero-dispatch audit. Keep product copy separate from self-check logs — no drill switches or engineering labels in the UI. Start from a clean production database while preserving my other spaces (fictional sample testing is permitted only in an isolated builder copy). Installation authorization does not include generation, quota spend, or public sharing; bind production generation services and run `T16` only after separate per-round quota approval. Maintain a private working copy of `MUSE-REPORT.json` per the progress ledger in `MUSE.md`, use `npm run demo` with `docs/simulation.md` when available, self-check each round before advancing, and execute `ACCEPTANCE.md` item by item with evidence and untested items clearly marked. Report missing files immediately and stop if isolation cannot be guaranteed.
+> Please work strictly from the MusePot repository and my explicit authorization without relying on past chats. Read `MUSE.md` and `IMPLEMENTATION-PRINCIPLES.md` first, verify the release manifest, and report Round 0 checks, follow the prototype reproduction order in `HANDOFF.md` with screenshots and control-by-control verification, reproduce the UI/interactions before binding native capabilities, and verify against `V4`. Build a private "MusePot" space visible only to me in rounds. Load both bundled long-video rule sets on the studio server and complete the `LV1–LV20` zero-dispatch audit. Keep product copy separate from self-check logs — no drill switches or engineering labels in the UI. Start from a clean production database while preserving my other spaces (fictional sample testing is permitted only in an isolated builder copy). Installation authorization does not include generation, quota spend, or public sharing; bind production generation services and run `T16` only after separate per-round quota approval. Maintain a private working copy of `MUSE-REPORT.json` per the progress ledger in `MUSE.md`, use `npm run demo` with `docs/simulation.md` when available, self-check each round before advancing, and execute `ACCEPTANCE.md` item by item with evidence and untested items clearly marked. Keep updates and follow-ups off without my consent. Report missing files immediately and stop if isolation cannot be guaranteed.
 
 *(Prefer Chinese? Switch to [简体中文 README](README.zh-CN.md) for the Chinese handoff prompt and full Chinese documentation.)*
 
 [Execution Entry (`MUSE.md`)](MUSE.md) · [Product Spec (`HANDOFF.md`)](HANDOFF.md) · [Performance (`PERFORMANCE.md`)](PERFORMANCE.md) · [Acceptance Checklist (`ACCEPTANCE.md`)](ACCEPTANCE.md) · [Simulation Guide](docs/simulation.md) · [Blank Report](MUSE-REPORT.json)
+
+### Installing and maintaining the studio
+
+Start with the [implementation principles](IMPLEMENTATION-PRINCIPLES.md). Muse chooses how to implement the experience on the current host. A tool supporting continuation gives Muse an option for each shot. The film and the next shot determine its use. A change to a linked reference flags affected results and keeps the existing media intact.
+
+See [release metadata](version.json), [changes](CHANGELOG.md) and [upgrade steps](UPGRADE.md). Read-only daily checks and one follow-up are optional, require consent and can be disabled. Every upgrade needs separate confirmation and a verified recovery path. For manual checks, run `node tools/check-update.mjs installed.json candidate.json` against two local manifests. No network request is made. [Desktop launch](screenshots/desktop/startup.png) · [Mobile launch](screenshots/mobile/startup.png).
 
 ### Standalone Handoff Tools
 
@@ -71,7 +77,7 @@ npm run prototype                     # Build and start http://127.0.0.1:5196/
 npm run demo                          # Reference demo with sample data & mock generation on http://127.0.0.1:5197/
 npx playwright install chromium webkit
 npm run typecheck
-npm test                              # Handoff CLI tests (25) + all prototype regressions (20 suites)
+npm test                              # Handoff CLI tests (26) + all prototype regressions (21 suites)
 ```
 
 `npm run prototype` stores its SQLite database (`musepot.db`) and attachments (`files/`) under `prototype/data/`. Stop the server and back up that directory before upgrading. Legacy `onset.db` databases and browser drafts are migrated automatically on first boot.
@@ -90,7 +96,7 @@ All automated tests run against loopback addresses, temporary databases, and syn
 ```text
 README.md / README.zh-CN.md  Bilingual overview & entry points (English / 简体中文)
 MUSE.md, HANDOFF.md, ...     Handoff entry, product spec, performance targets, acceptance checklist
-prototype/                   MusePot interactive reference implementation & 20 regression suites
+prototype/                   MusePot interactive reference implementation & 21 regression suites
 visual-spec/                 Dual-skin design tokens, pixel-grid rules, motion spec & SVG/JSON assets
 screenshots/                 Desktop, mobile, interaction & English reference screenshots
 skills/                      Built-in studio long-video rule pack (1.12.0, loaded server-side only)
@@ -114,4 +120,4 @@ Canvas: `F` Fit all or selection · `+` / `-` Zoom · `Delete` Remove selected �
 
 ## License
 
-[MIT](LICENSE) © 2026 chora
+[MIT](LICENSE) © 2026 chora666

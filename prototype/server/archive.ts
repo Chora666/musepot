@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createWriteStream, mkdtempSync, openAsBlob, renameSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream, mkdtempSync, openAsBlob, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -8,17 +9,26 @@ import type { FileRow } from '../shared/model.ts';
 import { FILES_DIR, get, newId } from './db.ts';
 import { exportAll, importAll } from './io.ts';
 
+async function fileDigest(file:string){
+  const hash=createHash('sha256');
+  for await(const chunk of createReadStream(file))hash.update(chunk);
+  return hash.digest('hex');
+}
+
 // 用序号作为包内路径，导入时只写入本机生成的文件名。
 export async function exportZip(res: ServerResponse) {
   const snapshot = exportAll(false);
   const files = snapshot.tables.files as FileRow[];
-  const manifest = JSON.stringify(snapshot);
-  if (Buffer.byteLength(manifest) > 200 * 1024 * 1024) {
-    throw Object.assign(new Error('备份清单过大，请停服后复制整个数据目录'), { status: 413 });
-  }
   const sources = files.map(f => join(FILES_DIR, f.path));
   for (const [i, source] of sources.entries()) {
     if (statSync(source).size !== files[i].size) throw new Error('附件大小不符：' + files[i].name);
+    const sha256=await fileDigest(source);
+    if(files[i].sha256&&files[i].sha256!==sha256)throw Error('附件校验失败：'+files[i].name);
+    files[i].sha256=sha256;
+  }
+  const manifest = JSON.stringify(snapshot);
+  if (Buffer.byteLength(manifest) > 200 * 1024 * 1024) {
+    throw Object.assign(new Error('备份清单过大，请停服后复制整个数据目录'), { status: 413 });
   }
   res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="musepot.zip"' });
   const zip = new ZipWriter(Writable.toWeb(res) as WritableStream, { level: 0, useWebWorkers: false });
@@ -50,10 +60,16 @@ export async function importZip(req: IncomingMessage) {
       for (const [i, f] of (dump.tables.files as FileRow[]).entries()) {
         const entry = entries.get('files/' + i);
         if (!entry || entry.directory || entry.uncompressedSize !== f.size || entry.compressionMethod !== 0) throw new Error('附件缺失或格式无效：' + f.name);
-        if (get('files', f.id)) continue;
+        const existing=get('files',f.id);
+        if(existing){
+          if(f.sha256&&await fileDigest(join(FILES_DIR,existing.path))!==f.sha256)throw Error('同编号附件内容不同：'+f.name);
+          continue;
+        }
         const path = newId();
         await entry.getData(Writable.toWeb(createWriteStream(join(tmp, path))) as WritableStream);
-        staged.push({ ...f, path });
+        const sha256=await fileDigest(join(tmp,path));
+        if(f.sha256&&f.sha256!==sha256)throw Error('附件校验失败：'+f.name);
+        staged.push({ ...f, path, sha256 });
       }
     } finally { await zip.close(); }
     for (const f of staged) {

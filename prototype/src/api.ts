@@ -45,8 +45,25 @@ async function request<T = unknown>(path: string, init: { method?: string; body?
 }
 
 // ---------- 极简查询缓存 ----------
-type Entry = { stale?: boolean; data?: unknown; error?: string; loading: boolean; subs: number };
+type Entry = { primed?:boolean; stale?: boolean; data?: unknown; error?: string; loading: boolean; subs: number };
 const cache = new Map<string, Entry>();
+// Seed the same cache as useQuery. No background writes or media downloads during launch.
+export async function warmStart(keys:string[],signal:AbortSignal) {
+  const results=await Promise.all(keys.map(async key=>{
+    try {return {key,data:await api(key,{signal})};}
+    catch(e){
+      // Missing/deleted deep links still need the normal page's back navigation.
+      if(e instanceof ApiError&&e.status===404&&key.split('/').length===5)return;
+      throw e;
+    }
+  }));
+  if(signal.aborted)return;
+  for(const entry of results)if(entry&&!cache.has(entry.key))
+    cache.set(entry.key,{data:entry.data,loading:false,subs:0,primed:true});
+}
+export function refreshProjects(){
+  if(!cache.get('/api/t/projects')?.primed)invalidate('/api/t/projects');
+}
 let version = 0;
 const listeners = new Set<() => void>();
 const emit = () => { version++; listeners.forEach((l) => l()); };
@@ -74,7 +91,7 @@ export function useQuery<T>(key: string | null): { data: T | undefined; error?: 
     if (!key) return;
     const e = cache.get(key);
     if (!e || e.data === undefined) void load(key);
-    const entry = cache.get(key)!; entry.subs++;
+    const entry = cache.get(key)!; entry.primed=false; entry.subs++;
     return () => { entry.subs--; };
   }, [key]);
   const e = key ? cache.get(key) : undefined;

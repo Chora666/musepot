@@ -19,7 +19,7 @@ import { CanvasVideo, useCanvasVideos } from '../CanvasVideo';
 import { useLocal } from '../ui';
 import { Dialog, Review, ShotRename, Versions, useTakes, shotUrl } from '../Takes';
 import { aspects, number, issue, type Spec } from '../../shared/studio';
-import { isMediaCard, canvasInputs, canvasMedia, connectionKind } from '../../shared/canvasInputs';
+import { isMediaCard, canvasInputs, canvasMedia, connectionKind, changedInputs } from '../../shared/canvasInputs';
 import { MUSE_DROP } from '../Muse';
 import { TextComposer } from '../NodeComposer';
 import { dismissHints, pushUndo, toast } from '../ui-store';
@@ -64,7 +64,7 @@ export function CanvasList() {
 type Drag =
   | { kind: 'pan'; right?: boolean; moved?: boolean; target?: string; edge?: string; sx: number; sy: number; vx: number; vy: number }
   | { kind: 'move'; id: string; sx: number; sy: number; start: Record<string, Box>; moved: boolean; videoToggle?: HTMLElement }
-  | { kind: 'resize'; id: string; sx: number; sy: number; start: Box }
+  | { kind: 'resize'; id: string; sx: number; sy: number; start: Box; original:{w:number;h:number} }
   | { kind: 'link'; side: number; edge?: CanvasEdge; from: string; hover?: string; sx: number; sy: number; x: number; y: number }
   | { kind: 'marquee'; x0: number; y0: number; x1: number; y1: number; add: boolean }
   | { kind: 'pinch'; d0: number; z0: number; wx: number; wy: number };
@@ -182,6 +182,7 @@ export function CanvasPage({ id }: { id: string }) {
       return n;
     });
   },[rawNodes,edges,media]);
+  const outdated=useMemo(()=>edges?changedInputs(cards,media,takes):new Set<string>(),[edges,cards,media,takes]);
   const cardInputs=useMemo(()=>new Map(cards.map(n=>[n.id,n.data.refs??[]])),[cards]);
 
   useEffect(() => {
@@ -749,7 +750,7 @@ export function CanvasPage({ id }: { id: string }) {
         }
       } else if (local[d.id]) {
         const { w, h } = local[d.id];
-        await run(db.patch('canvas_nodes', d.id, { w, h }, { silent: true }));
+        await run(db.patch('canvas_nodes', d.id, { w, h }, { silent: true, base:d.original }));
       }
       invalidate('/api/t/canvas_nodes');
       setLocal(current => current === local ? {} : current);
@@ -793,9 +794,18 @@ export function CanvasPage({ id }: { id: string }) {
     ];
     showMenu(e as React.MouseEvent, items);
   };
-  const activeTask=(id:string)=>takes.some(t=>t.node_id===id&&t.status==='running')||byId.get(id)?.data.status==='running';
+  const tasks=useMemo(()=>{
+    const latest=new Map<string,Take>(),active=new Map<string,Take>(),results=new Map<string,Take>();
+    for(const t of takes)if(t.node_id){
+      latest.set(t.node_id,t);
+      if(t.status==='running')active.set(t.node_id,t);
+      if(t.status==='done')results.set(t.id,t);
+    }
+    return {latest,active,results};
+  },[takes]);
+  const activeTask=(id:string)=>tasks.active.has(id)||byId.get(id)?.data.status==='running';
   const failedTask=(id:string)=>{
-    const task=takes.findLast(t=>t.node_id===id);
+    const task=tasks.latest.get(id);
     return task?.status==='failed'?task:undefined;
   };
   const nodeMenu = (n: CanvasNode): MenuItem[] => [
@@ -1089,7 +1099,7 @@ export function CanvasPage({ id }: { id: string }) {
             const shot=n.origin_key?.startsWith('shot:')?shots.find(s=>s.id===n.origin_key!.slice(5)):undefined;
             const shotLabel=sources?.[n.id]?.title?.split(' · ')[0]??'原镜';
             const output=media.available.get(n.id);
-            const ownResult=output?.take&&takes.some(t=>t.id===output.take&&t.node_id===n.id);
+            const ownResult=output?.take&&tasks.results.get(output.take)?.node_id===n.id;
             if(vp.zoom<.1)return (
               <div key={n.id} data-node={n.id} className={'node'+selectionClass(n.id)}
                 style={{left:n.x,top:n.y,width:n.w,height:n.h}}>
@@ -1114,7 +1124,9 @@ export function CanvasPage({ id }: { id: string }) {
                 onClick={()=>leaveCanvas(shotUrl(shot))}>
                 <Icon name="back" size={19}/>
               </button>}
-              {linked.has(n.id) && <span className="muted">{t('已连接')}</span>}{pendingSource(n, sources?.[n.id]) && <span style={{ color: 'var(--amber)' }}>{t('源稿有更新')}</span>}</div>
+              {pendingSource(n, sources?.[n.id]) ? <span style={{ color: 'var(--amber)' }}>{t('源稿有更新')}</span>:
+                outdated.has(n.id)?<span style={{color:'var(--amber)'}}>{t('上游已更新')}</span>:
+                linked.has(n.id) && <span className="muted">{t('已连接')}</span>}</div>
               {n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
                 output?.missing&&!activeTask(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
                 output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
@@ -1128,7 +1140,7 @@ export function CanvasPage({ id }: { id: string }) {
                   })()}
                   busy={!!drag}
                   revealed={revealedIds.has(n.id)}
-                  stage={takes.find(t=>t.node_id===n.id&&t.status==='running')?.stage} running={activeTask(n.id)} failed={!!failedTask(n.id)||n.data.status==='failed'}
+                  stage={tasks.active.get(n.id)?.stage} running={activeTask(n.id)} failed={!!failedTask(n.id)||n.data.status==='failed'}
                   edit={()=>{clearPanels();setSel(new Set([n.id]));setEditing(true);}}
                   onUploaded={()=>{const pt=worldToScreen(box.x+box.w/2,box.y+box.h/2);if(pt)fxRef.current?.spark(pt.x,pt.y,10);}}
                   retry={()=>runGen(n.id,undefined,failedTask(n.id))} watch={()=>setWatch(output?.take)}/>}
@@ -1142,7 +1154,7 @@ export function CanvasPage({ id }: { id: string }) {
                     wrap.current!.setPointerCapture(e.pointerId);
                     setDrag({kind:'link',side,from:n.id,sx:e.clientX,sy:e.clientY,...toWorld(e.clientX,e.clientY)});
                   }}/>)}
-              <div className="resize" onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); setDrag({ kind: 'resize', id: n.id, sx: e.clientX, sy: e.clientY, start: { x: n.x, y: n.y, w: n.w, h: n.h } }); }} />
+              <div className="resize" onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); setDrag({ kind: 'resize', id: n.id, sx: e.clientX, sy: e.clientY, original:{w:card.w,h:card.h}, start: { x: n.x, y: n.y, w: n.w, h: n.h } }); }} />
             </div>
           );})}
           {boxSelection&&<div className="marquee" style={{

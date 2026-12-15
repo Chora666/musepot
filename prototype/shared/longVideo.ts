@@ -15,6 +15,13 @@ export const clipSeconds=10;
 /** Muse §3：每次请求最多 6 次成功的视频调用，失败不计数，也不自动重试 */
 export const maxVideoCalls=6;
 
+export type Features=Partial<Record<'image'|'video'|'long-take'|'director'|'autoDuration'|'taskLookup',boolean>>;
+export function unavailable(features:Features|undefined, video:boolean, long:boolean, automatic:boolean, mode?:Options['mode']){
+  if(features?.[video?'video':'image']===false)return true;
+  return long&&((automatic&&features?.autoDuration===false)||(mode?features?.[mode]===false:
+    features?.['long-take']===false&&features?.director===false));
+}
+
 export type UsageKind='image'|'video'|'long';
 export type Quote={images:number;videos:number;retakes:number;maxClipSeconds:number;fee:string|null};
 export function defaultQuote(kind:UsageKind):Quote {

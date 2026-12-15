@@ -6,7 +6,7 @@ const suites = [
   ['tokens.mjs', '--test'], ['links.mjs'], ['v2.mjs'], ['continuity.mjs'], ['canvas-media.mjs'], ['canvas-safety.mjs'],
   ['pipeline.mjs', '--test'], ['canvas-interactions.mjs', '--test'], ['dual-ui.mjs', '--test'],
   ['flow.mjs', '--test'], ['direct-canvas.mjs', '--test'], ['inline-output.mjs', '--test'],
-  ['reverse-audit.mjs', '--test'], ['restore-pipeline.mjs'], ['long-video.mjs', '--test'], ['walkthrough.mjs', '--test'], ['pixel-grid.mjs', '--test'], ['i18n.mjs', '--test'], ['chat.mjs', '--test'], ['chat-gen.mjs', '--test'],
+  ['reverse-audit.mjs', '--test'], ['restore-pipeline.mjs'], ['long-video.mjs', '--test'], ['walkthrough.mjs', '--test'], ['pixel-grid.mjs', '--test'], ['i18n.mjs', '--test'], ['chat.mjs', '--test'], ['chat-gen.mjs', '--test'], ['lifecycle.mjs', '--test'],
 ];
 
 const only = process.argv.slice(2);

@@ -1,5 +1,11 @@
 // 键为界面中文原文，值为英文，按来源文件分组。新增 t()/tn() 文案时在这里补英文，prototype/tests/i18n.mjs 会检查缺词。值含「|」时为单数|复数。
 export const EN: Record<string, string> = {
+  "正在恢复画布…": "Restoring your canvas…",
+  "正在打开工作台…": "Opening your studio…",
+  "暂时无法打开工作台，请检查连接": "Couldn’t open the studio. Check your connection.",
+  "上游已更新": "Inputs changed",
+  "当前工作台不支持此生成方式": "This generation option is unavailable in this studio",
+  "（不可用）": " (unavailable)",
   // src/App.tsx
   "工作台": "Home",
   "项目": "Projects",

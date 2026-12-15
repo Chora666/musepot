@@ -29,11 +29,15 @@
 
 在自己的 Muse 旁聊附上仓库 ZIP 或 Muse 有权访问的固定版本链接，发送下面这段话。
 
-> 请仅依据本次提供的 MusePot 仓库和我的授权工作，不依赖旧对话。先读 MUSE.md 并回报第 0 轮核对结果，按 HANDOFF 的「原型复现顺序」提交截图与操作对照，先复现交互再接原生能力，按 V4 验证。按轮次在我的 Muse 新建仅我可见的「MusePot」。随工作台加载两套长视频规则并完成 LV1–LV20 零生成核查。产品用语与自检记录分开，界面不得出现演练开关或工程标签。从正式空库开始，保留其他空间。允许在不污染正式库的构建器临时副本使用虚构样本测试。安装授权不含生成、消费和公开分享权限。产品必须接通生产服务，另获本轮用量授权后才能实跑 T16。每次修复、优化、增加或删减功能，按 MUSE.md 逐项回传可复现的变更及仓库同步状态。按 MUSE.md「进度账本」在私有位置维护 MUSE-REPORT.json 工作副本，每完成一步追加记录，中断后从账本续做。能运行原型时用 npm run demo 启动参考原型，按 docs/simulation.md 对照。每轮先自检再推进，最后逐项执行 ACCEPTANCE.md，附证据和未测项。缺文件先说明，无法隔离就停止创建。
+> 请仅依据本次提供的 MusePot 仓库和我的授权工作，不依赖旧对话。先读 MUSE.md 和 IMPLEMENTATION-PRINCIPLES.md，核实版本清单并回报第 0 轮核对结果，按 HANDOFF 的「原型复现顺序」提交截图与操作对照，先复现交互再接原生能力，按 V4 验证。按轮次在我的 Muse 新建仅我可见的「MusePot」。随工作台加载两套长视频规则并完成 LV1–LV20 零生成核查。产品用语与自检记录分开，界面不得出现演练开关或工程标签。从正式空库开始，保留其他空间。允许在不污染正式库的构建器临时副本使用虚构样本测试。安装授权不含生成、消费和公开分享权限。产品必须接通生产服务，另获本轮用量授权后才能实跑 T16。每次修复、优化、增加或删减功能，按 MUSE.md 逐项回传可复现的变更及仓库同步状态。按 MUSE.md「进度账本」在私有位置维护 MUSE-REPORT.json 工作副本，每完成一步追加记录，中断后从账本续做。能运行原型时用 npm run demo 启动参考原型，按 docs/simulation.md 对照。每轮先自检再推进，最后逐项执行 ACCEPTANCE.md，附证据和未测项。未经我允许不开启更新检查或回访，不自动升级。缺文件先说明，无法隔离就停止创建。
+
+[实现原则](IMPLEMENTATION-PRINCIPLES.md) · [版本清单](version.json) · [更新记录](CHANGELOG.md) · [升级保护](UPGRADE.md)
+
+首次打开时，慢网显示[桌面](screenshots/desktop/startup.png)或[手机](screenshots/mobile/startup.png)启动画面，读取失败可重试。改动已用的连线参考时，画布提示「上游已更新」，已有结果保留。Muse 结合每段画面决定续拍方式。每日只读检查与一次回访可分别选择或关闭。更新须另行确认。手动使用 `node tools/check-update.mjs 已安装版本.json 候选版本.json` 比较两个本地文件，不访问网络。
 
 [执行入口](MUSE.md) · [产品规格](HANDOFF.md) · [性能要求](PERFORMANCE.md) · [交付前自检](ACCEPTANCE.md) · [模拟使用参考](docs/simulation.md) · [空白报告](MUSE-REPORT.json)
 
-链接需固定到同一版本，不能读取时改传 ZIP。不能解包时先传四份根目录 Markdown（MUSE、HANDOFF、PERFORMANCE、ACCEPTANCE）、docs/data-model.md、[生成接口的生产服务章节](docs/generation-api.md)、visual-spec 的规范和像素矩阵及完整的长视频规则包，或用同版单文件交接稿。截图按轮次补齐。不同渠道使用同一份自检表。无需提交个人备份、密钥或部署本地服务。生成能力以当前账号实测为准。
+链接需固定到同一版本，不能读取时改传 ZIP。不能解包时先传根目录 MUSE、IMPLEMENTATION-PRINCIPLES、HANDOFF、PERFORMANCE、ACCEPTANCE、UPGRADE、CHANGELOG 及 version.json、docs/data-model.md、[生成接口的生产服务章节](docs/generation-api.md)、visual-spec 的规范和像素矩阵及完整的长视频规则包，或用同版单文件交接稿。截图按轮次补齐。不同渠道使用同一份自检表。无需提交个人备份、密钥或部署本地服务。生成能力以当前账号实测为准。
 
 维护者按[仓库同步规则](AGENTS.md)逐项核对。初次安装按原规格复现即可，不要求获得仓库写权限。
 
@@ -116,4 +120,4 @@ docs/                        数据模型、生成接口、迁移说明、模拟
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 chora
+[MIT](LICENSE) © 2026 chora666

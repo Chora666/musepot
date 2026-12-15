@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { longFor, type Quote, type Options } from '../shared/longVideo';
+import { longFor, type Quote, type Features, type Options } from '../shared/longVideo';
 import './longVideo.css';
 
 export function usageLabel(q:Quote) {
@@ -21,14 +21,14 @@ export function OptionSwitch({label,on,change,disabled}:{label:string;on:boolean
     onClick={()=>change(!on)}>{t(label)}<i aria-hidden="true"/></button>;
 }
 
-export function LongVideo({value,change}:{value:Options;change:(v:Options)=>void}) {
+export function LongVideo({value,change,features}:{features?:Features;value:Options;change:(v:Options)=>void}) {
   const continuous=value.mode==='long-take';
   return <div className="lv">
       <b>{t('智能长视频 · 选择拍摄方式')}</b>
       <div className="lv-modes" role="radiogroup" aria-label={t('拍摄方式')}>{(['long-take','director'] as const).map(mode=>
-        <label key={mode}><input type="radio" name="shoot-mode" checked={mode===value.mode}
+        <label key={mode}><input type="radio" name="shoot-mode" disabled={features?.[mode]===false} checked={mode===value.mode}
           onChange={()=>change({...value,mode,allowAmbientGain:false})}/>
-          {t(mode==='long-take'?'一镜到底':'智能导演')}</label>)}</div>
+          {t(mode==='long-take'?'一镜到底':'智能导演')}{features?.[mode]===false&&t('（不可用）')}</label>)}</div>
       <p>{t(!value.mode?'请选择一种拍摄方式。':continuous?'保持同一视点，按动作衔接前后段。':'根据剧情安排镜头、机位和切点。')}</p>
       <OptionSwitch label="增强视觉一致性" on={value.enhanceConsistency} change={v=>change({...value,enhanceConsistency:v})}/>
       <OptionSwitch label="自动审片优化" on={value.autoOptimize} change={v=>change({...value,autoOptimize:v,allowAmbientGain:false})}/>

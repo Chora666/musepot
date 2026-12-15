@@ -7,7 +7,7 @@ import { api, ApiError, fileUrl, invalidate, useQuery } from './api';
 import { Icon, showMenu } from './ui';
 import { toast } from './ui-store';
 import { MusePotProgress, useMusePotTheme } from './MusePot';
-import { defaultOptions, type Quote } from '../shared/longVideo';
+import { unavailable, type Features, defaultOptions, type Quote } from '../shared/longVideo';
 import { OptionSwitch, usageLabel } from './LongVideo';
 import type { ChatMessage, ChatMode, Take } from '../shared/model';
 
@@ -58,10 +58,12 @@ function ConfirmCard({ m, user }: GenProps) {
   const files = refFiles(m, user);
   const n = p.segments ?? 1;
   const usage=useQuery<Quote>(unknown?null:'/api/usage/'+(p.long?'long':'video'));
+  const features=useQuery<{features?:Features}>(unknown?null:'/api/status').data?.features;
+  const blocked=unavailable(features,true,!!p.long,p.seconds==null,mode);
   const forget = () => { try { if (localStorage.getItem(receipt) === key) localStorage.removeItem(receipt); } catch { /* 本机存不下时只留在内存 */ } };
 
   async function confirm() {
-    if (busy || (!unknown && (!usage.data || (p.long && !mode)))) return;
+    if (busy || (!unknown && (blocked || !usage.data || (p.long && !mode)))) return;
     setBusy(true);
     let sent = false;
     try {
@@ -99,10 +101,11 @@ function ConfirmCard({ m, user }: GenProps) {
       {!unknown&&<span>{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</span>}
     </div>
     {p.long && <div className="muse-modes" role="radiogroup" aria-label={t('拍摄方式')}>
-      {(['long-take', 'director'] as const).map(k => <button key={k} role="radio" aria-checked={mode === k} disabled={unknown || busy}
+      {(['long-take', 'director'] as const).map(k => <button key={k} role="radio" aria-checked={mode === k} disabled={unknown || busy || features?.[k]===false}
         className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
-        <Icon name={k === 'long-take' ? 'video' : 'grid'} size={16} />{t(MODE_LABEL[k])}</button>)}
+        <Icon name={k === 'long-take' ? 'video' : 'grid'} size={16} />{t(MODE_LABEL[k])}{features?.[k]===false&&t('（不可用）')}</button>)}
     </div>}
+    {blocked&&!unknown&&<div role="alert">{t('当前工作台不支持此生成方式')}</div>}
     <div className="muse-gen-opts">
       {p.long && <>
         <OptionSwitch label="增强视觉一致性" on={consistency} change={setConsistency} disabled={unknown || busy} />
@@ -112,7 +115,7 @@ function ConfirmCard({ m, user }: GenProps) {
     </div>
     <div className="muse-gen-foot">
       {!unknown && <button className="btn ghost" disabled={busy} onClick={() => void cancel()}>{t('取消')}</button>}
-      <button className="btn primary" disabled={busy || (!unknown && (!usage.data || (p.long && !mode)))} onClick={() => void confirm()}>{t(unknown ? '核对状态' : '生成')}</button>
+      <button className="btn primary" disabled={busy || (!unknown && (blocked || !usage.data || (p.long && !mode)))} onClick={() => void confirm()}>{t(unknown ? '核对状态' : '生成')}</button>
     </div>
   </div>;
 }

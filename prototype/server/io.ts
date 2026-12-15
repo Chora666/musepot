@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { db, FILES_DIR, get, insert, list, tx, update } from './db.ts';
-import { saveFile } from './files.ts';
+import { digest, saveFile } from './files.ts';
 import { TABLES, type FileRow, type Take, type TableName } from '../shared/model.ts';
 import { BIBLE_SECTIONS, IDEA_CATEGORIES, OVERVIEW_FIELDS, SCRIPT_KINDS } from '../shared/labels.ts';
 import { EN } from '../shared/i18n-en.ts';
@@ -17,7 +17,12 @@ export function exportAll(withFiles: boolean) {
       throw Object.assign(new Error('JSON 将超过导入上限，请使用 ZIP 备份'), { status: 413 });
     }
   }
-  const files = withFiles ? list('files').map((f) => ({ id: f.id, name: f.name, mime: f.mime, base64: readFileSync(path.join(FILES_DIR, f.path)).toString('base64') })) : [];
+  const files = withFiles ? (tables.files as FileRow[]).map(f=>{
+    const data=readFileSync(path.join(FILES_DIR,f.path)),sha256=digest(data);
+    if(f.size!==data.length||(f.sha256&&f.sha256!==sha256))throw Error('附件校验失败：'+f.name);
+    f.sha256=sha256;
+    return {id:f.id,name:f.name,mime:f.mime,base64:data.toString('base64')};
+  }) : [];
   return { format: 'musepot', version: 1, exported_at: new Date().toISOString(), tables, files };
 }
 
@@ -26,7 +31,8 @@ function recoverResult(done:Take) {
   const prior=get('takes',done.id);
   if(!prior||prior.deleted_at||prior.status!=='failed'||prior.file||prior.output_id||
     prior.node_id!==done.node_id||prior.canvas_id!==done.canvas_id||prior.shot_id!==done.shot_id||
-    !isDeepStrictEqual(prior.spec,done.spec))return;
+    prior.chat_id!==done.chat_id||!isDeepStrictEqual(prior.spec,done.spec)||
+    !isDeepStrictEqual(prior.options??null,done.options??null))return;
   for(const id of [done.file,done.poster]){
     const f=id&&get('files',id);
     if(!f||f.deleted_at||!existsSync(path.join(FILES_DIR,f.path)))return;
@@ -38,7 +44,9 @@ function recoverResult(done:Take) {
     if(done.output_id&&(!out||out.deleted_at||out.canvas_id!==src.canvas_id||
       out.data.sourceTaskId!==done.id||out.data.file!==done.file))return;
   }
-  update('takes',done.id,{status:'done',file:done.file,poster:done.poster,output_id:done.output_id});
+  if(done.delivery&&get('files',done.file)?.sha256!==done.delivery.sha256)return;
+  update('takes',done.id,{status:'done',stage:'已完成',file:done.file,poster:done.poster,output_id:done.output_id,
+    expected:done.expected,actual_seconds:done.actual_seconds,delivery:done.delivery,checkpoint:done.checkpoint});
 }
 
 export function importAll(dump: { format?: string; tables?: Record<string, Record<string, unknown>[]>; files?: { id: string; name: string; mime: string; base64: string }[] }, staged: FileRow[] = []) {
@@ -50,9 +58,19 @@ export function importAll(dump: { format?: string; tables?: Record<string, Recor
       insert('files', { ...f });
       counts.files = (counts.files ?? 0) + 1;
     }
+    const manifests=new Map((dump.tables!.files??[]).map(f=>[f.id,f]));
     for (const f of dump.files ?? []) {
-      if (get('files', f.id)) continue;
-      const row = saveFile(Buffer.from(f.base64, 'base64'), f.name, f.mime);
+      const expected=manifests.get(f.id);
+      const data=Buffer.from(f.base64,'base64');
+      if(expected?.sha256 && (expected.sha256!==digest(data)||expected.size!==data.length))
+        throw Object.assign(Error('附件校验失败：'+f.name),{status:400});
+      const existing=get('files',f.id);
+      if(existing){
+        if(expected?.sha256&&digest(readFileSync(path.join(FILES_DIR,existing.path)))!==expected.sha256)
+          throw Object.assign(Error('同编号附件内容不同：'+f.name),{status:409});
+        continue;
+      }
+      const row = saveFile(data, f.name, f.mime);
       db.prepare('UPDATE files SET id = ? WHERE id = ?').run(f.id, row.id);
       counts.files = (counts.files ?? 0) + 1;
     }

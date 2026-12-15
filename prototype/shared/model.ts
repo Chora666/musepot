@@ -19,8 +19,8 @@ export const TABLES = {
   canvas_nodes: { canvas_id: 'text', type: 'text', x: 'real', y: 'real', w: 'real', h: 'real', title: 'text', data: 'json', origin_key: 'text', source_snapshot: 'json' },
   canvas_edges: { canvas_id: 'text', from_id: 'text', to_id: 'text', kind: 'text', ord: 'int', reference: 'json' },
   gen_tasks: { canvas_id: 'text', node_id: 'text', mode: 'text', status: 'text', input: 'json', error: 'text', attempts: 'int', provider: 'text', result_node_ids: 'json' },
-  takes: { from_shot: 'bool', shot_id: 'text', node_id: 'text', chat_id: 'text', canvas_id: 'text', output_id: 'text', file: 'text', poster: 'text', spec: 'json', status: 'text', options: 'json', stage: 'text', delivery: 'json', actual_seconds: 'real', expected: 'json' },
-  files: { name: 'text', mime: 'text', size: 'int', path: 'text' },
+  takes: { from_shot: 'bool', shot_id: 'text', node_id: 'text', chat_id: 'text', canvas_id: 'text', output_id: 'text', file: 'text', poster: 'text', spec: 'json', status: 'text', options: 'json', stage: 'text', delivery: 'json', actual_seconds: 'real', expected: 'json', checkpoint: 'json' },
+  files: { name: 'text', mime: 'text', size: 'int', path: 'text', sha256: 'text' },
   // 侧栏 Muse 对话：对话不按画布分开；消息里的引用是发送时的快照
   conversations: { title: 'text', mode: 'text' },
   messages: { conversation_id: 'text', role: 'text', text: 'text', refs: 'json', status: 'text', stage: 'text', task_id: 'text', request_id: 'text', reply_to: 'text', reply: 'json', applied: 'json', error: 'text' },
@@ -65,13 +65,14 @@ export type SourceFields = { plan?:ShotPlan; title: string; text?: string; promp
 export interface CanvasNode extends Base { fileMissing?:boolean; canvas_id: string; type: 'text' | 'image' | 'video' | 'generate' | 'whitebox'; x: number; y: number; w: number; h: number; title: string; data: NodeData; origin_key: string | null; source_snapshot: Partial<SourceFields> | null }
 export interface CanvasEdge extends Base { canvas_id: string; from_id: string; to_id: string; kind: 'ref' | 'first' | 'last'; ord: number; reference?: import('./studio').Ref }
 export interface GenTask extends Base { canvas_id: string; node_id: string; mode: string; status: 'queued' | 'running' | 'succeeded' | 'failed'; input: GenInput; error: string | null; attempts: number; provider: string; result_node_ids: string[] }
-export interface FileRow extends Base { name: string; mime: string; size: number; path: string }
+export interface FileRow extends Base { name: string; mime: string; size: number; path: string; sha256?: string | null }
 
 export interface Take extends Base {
   from_shot?:boolean;
   options?: import('./longVideo').Options;
   stage?: string;
   actual_seconds?:number|null;
+  checkpoint?:{stage:string;at:number;artifacts:string[]};
   expected?:{seconds:number;targetFrames:number;fps:number;version:string;requiredEvents:string[]};
   delivery?: {seconds:number; frames:number; sha256:string; version:string; revision:string|number};
   fileMissing?:boolean;

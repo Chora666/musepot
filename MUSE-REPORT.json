@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "target": "",
   "build": "",
   "effective": false,
@@ -473,6 +473,160 @@
       "warmRequests": null
     },
     {
+      "id": "P7",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "nodeCount": null,
+      "originalRequests": null,
+      "moveWrites": null,
+      "panFps": [],
+      "pinchFps": [],
+      "dragFps": [],
+      "shortestRunSec": null,
+      "longestPauseMs": null
+    },
+    {
+      "id": "P8",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "nodeCount": null,
+      "minFps": null,
+      "longestPauseMs": null,
+      "mitigation": "",
+      "dataIntact": false
+    },
+    {
+      "id": "F8",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "dependenciesVerified": false,
+      "preserved": false,
+      "dispatchCount": null
+    },
+    {
+      "id": "I1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "capabilityEvidence": ""
+    },
+    {
+      "id": "I2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "revision": "",
+      "schema": null,
+      "skillVersion": ""
+    },
+    {
+      "id": "I3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "guideReady": false
+    },
+    {
+      "id": "I4",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "choice": "",
+      "consent": false,
+      "receipt": "",
+      "nextAt": "",
+      "cancellable": false
+    },
+    {
+      "id": "I5",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "choice": "",
+      "consent": false,
+      "receipt": "",
+      "nextAt": "",
+      "cancellable": false,
+      "once": false
+    },
+    {
+      "id": "L1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "hostMs": null,
+      "studioMs": null,
+      "interactiveMs": null
+    },
+    {
+      "id": "L2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "phoneVerified": false,
+      "hostMs": null,
+      "studioMs": null,
+      "interactiveMs": null,
+      "warmReady": false
+    },
+    {
+      "id": "L3",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "retryVerified": false,
+      "reducedMotionVerified": false
+    },
+    {
+      "id": "U1",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "compareVerified": false,
+      "consentVerified": false
+    },
+    {
+      "id": "U2",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证",
+      "backupVerified": false,
+      "rollbackVerified": false,
+      "dataIntact": false
+    },
+    {
       "id": "LV1",
       "status": "未测",
       "environment": "",
@@ -701,6 +855,22 @@
       "controlEvidence": ""
     },
     {
+      "id": "desktop/startup.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/upstream.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/home.png",
       "status": "未测",
       "environment": "",
@@ -918,6 +1088,22 @@
       "modeVisible": false,
       "durationVisible": false,
       "confirmationVisible": false
+    },
+    {
+      "id": "mobile/startup.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/upstream.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
     },
     {
       "id": "mobile/home.png",

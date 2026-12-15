@@ -1,5 +1,9 @@
 # 数据模型
 
+结构 2 增加可空的 files.sha256 与 takes.checkpoint。旧行无摘要保持可读，备份时按原件计算。新文件按字节、类型和摘要核实后可引用已有物理文件，保留独立 ID 与名称。软删除不清理共享原件，后续物理回收前必须核对在用记录、历史和回收站。事务回滚只清理本次新建的文件。ZIP 流式计算摘要，JSON 与 ZIP 合并均检查同 ID 冲突。格式 1 继续兼容旧备份。导入结果不覆盖当前编辑，匹配历史失败任务时保留同源、同选项的实测秒数及交付记录。
+
+checkpoint 记录最后已核实的 stage、at 和 artifacts（任务内不透明素材编号）。中断待核对不抹除，未知结果不重发。备份导入没有原执行者，不凭编号自动接管。连线依赖按已显示结果的 spec.refs 中 sourceId、文字、文件和版本重算，不写回连线，循环只访问一次。
+
 takes.actual_seconds 为 MP4 视频流实测秒数。spec.seconds 只记目标。旧行空值不从目标回填。长视频制作前保存 expected（seconds、targetFrames、fps、version、requiredEvents），沿用 options 里的模式与优化开关。恢复时核对冻结值与交付文件，资料缺失不得放行。仅在宿主私有存储保留授权和原生任务映射，禁止把凭据放进任务或导出包。
 
 MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动时按它建表，新增字段会自动 `ALTER TABLE` 补列。

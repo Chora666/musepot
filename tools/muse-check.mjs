@@ -9,7 +9,7 @@ const read = file => readFileSync(join(root, file), 'utf8').trim();
 const docs = ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md', 'docs/generation-api.md', 'docs/simulation.md'];
 for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL-SPEC.md','MOTION-SPEC.md','COMPONENT-RECIPES.md','assets/musepot-logo-grid.json','assets/musepot-mascot-grid.json','assets/pixel-icons-grid.json','assets/ascii-ramps-and-luts.json'])
   docs.push('visual-spec/' + name);
-docs.push('tools/pixel-audit.js');
+docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 docs.push('skills/manifest.json');
 const parts = docs.map(read);
 if(!parts[5].includes('### 交互与后台对照')||parts[5].includes('## 本机 Webhook 接口'))throw Error('生成接口交接章节不完整');
@@ -26,6 +26,11 @@ if(JSON.parse(read('package.json')).version!==version||JSON.parse(read('prototyp
 for(const doc of [parts[0],parts[1],parts[3],parts[5],read('docs/architecture.md')]){
   if(/「智能长视频」，缺省关闭|超过 10 秒至 60 秒|开关默认关闭/.test(doc))throw Error('长视频开关或时长规则冲突');
 }
+const release=JSON.parse(read('version.json'));
+if(release.product!=='MusePot'||release.revision!==version||release.displayVersion!=='V1.0'||
+   release.skillVersion!==manifest.version||release.author!=='chora666'||!read('CHANGELOG.md').includes('## '+version+' ·')||
+   !['package.json','prototype/package.json'].every(f=>JSON.parse(read(f)).author===release.author))
+  throw Error('安装清单、作者或更新说明与交接版本不一致');
 const checklist = parts[3];
 const names = label => checklist.split(label + '：')[1].split('\n')[0].split(' ');
 const images = ['desktop', 'mobile', 'interactions'].flatMap(dir =>
@@ -34,9 +39,11 @@ const images = ['desktop', 'mobile', 'interactions'].flatMap(dir =>
   .concat(checklist.includes('英文清单：') ? ['en/desktop', 'en/mobile'].flatMap(dir => names('英文清单').map(name => dir + '/' + name + '.png')) : []);
 const files = readdirSync(join(root, 'screenshots'), { recursive: true }).filter(f => f.endsWith('.png'));
 if (images.length !== files.length || files.some(f => !images.includes(f))) throw Error('截图与验收清单不一致');
-const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSP]\d+) \|/gm)]
+const ids = [...(parts[1] + '\n' + checklist).matchAll(/^\| ([TFVSPILU]\d+) \|/gm)]
   .flatMap(([, id]) => id === 'T10' ? ['T10-image', 'T10-video'] : [id]).concat(longVideo, images);
 if (new Set(ids).size !== ids.length) throw Error('重复编号');
+const lifecycle=['F8','I1','I2','I3','I4','I5','L1','L2','L3','U1','U2','P7','P8'];
+if(!lifecycle.every(id=>ids.includes(id)))throw Error('安装与维护验收项缺失');
 const rounds = [...parts[0].matchAll(/^###? 第 (\d+) 轮 · (.+)$/gm)].map(([, n, name]) =>
   ({ round: Number(n), name, build: '', records: '', evidence: '', next: '', repoSync: '', changes: '', commit: '' }));
 if (rounds.map(r => r.round).join() !== '0,1,2,3,4') throw Error('分轮顺序不完整');
@@ -49,7 +56,7 @@ const steps = rounds.flatMap(({ round }) => {
 if (steps.join() !== '0,1,2,3.1,3.2,3.3,4') throw Error('分步顺序不完整');
 const results = ['通过', '失败', '未测', '平台受限', '进行中'];
 
-const phoneChecks = new Set(['P1', 'P2', 'P3', 'P6', 'V3']);
+const phoneChecks = new Set(['P1', 'P2', 'P3', 'P6', 'V3','P7','P8','L1','L2']);
 const evidenceChecks = ['LV7', 'LV8', 'LV9', 'LV10', 'LV11', 'LV12', 'LV13', 'LV14', 'LV15', 'LV16', 'LV17', 'LV18', 'LV19', 'LV20'];
 function blank(id) {
   const item = { id, status: '未测', environment: '', observed: '', evidence: '', followUp: '待验证' };
@@ -73,7 +80,18 @@ function blank(id) {
   if (phoneChecks.has(id)) item.phoneVerified = false;
   if (id === 'P6') Object.assign(item, { fileBytes: null, coldReadyMs: null, coldRequests: null, warmRequests: null });
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
-  if (id === 'P3') Object.assign(item, { panFps: [], pinchFps: [], dragFps: [], shortestRunSec: null, longestPauseMs: null });
+  if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
+  if (id==='I1') item.capabilityEvidence='';
+  if (id==='I2') Object.assign(item,{revision:'',schema:null,skillVersion:''});
+  if (id==='I3') item.guideReady=false;
+  if (id==='I4'||id==='I5') Object.assign(item,{choice:'',consent:false,receipt:'',nextAt:'',cancellable:false,...(id==='I5'?{once:false}:{})});
+  if (id==='L1'||id==='L2') Object.assign(item,{hostMs:null,studioMs:null,interactiveMs:null,...(id==='L2'?{warmReady:false}:{})});
+  if (id==='L3') Object.assign(item,{retryVerified:false,reducedMotionVerified:false});
+  if (id==='U1') Object.assign(item,{compareVerified:false,consentVerified:false});
+  if (id==='U2') Object.assign(item,{backupVerified:false,rollbackVerified:false,dataIntact:false});
+  if (id==='P7') Object.assign(item,{nodeCount:null,originalRequests:null,moveWrites:null});
+  if (id==='P8') Object.assign(item,{nodeCount:null,minFps:null,longestPauseMs:null,mitigation:'',dataIntact:false});
+  if (id === 'P3'||id==='P7') Object.assign(item, { panFps: [], pinchFps: [], dragFps: [], shortestRunSec: null, longestPauseMs: null });
   return item;
 }
 
@@ -91,7 +109,12 @@ function performanceOK(row) {
     number(row.coldReadyMs) && row.coldReadyMs > 0 && Number.isSafeInteger(row.coldRequests) &&
     row.coldRequests > 0 && row.warmRequests === 0;
   const samples = (xs, count) => Array.isArray(xs) && xs.length >= count && xs.every(x => number(x) && x > 0);
-  if (row.id === 'P3') {
+  if(row.id==='L1'||row.id==='L2')return number(row.hostMs)&&number(row.studioMs)&&row.studioMs>0&&
+    number(row.interactiveMs)&&Math.abs(row.interactiveMs-row.hostMs-row.studioMs)<=2&&(row.id!=='L2'||row.warmReady===true);
+  if(row.id==='P8')return Number.isSafeInteger(row.nodeCount)&&row.nodeCount>=100&&number(row.minFps)&&
+    number(row.longestPauseMs)&&filled(row.mitigation)&&row.dataIntact===true;
+  if(row.id==='P7'&&(!Number.isSafeInteger(row.nodeCount)||row.nodeCount<50||row.originalRequests!==0||row.moveWrites!==0))return false;
+  if (row.id === 'P3'||row.id==='P7') {
     return number(row.shortestRunSec) && row.shortestRunSec >= 5 &&
       number(row.longestPauseMs) && row.longestPauseMs <= 100 &&
       [row.panFps, row.pinchFps, row.dragFps].every(xs => samples(xs, 3) && median(xs) >= 58);
@@ -128,6 +151,19 @@ function check(report) {
     counts[status]++;
     if (status !== '未测' && ![environment, observed, evidence].every(filled)) problems.push('缺少实测证据 ' + id);
     if (status === '通过' && filled(environment) && !performanceOK(row)) problems.push('无真机数据、样本不足或未达标 ' + id);
+    if(id==='F8'&&row.dispatchCount>0)problems.push('上游更改触发生成');
+    if((id==='I4'||id==='I5')&&(row.choice==='scheduled'||filled(row.receipt)||filled(row.nextAt))&&
+      (row.choice!=='scheduled'||row.consent!==true||!filled(row.receipt)||!filled(row.nextAt)||
+       !/(Z|[+-]\d\d:\d\d)$/.test(row.nextAt)||!Number.isFinite(Date.parse(row.nextAt))||row.cancellable!==true||
+       (id==='I5'&&row.once!==true)))problems.push('缺少提醒授权或有效回执 '+id);
+    if(status==='通过'){
+      const required={F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
+        U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
+      if(required[id]?.some(key=>row[key]!==true)||(id==='F8'&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
+      if(id==='I1'&&!filled(row.capabilityEvidence))problems.push('未核实能力');
+      if(id==='I2'&&(row.revision!==version||row.schema!==release.schema||row.skillVersion!==manifest.version))problems.push('安装版本不符');
+      if((id==='I4'||id==='I5')&&!['disabled','scheduled',...(id==='I4'?['manual']:[])].includes(row.choice))problems.push('未核实维护方式 '+id);
+    }
     if (longVideo.includes(id) && (row.dispatchCount > 0 || (status === '通过' &&
         (row.skillVersion !== manifest.version || row.dispatchCount !== 0)))) problems.push('长视频规则版本或零派发证据错误 ' + id);
     if (status === '通过' && evidenceChecks.includes(id) &&

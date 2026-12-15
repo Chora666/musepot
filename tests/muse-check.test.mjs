@@ -10,22 +10,22 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = arg => spawnSync(process.execPath, ['tools/muse-check.mjs', arg], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、65 张图与离线报告逐项一致', () => {
+test('交接文档、编号、69 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
-  for (const name of ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
+  for (const name of ['MUSE.md','version.json','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
     assert.ok(bundle.stdout.includes(readFileSync(join(root, name), 'utf8').trim()));
   const production = readFileSync(join(root, 'docs/generation-api.md'), 'utf8').split('## 本机 Webhook 接口')[0].trim();
   assert.ok(bundle.stdout.includes(production));
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 127);
+  assert.equal(report.checks.length, 144);
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 65);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 69);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -60,7 +60,18 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
-    if (row.id === 'P3') Object.assign(row, { panFps: [58, 60, 59], pinchFps: [59, 58, 57], dragFps: [60, 59, 59], shortestRunSec: 5, longestPauseMs: 100 });
+    if(row.id==='F8')Object.assign(row,{dependenciesVerified:true,preserved:true,dispatchCount:0});
+    if(row.id==='I1')row.capabilityEvidence='tool reply';
+    if(row.id==='I2')Object.assign(row,{revision:fixture.version,schema:2,skillVersion:'1.12.0'});
+    if(row.id==='I3')row.guideReady=true;
+    if(row.id==='I4'||row.id==='I5')row.choice='disabled';
+    if(row.id==='L1'||row.id==='L2')Object.assign(row,{hostMs:300,studioMs:50,interactiveMs:350,warmReady:true});
+    if(row.id==='L3')Object.assign(row,{retryVerified:true,reducedMotionVerified:true});
+    if(row.id==='U1')Object.assign(row,{compareVerified:true,consentVerified:true});
+    if(row.id==='U2')Object.assign(row,{backupVerified:true,rollbackVerified:true,dataIntact:true});
+    if(row.id==='P7')Object.assign(row,{nodeCount:50,originalRequests:0,moveWrites:0});
+    if(row.id==='P8')Object.assign(row,{nodeCount:100,minFps:48,longestPauseMs:67,mitigation:'reduce fx',dataIntact:true});
+    if (row.id === 'P3'||row.id==='P7') Object.assign(row, { panFps: [58, 60, 59], pinchFps: [59, 58, 57], dragFps: [60, 59, 59], shortestRunSec: 5, longestPauseMs: 100 });
     if (row.id === 'P6') Object.assign(row, { fileBytes: 8135209, coldReadyMs: 18000, coldRequests: 64, warmRequests: 0 });
   }
   function verify(expected, mutate = () => {}) {
@@ -71,6 +82,13 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  const reminder={choice:'scheduled',consent:true,receipt:'receipt-1',nextAt:'2026-12-18T10:00:00+01:00',once:true,cancellable:true};
+  verify(0,(_,row)=>Object.assign(row('I5'),reminder));
+  verify(1,(_,row)=>Object.assign(row('I4'),reminder,{consent:false}));
+  verify(1,(_,row)=>Object.assign(row('I5'),reminder,{once:false}));
+  for(const [id,key,value] of [['L1','interactiveMs',0],['I2','revision','1.0.0'],['F8','dispatchCount',1],
+    ['P7','nodeCount',49],['P7','originalRequests',1],['P8','phoneVerified',false],['U2','rollbackVerified',false]])
+    verify(1,(_,row)=>{row(id)[key]=value;});
   for (const field of ['authorized','nativeTask','singleConfirmation','reviewVerified','mediaVerified','writebackVerified','segments','targetFrames','actualFrames'])
     verify(1, (_, row) => { delete row('T16')[field]; });
   verify(1, (_, row) => { row('T16').actualFrames=479; });

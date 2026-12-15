@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import type { Project, ResumePoint } from '../shared/model';
-import { invalidate } from './api';
+import { refreshProjects } from './api';
 import { revealCaret } from './mobile';
 import { tParts } from './i18n';
 
@@ -65,7 +65,7 @@ const flushPositions = () => timers.forEach((_, id) => flushPosition(id));
 window.addEventListener('pagehide', flushPositions);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushPositions(); });
 export function useRecentProjects() {
-  useLayoutEffect(() => { invalidate('/api/t/projects'); }, []);
+  useLayoutEffect(refreshProjects, []);
 }
 
 export function useProjectPosition(project: Project | undefined, tab: string, query: URLSearchParams) {

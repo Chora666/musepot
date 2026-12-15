@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { TABLES, type TableName, type RowMap, type ColType } from '../shared/model.ts';
@@ -26,6 +26,7 @@ for (const [name, cols] of Object.entries(TABLES)) {
   for (const [c, t] of Object.entries(cols)) if (!have.has(c)) db.exec(`ALTER TABLE ${name} ADD COLUMN "${c}" ${SQL_TYPE[t as ColType]}`);
   for (const c of Object.keys(cols)) if (c.endsWith('_id')) db.exec(`CREATE INDEX IF NOT EXISTS ix_${name}_${c} ON ${name}("${c}")`);
 }
+db.exec('CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files(sha256)');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_node_origin ON canvas_nodes(canvas_id, origin_key) WHERE origin_key IS NOT NULL AND deleted_at IS NULL');
 
 const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
@@ -154,15 +155,24 @@ export function restore(table: TableName, id: string) {
   return get(table, id);
 }
 
+// saveFile only registers new, exclusively created paths. Nested savepoints inherit them.
+let pendingFiles:string[]|undefined;
+export function trackNewFile(file:string){ pendingFiles?.push(file); }
+
 export function tx<R>(fn: () => R): R {
   // 一次画布操作可包含多个已有的回收、恢复事务。SQLite 总是匹配最近的同名保存点。
   db.exec('SAVEPOINT musepot_tx');
+  const parent=pendingFiles;
+  const files:string[]=[];
+  pendingFiles=files;
   try {
     const result = fn();
     db.exec('RELEASE musepot_tx');
+    if(parent)for(const path of files)parent.push(path);
     return result;
   } catch (e) {
     db.exec('ROLLBACK TO musepot_tx; RELEASE musepot_tx');
+    for(const file of files)rmSync(file,{force:true});
     throw e;
-  }
+  } finally {pendingFiles=parent;}
 }

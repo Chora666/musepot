@@ -6,6 +6,12 @@
     <meta name="theme-color" content="#F3EEE3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>
+      try {
+        const theme = localStorage.getItem('musepot-skin') ?? localStorage.getItem('potshot-skin');
+        if (theme === '"darkroom"') document.documentElement.dataset.musepot = 'darkroom';
+      } catch {}
+    </script>
     <title>MusePot</title>
     <meta name="apple-mobile-web-app-title" content="MusePot" />
     <meta name="application-name" content="MusePot" />
