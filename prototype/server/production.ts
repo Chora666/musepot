@@ -38,8 +38,8 @@ export interface ProductionHost {
   associate?(input:import('./associations.ts').AssociationInput,signal:AbortSignal):Promise<import('./associations.ts').AssociationDecision>;
   /** 侧栏 Muse 对话：问答与委托按可用能力分流，只回文字、候选和可选的生成提议；对话本身不派发媒体生成。见 docs/generation-api.md「侧栏对话」 */
   summarize?:import('./chatMemory.ts').Summarize;
-  answer?(input:ChatInput):Promise<ChatReply>;
-  chat?(input:ChatInput,progress:(stage:ChatStage)=>void,read?:import('./workspaceAgent.ts').ReadAgent):Promise<ChatReply>;
+  answer?(input:ChatInput,attachment?:ReadAttachment):Promise<ChatReply>;
+  chat?(input:ChatInput,progress:(stage:ChatStage)=>void,read?:import('./workspaceAgent.ts').ReadAgent,attachment?:ReadAttachment):Promise<ChatReply>;
   /** 只查原任务，不重新派发。未知任务返回 null */
   chatStatus?(taskId:string):Promise<{status:'running';stage?:ChatStage}|{status:'done';reply:ChatReply}|{status:'failed'}|null>;
 }
@@ -49,6 +49,7 @@ export type ChatStage=typeof chatStages[number];
 export type ChatReply={plan?:import('../shared/workspaceAgent.ts').AgentPlan;target?:import('../shared/workspaceAgent.ts').Target;edit?:import('../shared/editing.ts').EditProposal;text:string;candidates:{label:string;text:string}[];
   proposal?:{prompt:string;seconds:number|null;aspect:string;refs:number[]}};
 /** 委托内容顺序：可信控制信息 → 规则正文 → 创作数据 */
+export type ReadAttachment=(id:string)=>AsyncIterable<Uint8Array>;
 export type ChatInput={
   agent?: ReturnType<typeof import('./workspaceAgent.ts').instruction>;
   control:{requestId:string;taskId:string;conversationId:string;mode:import('../shared/model.ts').ChatMode;writeBack:'candidates'};

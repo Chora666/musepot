@@ -15,7 +15,7 @@ test('交接文档、编号、141 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
-  for (const name of ['MUSE.md','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
+  for (const name of ['MUSE.md','tools/install-plan.mjs','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
     assert.ok(bundle.stdout.includes(readFileSync(join(root, name), 'utf8').trim()));
   const production = readFileSync(join(root, 'docs/generation-api.md'), 'utf8').split('## 本机 Webhook 接口')[0].trim();
   assert.ok(bundle.stdout.includes(production));
@@ -52,7 +52,7 @@ test('交接文档、编号、141 张图与离线报告逐项一致', () => {
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
-  assert.equal(byId.size,88);
+  assert.equal(byId.size,89);
   assert.equal(byId.size,report.features.length);
   assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
   const link = JSON.parse(run('--feature','MP-019').stdout);
@@ -63,10 +63,12 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(link.checks,['T14','F4','desktop/connections.png','mobile/connections.png']);
   assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
   assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
-  assert.deepEqual([...byId.keys()].sort(),Array.from({length:88},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:89},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
   assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
   assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
   assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
+  assert.deepEqual(JSON.parse(run('--feature','MP-089').stdout).backendCases,['B01','B07']);
+  assert.deepEqual(byId.get('MP-089').checks,byId.get('MP-084').checks);
   for(const id of ['MP-086','MP-087'])assert.ok(byId.get(id).checks.includes('F26'));
   assert.ok(byId.get('MP-082').checks.includes('F18'));
   assert.ok(byId.get('MP-081').checks.includes('F17'));
@@ -108,7 +110,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'S4') Object.assign(row,{limitsVerified:true,rollbackVerified:true,recoveryVerified:true});
     if (row.id.endsWith('/muse-gen.png')) Object.assign(row,{modeVisible:true,durationVisible:true,confirmationVisible:true});
     if ('desktopEvidence' in row) Object.assign(row,{desktopEvidence:'desktop/'+row.id,mobileEvidence:'mobile/'+row.id,dispatchCount:0});
-    if (row.id === 'T17') Object.assign(row, { agentEvidence:Object.fromEntries(Array.from({length:13},(_,i)=>[i<8?'GA'+(i+1):'T0'+(i-7),'agent/run/'+i])), dispatchCount: 0, queueVerified: true, snapshotVerified: true, applyVerified: true, checkVerified: true });
+    if (row.id === 'T17') Object.assign(row, { agentEvidence:Object.fromEntries(Array.from({length:13},(_,i)=>[i<8?'GA'+(i+1):'T0'+(i-7),'agent/run/'+i])), dispatchCount: 0, queueVerified: true, uploadVerified: true, snapshotVerified: true, applyVerified: true, checkVerified: true });
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
@@ -123,7 +125,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if(row.id==='F11')Object.assign(row,{backgroundVerified:true,recutVerified:true,replayVerified:true,revisionEvidence:'A → B'});
     if(row.id==='F9')Object.assign(row,{catalogVerified:true,coverVerified:true,sharedFilesIntact:true,controlsVerified:true});
     if(row.id==='F8')Object.assign(row,{dependenciesVerified:true,preserved:true,dispatchCount:0});
-    if(row.id==='I1')Object.assign(row,{capabilityEvidence:'tool reply',installRoute:'main-created',handoffEvidence:'one private chat acknowledged'});
+    if(row.id==='I1')Object.assign(row,{preparation:{mode:'standard'},preparationEvidence:'no workers',singleWriterVerified:true,capabilityEvidence:'tool reply',installRoute:'main-created',handoffEvidence:'one private chat acknowledged'});
     if(row.id==='I2')Object.assign(row,{revision:fixture.version,schema:2,skillVersion:'1.12.0'});
     if(row.id==='I3')row.guideReady=true;
     if(row.id==='I4'||row.id==='I5')row.choice='disabled';
@@ -174,6 +176,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(2,r=>{r.features[2].blocked='缺能力，待核实';});
   const partial = structuredClone(fixture);
   partial.progress.length=4;
+  partial.checks.find(c=>c.id==='I1').preparation={mode:'fallback'};
   partial.rounds.splice(2,3,...JSON.parse(template).rounds.slice(2));
   writeFileSync(file,JSON.stringify(partial));
   const resume=run('--resume',file);
@@ -190,6 +193,10 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(0,(_,row)=>Object.assign(row('I5'),reminder));
   verify(1,(_,row)=>Object.assign(row('I4'),reminder,{consent:false}));
   verify(1,(_,row)=>Object.assign(row('I5'),reminder,{once:false}));
+  verify(0,(_,row)=>{row('I1').preparation={mode:'fallback'};});
+  for(const preparation of [null,{mode:'other'},{mode:'standard',tasks:[]},{mode:'parallel',tasks:['done','done','done']}])
+    verify(1,(_,row)=>{row('I1').preparation=preparation;});
+  verify(1,(_,row)=>{row('I1').singleWriterVerified=false;});
   for(const route of ['direct','main-resumed'])verify(0,(_,row)=>{row('I1').installRoute=route;});
   for(const [id,key,value] of [['I1','installRoute','group'],['I1','installRoute',''],['I1','handoffEvidence',''],['L1','interactiveMs',0],['I2','revision','1.0.0'],['F8','dispatchCount',1],
     ['F14','quickCreateVerified',false],['F14','renameVerified',false],['F14','scopeVerified',false],['F14','libraryVerified',false],['F14','dispatchCount',1],
@@ -208,7 +215,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1, (_, row) => { row('T16').actualFrames=479; });
   for (const field of ['storyboard','canvas','quick','modesVerified','dispatchCount'])
     verify(1, (_, row) => { delete row('F7')[field]; });
-  for (const field of ['dispatchCount','queueVerified','snapshotVerified','applyVerified','checkVerified'])
+  for (const field of ['dispatchCount','queueVerified','uploadVerified','snapshotVerified','applyVerified','checkVerified'])
     verify(1, (_, row) => { delete row('T17')[field]; });
   for(let n=19;n<=27;n++)verify(1,(_,row)=>{delete row('F'+n).mobileEvidence;});
   verify(1,(_,row)=>{row('F24').dispatchCount=1;});

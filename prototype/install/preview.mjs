@@ -15,7 +15,7 @@ const html = new URL('index.html',import.meta.url);
 const language = process.argv[3] ?? '';
 if (!['','zh','en'].includes(language)) throw Error('Expected zh or en');
 const start = Date.now();
-const example = {progress:steps.slice(0,5).map((step,i)=>({
+const example = {checks:[{id:'I1',preparation:{mode:'parallel',tasks:['done','done','done']}}],progress:steps.slice(0,5).map((step,i)=>({
   at:new Date(start-(4-i)*61000).toISOString(),step,item:i===4?'F12':'阶段结论',
   result:i===4?'进行中':'通过',evidence:'sample',counts:'0',next:'sample'
 }))};

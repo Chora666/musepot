@@ -1,4 +1,5 @@
 // Standalone handoff tools. No application dependencies or network access.
+import {verifyPreparation} from './install-plan.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -22,7 +23,7 @@ docs.splice(-1,0,...['README.md','direction.md','sources.md','index.json','index
   ...catalog.entries.filter(e=>e.status==='ready').map(e=>templates+e.category+'/'+e.slug+'.json'),
   'prototype/shared/creationTemplates.ts','prototype/server/ai.ts',
   'prototype/shared/genres.ts','prototype/shared/direction.ts','prototype/shared/agentDirection.ts',
-  'prototype/install/index.html','prototype/install/progress.mjs');
+  'prototype/install/index.html','prototype/install/progress.mjs','tools/install-plan.mjs');
 const agent = JSON.parse(read('docs/agent-skill-index.json')).workspace;
 const agentCases = [...Array.from({length:8},(_,i)=>'GA'+(i+1)), 'T01','T02','T03','T04','T05'];
 for(const {id,digest} of agent.modules){
@@ -140,7 +141,7 @@ function blank(id) {
   if (id === 'S4') Object.assign(item,{limitsVerified:false,rollbackVerified:false,recoveryVerified:false});
   if (id.endsWith('/muse-gen.png')) Object.assign(item,{modeVisible:false,durationVisible:false,confirmationVisible:false});
   if (writingChecks.includes(id)) Object.assign(item,{desktopEvidence:'',mobileEvidence:'',dispatchCount:null});
-  if (id === 'T17') Object.assign(item, { agentEvidence:Object.fromEntries(agentCases.map(k=>[k,''])), dispatchCount: null, queueVerified: false, snapshotVerified: false, applyVerified: false, checkVerified: false });
+  if (id === 'T17') Object.assign(item, { agentEvidence:Object.fromEntries(agentCases.map(k=>[k,''])), dispatchCount: null, queueVerified: false, uploadVerified: false, snapshotVerified: false, applyVerified: false, checkVerified: false });
   if (id === 'T18') Object.assign(item, { confirmCount: null, dispatchCount: null, rulesVerified: false, cancelVerified: false, repeatVerified: false, filmApplyVerified: false });
   if (id.startsWith('T10-')) Object.assign(item, { authorized: false, dispatchCount: null, mediaVerified: false, nativeTask: false });
   if (phoneChecks.has(id)) item.phoneVerified = false;
@@ -157,7 +158,7 @@ function blank(id) {
   if(id==='F11')Object.assign(item,{backgroundVerified:false,recutVerified:false,replayVerified:false,revisionEvidence:''});
   if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
-  if (id==='I1') Object.assign(item,{capabilityEvidence:'',installRoute:'',handoffEvidence:''});
+  if (id==='I1') Object.assign(item,{capabilityEvidence:'',installRoute:'',handoffEvidence:'',preparation:null,preparationEvidence:'',singleWriterVerified:false});
   if (id==='I2') Object.assign(item,{revision:'',schema:null,skillVersion:''});
   if (id==='I3') item.guideReady=false;
   if (id==='I4'||id==='I5') Object.assign(item,{choice:'',consent:false,receipt:'',nextAt:'',cancellable:false,...(id==='I5'?{once:false}:{})});
@@ -200,6 +201,7 @@ function performanceOK(row) {
 }
 
 function check(report, resume = false) {
+  const reportDir=dirname(process.argv[resume?3:2]);
   const problems = [];
   const pending = [];
   const counts = { 通过: 0, 失败: 0, 未测: 0, 平台受限: 0 };
@@ -213,7 +215,7 @@ function check(report, resume = false) {
   if (backend?.plan && backend?.report) {
     if (filled(backend.blocked) || backend.plan?.build!==report.build) problems.push('后台验证记录冲突或构建不符');
     if (backend.plan?.target===report.target) problems.push('验收副本与正式目标相同');
-    const folder=join(dirname(process.argv[resume?3:2]),'receipts');
+    const folder=join(reportDir,'receipts');
     const audit=compareBackend(backend.plan,backend.report,'muse-isolated',folder);
     if (audit.release.blocked) pending.push('正式版动作清单未核对');
     else if (audit.release.target!==report.target) problems.push('正式版动作清单与交付目标不同');
@@ -285,6 +287,13 @@ function check(report, resume = false) {
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
       if(required[id]?.some(key=>row[key]!==true)||(['F8','F12','F13','F14','F15','F16','F17','F18'].includes(id)&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
       if(id==='I1'){
+        const prep=row.preparation;
+        if(!['standard','parallel','fallback'].includes(prep?.mode)||!filled(row.preparationEvidence)||
+           row.singleWriterVerified!==true)problems.push('缺少安装策略、依据或唯一构建者证据');
+        if(prep?.mode==='parallel'){
+          if(JSON.stringify(prep.tasks)!=='["done","done","done"]')problems.push('并行准备未结束');
+          verifyPreparation(join(reportDir,'preparation'),report.target,prep.run,prep.source);
+        }else if(prep?.tasks)problems.push('正常安装不得沿用并行任务');
         if(!filled(row.capabilityEvidence))problems.push('未核实能力');
         if(!['main-created','main-resumed','direct'].includes(row.installRoute)||!filled(row.handoffEvidence))
           problems.push('未核实私人旁聊安装路径或接单回执');
@@ -315,7 +324,7 @@ function check(report, resume = false) {
         problems.push('缺少全局 Agent GA1–GA8 与会话 T01–T05 独立回执 '+id);
     }
     if (id === 'T17' && (row.dispatchCount > 0 || (status === '通过' &&
-        (row.dispatchCount !== 0 || ![row.queueVerified, row.snapshotVerified, row.applyVerified, row.checkVerified].every(v => v === true)))))
+        (row.dispatchCount !== 0 || ![row.queueVerified, row.uploadVerified, row.snapshotVerified, row.applyVerified, row.checkVerified].every(v => v === true)))))
       problems.push('未核实侧栏对话排队、快照、上画布、核对或零派发 ' + id);
     if (id === 'T18' && status === '通过' && (!Number.isSafeInteger(row.confirmCount) || row.confirmCount < 1 || row.dispatchCount !== row.confirmCount ||
         ![row.rulesVerified, row.cancelVerified, row.repeatVerified, row.filmApplyVerified].every(v => v === true)))

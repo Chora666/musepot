@@ -2,7 +2,8 @@
 // 界面部分见同文件后半：面板开合、跟随选中、排队与撤回、上画布、M 快捷键、明暗与手机抽屉。
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync,readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
@@ -212,6 +213,108 @@ test('手机：右下方键打开 65% 抽屉，上方画布仍可见；触控目
 
 test('界面操作后生成派发仍为 0',async()=>{
   assert.equal(await dispatches(),before);
+});
+
+test('上传引用只向当前任务提供原件，代码不执行，视频抽帧，其他二进制不当图片',async t=>{
+  const {getHost}=await import('../server/production.ts');
+  const host=getHost(), original=host.chat;
+  t.after(()=>{host.chat=original;});
+  const clip=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=64x64:d=1','-f','mp4','-movflags','frag_keyframe+empty_moov','pipe:1']);
+  const files=[
+    ['节奏100%.ts','video/mp2t',Buffer.from('const 秒数 = 7;\n'+'a'.repeat(17000))],
+    ['站台.jpg','image/jpeg',readFileSync('tests/media/0.jpg')],
+    ['配乐.mp3','audio/mpeg',Buffer.from([1,0,2])],
+    ['素材.bin','application/octet-stream',Buffer.from([0,255,1])],
+    ['列车.mp4','video/mp4',clip],
+    ['页面.html','text/html',Buffer.from('<script>alert(1)</script>')],
+  ];
+  const refs=[];
+  for(const [name,mime,body] of files){
+    const r=await fetch(root+'/api/files?name='+encodeURIComponent(name),{method:'POST',headers:{'content-type':mime},body});
+    assert.equal(r.status,200);
+    refs.push({kind:'upload',id:(await r.json()).id});
+  }
+  const send=refs=>call('/api/chat/send',{text:'',refs,request_id:rid()});
+  assert.equal((await send([{kind:'upload',id:'missing'}])).status,409);
+  assert.equal((await send(Array(13).fill(refs[0]))).status,400);
+  assert.match((await fetch(root+'/api/files/'+refs[5].id)).headers.get('content-disposition'),/^attachment/);
+  let read;
+  host.chat=async(input,progress,query,attachment)=>{
+    read=async id=>{const parts=[];for await(const part of attachment(id))parts.push(part);return Buffer.concat(parts);};
+    await assert.rejects(read(refs[5].id));
+    for(const [i,r] of input.data.refs.entries())assert.deepEqual(await read(r.id),files[i][2]);
+    return {text:'收到',candidates:[]};
+  };
+  const {data}=await send(refs.slice(0,5));
+  const [user,reply]=data.messages;
+  assert.equal((await settle(reply.id)).status,'done');
+  await assert.rejects(read(refs[0].id));
+  assert.deepEqual(user.refs.map(r=>r.type),['text','image','audio','file','video']);
+  assert.equal(user.refs[0].title,files[0][0]);
+  assert.ok(user.refs[0].text.startsWith('const 秒数')&&user.refs[0].attachment.truncated);
+  assert.equal(user.refs[1].file,refs[1].id);
+  assert.equal(user.refs[4].frames.length,3);
+  assert.deepEqual(user.refs.filter(r=>r.file).map(r=>r.id),[refs[1].id]);
+});
+
+for(const width of [1440,375])test('＋ 多选上传、引用素材、移除、只发文件及重开下载 '+width,async t=>{
+  const p=await open(t,width), assets=await rows('assets');
+  if(width<768)await p.locator('.muse-fab').click();else await p.keyboard.press('m');
+  const plus=p.locator('.muse-tools [aria-label="添加参考"]');
+  await plus.click();
+  const upload=p.getByText('上传文件',{exact:true});
+  const [picker]=await Promise.all([p.waitForEvent('filechooser'),upload.click()]);
+  assert.equal(picker.isMultiple(),true);
+  await picker.setFiles([
+    {name:'站台.jpg',mimeType:'image/jpeg',buffer:readFileSync('tests/media/0.jpg')},
+    {name:'灯光.ts',mimeType:'application/octet-stream',buffer:Buffer.from('const light = 3')},
+  ]);
+  await p.getByLabel('去掉 灯光.ts').waitFor();
+  await plus.click();
+  await upload.waitFor();
+  assert.ok((await p.locator('.menu').boundingBox()).y + (await p.locator('.menu').boundingBox()).height <= (await p.locator('.muse-box').boundingBox()).y);
+  if(process.env.UPLOAD_REFERENCE)await p.screenshot({path:'../docs/agent/upload-'+(width<768?'mobile':'desktop')+'.png',animations:'disabled'});
+  await p.getByText('雨夜光色',{exact:true}).last().click();
+  await p.getByLabel('去掉 雨夜光色').click();
+  await p.getByLabel('去掉 站台.jpg').click();
+  await box(p).press('Enter');
+  const link=p.locator('.muse-refs a[download="灯光.ts"]');
+  await link.waitFor();
+  await p.reload();
+  await link.waitFor();
+  const [download]=await Promise.all([p.waitForEvent('download'),link.click()]);
+  assert.equal(readFileSync(await download.path(),'utf8'),'const light = 3');
+  assert.equal((await rows('assets')).length,assets.length);
+  assert.equal(await dispatches(),before);
+});
+
+test('英文窄屏：无效文件不阻断其他附件，上传时不发送，切换会话保留各自的草稿',async t=>{
+  const p=await browser.newPage({viewport:{width:320,height:640},hasTouch:true,isMobile:true,locale:'en-US'});
+  t.after(()=>p.close());p.setDefaultTimeout(8000);
+  await p.goto(root+'/');
+  await p.locator('.muse-fab').click();
+  await p.locator('.muse-ta').fill('Review scene 42');
+  await p.locator('.muse-send').click();
+  await p.locator('.muse-title-t',{hasText:'Review scene 42'}).waitFor();
+  let release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  await p.route('**/api/files?name=*',async route=>{await wait;await route.continue();});
+  await p.getByLabel('Add reference',{exact:true}).click();
+  const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.getByText('Upload files',{exact:true}).click()]);
+  await picker.setFiles([{name:'empty.txt',mimeType:'text/plain',buffer:Buffer.alloc(0)},
+    {name:'music.wav',mimeType:'audio/wav',buffer:Buffer.from([0,2])}]);
+  await p.getByLabel('Uploading').waitFor();
+  await p.locator('.muse-ta').fill('Keep this');
+  assert.ok(await p.locator('.muse-send').isDisabled());
+  await p.getByLabel('New conversation',{exact:true}).click();
+  release();
+  await p.locator('.muse-tools [aria-label="Add reference"]:enabled').waitFor();
+  assert.equal(await p.locator('.muse-chips').count(),0);
+  await p.locator('.muse-title').click();
+  await p.getByText('Review scene 42',{exact:true}).first().click();
+  await p.getByLabel('Remove music.wav').waitFor();
+  assert.equal(await p.locator('.muse-ta').inputValue(),'Keep this');
+  assert.equal(await p.locator('.muse-chips .upload').count(),1);
 });
 
 // REFERENCE=1 时拍参考截图 desktop/muse.png 与 mobile/muse.png（ACCEPTANCE 双端清单）：

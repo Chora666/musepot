@@ -131,7 +131,7 @@ export function MenuHost() {
   }, [m]);
   if (!m) return null;
   return createPortal(
-    <div className="menu" ref={ref} style={pos} onKeyDown={e=>{
+    <div className="menu" ref={ref} style={m.above ? {...pos, maxHeight: Math.max(96, m.y - 8), overflowY: 'auto', maxWidth: 'calc(100vw - 16px)', overflowWrap: 'anywhere'} : pos} onKeyDown={e=>{
       if(e.key==='Escape'){ e.stopPropagation();setM(null);origin.current?.focus({preventScroll:true}); }
     }} onPointerDown={(e) => e.stopPropagation()}>
       {m.items.map((it, i) => it === 'sep' ? <hr key={i} /> : (

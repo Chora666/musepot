@@ -38,6 +38,8 @@ These recordings use the local prototype with simulated Muse replies, video gene
 
 ### Agent on the canvas
 
+Choose **＋ → Upload files** in the message box to attach images, video, music, code or other files. You can mix uploads with canvas and library references (12 total, up to 200 MiB per file). Uploads stay out of the library. You can download originals from the conversation. What Muse can read depends on the host.
+
 Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
 
 Ask Muse why a control is disabled on your current page, or ask it to arrange adopted video shots in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
@@ -102,7 +104,7 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 ## Set up MusePot in Muse
 
-Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. The percentage counts verified steps. After handover, open the studio directly.
+Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. After handover, open the studio directly.
 
 Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the link, attach the full handoff ZIP for the same revision.
 

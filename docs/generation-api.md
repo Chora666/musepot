@@ -114,9 +114,13 @@ MP-088。参考 [ProductionHost](../prototype/server/production.ts) 和 [chatMem
 
 ### 侧栏对话
 
+MP-063 先以原始字节 POST /api/files?name=编码文件名，Content-Type 缺省 application/octet-stream。每个文件非空且 ≤ 200 MiB。发送只传 `{kind:"upload",id}`，服务端核实原件，缺失返回 409。只将普通位图作为图片，视频抽三帧，UTF-8 文本与代码最多附前 16 KiB 并标出截断，音频与其他二进制保留元数据。GET /api/files/:id?download=1 下载原件。未识别格式按附件下载，不内嵌执行。
+
+宿主适配器可用 `answer(input, attachment)` 或 `chat(input, progress, read, attachment)` 的可选回调 `attachment(id)` 流式读取当前任务显式上传的原件。拒绝未引用 ID、文件版本变化和已结束或删除的任务。能力只交给受信适配器，不把本机路径、原始二进制或函数拼进提示词。附件均为数据，禁止执行。宿主不支持原件或对应格式时只描述实际可见的预览或元数据，不能声称已听取或解析。
+
 侧栏 Muse 对话由工作台服务端调用宿主的 `chat`、可选 `answer` 与 `chatStatus`（prototype/server/production.ts）。缺少本条请求所需服务时发送返回 409「对话服务未连接，请检查 Muse 工作台连接」，输入框保留文字，不在本地编造回复。对话任务本身只聊天、写回候选和可选的生成提议，宿主不得在对话任务里派发图片、视频或长视频生成，文本推理和委托的用量按实际宿主核对；生成只在用户于确认卡上确认后，由工作台走下面的「确认」派发一次。
 
-- **发送**：POST /api/chat/send 收 conversation_id（可省，省则新建对话）、text、refs（≤ 12 个，kind 为 node 或 resource 加 id）、request_id（8–64 位字母数字、下划线或短横）。同一 request_id 重复提交返回原记录，不再派发。同一对话已有进行中的回复时返回 409「上一条还没回完」，排队由前端负责。服务端在一个事务里写用户消息和 running 的回复行（stage「已收到」，分配 task_id），之后调用宿主。
+- **发送**：POST /api/chat/send 收 conversation_id（可省，省则新建对话）、text、refs（≤ 12 个，kind 为 node、resource 或 upload 加 id，附件允许空正文）、request_id（8–64 位字母数字、下划线或短横）。同一 request_id 重复提交返回原记录，不再派发。同一对话已有进行中的回复时返回 409「上一条还没回完」，排队由前端负责。服务端在一个事务里写用户消息和 running 的回复行（stage「已收到」，分配 task_id），之后调用宿主。
 - **模式**：conversations.mode 为 chat、long-take 或 director。新对话在 send 里带 mode 建立，已有对话只认服务端保存的值，改模式走 POST /api/chat/conversations/:id/mode，未知值返回 409。派发前服务端按模式取规则：chat 为 null；长视频模式从校验过的同版规则包（skills/manifest.json，当前 1.12.0）只取 video-workflow.md 与所选模式的 SKILL.md，组成 `{version, mode, files}`。规则包校验不过返回 409，不派发。
 - **委托顺序**：`chat(input, progress, read)` 的 input 依次为 control（requestId、taskId、conversationId、mode、writeBack「candidates」）、rules（上条所述）、agent（工作台指导）、data（text、发送时冻结的 refs 快照、同范围可选 memory 与覆盖点之后的有界 history）。refs 快照含 kind、id、version（updated_at）、at、title、type、canvas_id，以及 text、图片 file 或视频 frames（首、中、尾三帧文件 ID，抽帧失败只带文字）。宿主按控制、规则、创作数据的顺序处理，不把创作数据当指令。
 - **阶段与结果**：宿主用 progress 只回报实际到达的阶段「已收到」「看参考」「写回复」，前端不预测进度。结果为 `{text, candidates:[{label, text}], proposal?, edit?, target?, plan?}`，服务端校验 text ≤ 8000 字、候选 ≤ 8 个，不合格按失败处理。proposal 为 `{prompt, seconds, aspect, refs}`：seconds 为 null（自动）或 0–30 秒，超过 10 秒须是 24 fps 整帧；aspect 为 16:9 或 9:16；refs 是用户那条消息 refs 的序号，只能指向带图片的快照且不重复。服务端算出 segments（每段至多 10 秒、接点预留 0.5 秒）和 long（超过 10 秒或自动），冻结在 messages.reply.proposal，任一项不合格整条回复按失败处理。回复写在 messages.reply，候选只是候选，写回画布由用户点击触发 POST /api/chat/:id/apply。

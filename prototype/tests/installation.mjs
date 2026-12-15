@@ -39,6 +39,15 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
   assert.equal(await p.locator('details').evaluate(d=>d.open),false);
   await p.locator('summary').click();
   assert.equal(await p.locator('li').count(),10);
+  const install=report.checks.find(c=>c.id==='I1');
+  install.preparation={mode:'parallel',tasks:['done','running','waiting'],run:'private-run',source:'private-source'};
+  save();
+  await p.reload();
+  if(!await p.locator('details').evaluate(d=>d.open))await p.locator('summary').click();
+  await p.locator('#prep').filter({hasText:'并行准备'}).waitFor();
+  assert.equal(await p.locator('#prep .running').count(),1);
+  assert.equal(await p.locator('#percent').textContent(),'0%');
+  install.preparation.tasks.fill('done');
   append('0','通过');
   append('1.1','通过');
   append('1.2','通过');
@@ -46,6 +55,7 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
   append('2','进行中','F12');
   await wait('40%');
   assert.equal(await p.locator('li.running').count(),1);
+  assert.equal(await p.locator('#prep .done').count(),3);
   assert.equal(await p.locator('details').evaluate(d=>d.open),true);
   assert.doesNotMatch(await (await fetch(root+'progress.json')).text(),/private-|F12/);
   assert.equal((await fetch(root+'report.json')).status,404);
@@ -65,6 +75,7 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
       assert.match(await page.locator('#notice').innerText(),zh?/几小时.*\s+.*稍后/:/several hours.*\s+.*check back/);
       await page.getByText(zh?'查看进度报告':'Progress report',{exact:true}).click();
       assert.equal(await page.locator('li').count(),10);
+      assert.equal(await page.locator('#prep b').first().textContent(),zh?'已就绪':'Ready');
       assert.equal(await page.locator('li.running b').innerText(),zh?'进行中':'In progress');
       if(!zh)assert.doesNotMatch(await page.locator('body').innerText(),/\p{Script=Han}/u);
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
@@ -90,6 +101,15 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
     }
   }
   assert.equal(await p.locator('#percent').textContent(),'40%');
+  for(const [mode,label] of [['fallback','已切回正常安装'],['standard','正常安装']]){
+    install.preparation={mode};
+    save();
+    await p.reload();
+    if(!await p.locator('details').evaluate(d=>d.open))await p.locator('summary').click();
+    await wait(label);
+    assert.equal(await p.locator('#prep b').count(),0);
+    assert.equal(await p.locator('#percent').textContent(),'40%');
+  }
   writeFileSync(file,'{');
   await wait('重新连接');
   assert.ok(await p.locator('#notice').isHidden());

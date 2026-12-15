@@ -34,7 +34,13 @@ export function snapshot(report, verified = false) {
     const next = rows.findIndex(r=>r.state==='running' || r.state==='waiting');
     current = next >= 0 ? next : rows.findIndex(r=>r.state!=='done');
   }
-  return {current, rows:rows.map(({state,at,items})=>({
+  const prep=report.checks?.find(row=>row.id==='I1')?.preparation;
+  let preparation;
+  if(prep?.mode==='parallel' && Array.isArray(prep.tasks) && prep.tasks.length===3 &&
+     prep.tasks.every(state=>['waiting','running','done'].includes(state)))
+    preparation={mode:'parallel',tasks:prep.tasks};
+  else if(['standard','fallback'].includes(prep?.mode))preparation={mode:prep.mode};
+  return {current, preparation, rows:rows.map(({state,at,items})=>({
     state,at,total:items.size,passed:[...items.values()].filter(s=>s==='done').length
   }))};
 }

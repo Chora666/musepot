@@ -173,7 +173,7 @@ route('POST', '/api/library/reference', async ({req})=>{
 route('POST', '/api/files', async ({ req, url }) => {
   const buf = await readBody(req);
   if (!buf.length) throw bad('空文件');
-  return saveFile(buf, decodeURIComponent(url.searchParams.get('name') ?? 'file'), req.headers['content-type'] ?? 'application/octet-stream');
+  return saveFile(buf, url.searchParams.get('name') ?? 'file', req.headers['content-type'] ?? 'application/octet-stream');
 });
 route('POST', '/api/dictation/:id/:index', async ({ params: [id, index], req }) => {
   if (!/^[a-f0-9-]{36}$/.test(id) || !/^\d{1,5}$/.test(index)) throw bad('无效的录音段');
@@ -202,7 +202,12 @@ route('GET', '/api/files/:id', ({ params, req, res, url }) => {
   const p = path.join(FILES_DIR, f.path);
   const size = statSync(p).size;
   const headers: Record<string, string | number> = { 'content-type': f.mime, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=31536000, immutable' };
-  if (url.searchParams.has('download')) headers['content-disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`;
+  headers['x-content-type-options'] = 'nosniff';
+  if (!/^(image\/(png|jpeg|gif|webp|avif)|(?:video|audio)\/[\w.+-]+)$/i.test(f.mime.split(';')[0].trim())) {
+    headers['content-type'] = 'application/octet-stream';
+    headers['content-security-policy'] = "default-src 'none'; sandbox";
+  }
+  if (url.searchParams.has('download') || headers['content-type'] === 'application/octet-stream') headers['content-disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`;
   const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/i);
   if (range && (range[1] || range[2])) {
     const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));

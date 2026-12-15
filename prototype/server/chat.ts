@@ -2,7 +2,8 @@
 // 对话任务本身不派发媒体生成。第 2 期的生成提议只有在确认卡上确认后，才经 studio.render 派发一次；
 // 写回画布只在用户点击后新建卡和连线。
 import { execFile } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { createReadStream, readFileSync, rmSync, statSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { compact, recall } from './chatMemory.ts';
@@ -50,7 +51,7 @@ const Send = z.object({
   context: Location.optional(),
   conversation_id: z.string().nullish(),
   text: z.string().max(8000),
-  refs: z.array(z.object({ kind: z.enum(['node', 'resource']), id: z.string() })).max(12).default([]),
+  refs: z.array(z.object({ kind: z.enum(['node', 'resource', 'upload']), id: z.string() })).max(12).default([]),
   request_id: z.string().regex(/^[\w-]{8,64}$/),
   // 只在新建对话时采用；已有对话一律用服务端保存的模式
   mode: Mode.optional(),
@@ -63,16 +64,17 @@ function mediaFile(n: CanvasNode) {
 }
 
 // 视频不直传，抽首、中、尾三帧（Muse §3）。抽不出来就只带文字。
-async function frames(file: { path: string; name: string }) {
+async function frames(file: { path: string; name: string }, upload = false) {
   const src = path.join(FILES_DIR, file.path);
   try {
-    const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]);
+    const input = upload ? ['-protocol_whitelist', 'file', '-format_whitelist', 'matroska,webm,avi,mpeg,mpegts,flv,asf,ogg,mov,mp4,m4a,3gp,3g2,mj2'] : [];
+    const { stdout } = await run('ffprobe', ['-v', 'error', ...input, '-show_entries', 'format=duration', '-of', 'csv=p=0', src]);
     const d = Number(stdout.trim());
     if (!(d > 0)) return undefined;
     const ids: string[] = [];
     for (const [i, at] of [0, d / 2, Math.max(0, d - 0.1)].entries()) {
       const out = path.join(FILES_DIR, newId() + '.frame.jpg');
-      await run('ffmpeg', ['-v', 'error', '-y', '-ss', at.toFixed(3), '-i', src, '-frames:v', '1', '-q:v', '3', out]);
+      await run('ffmpeg', ['-v', 'error', '-y', '-ss', at.toFixed(3), ...input, '-i', src, '-frames:v', '1', '-q:v', '3', out]);
       const row = saveFile(readFileSync(out), file.name.replace(/\.\w+$/, '') + `-${['首', '中', '尾'][i]}帧.jpg`, 'image/jpeg');
       rmSync(out, { force: true });
       ids.push(row.id);
@@ -81,8 +83,34 @@ async function frames(file: { path: string; name: string }) {
   } catch { return undefined; }
 }
 
-async function snapshot(ref: { kind: 'node' | 'resource'; id: string }): Promise<ChatRef> {
+function uploaded(id: string) {
+  const f = get('files', id);
+  if (!f || f.deleted_at || path.basename(f.path) !== f.path ||
+      statSync(path.join(FILES_DIR, f.path), { throwIfNoEntry: false })?.size !== f.size) throw bad('附件缺失', 409);
+  return f;
+}
+
+async function snapshot(ref: Pick<ChatRef, 'kind' | 'id'>): Promise<ChatRef> {
   const at = Date.now();
+  if (ref.kind === 'upload') {
+    const f = uploaded(ref.id);
+    const base: ChatRef = { kind: 'upload', id: f.id, title: f.name, version: f.updated_at, at,
+      type: 'file', mime: f.mime, attachment: { size: f.size, sha256: f.sha256 ?? undefined } };
+    if (/^image\/(jpeg|png|gif|webp|avif)$/i.test(f.mime)) return { ...base, type: 'image', file: f.id };
+    if (f.mime.startsWith('audio/')) return { ...base, type: 'audio' };
+    // 浏览器常把 TypeScript 标为 video/mp2t。只附有效 UTF-8 的有界摘录，原件由任务按需读取。
+    const file = await open(path.join(FILES_DIR, f.path), 'r');
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(Math.min(f.size, 16384)));
+      const truncated = f.size > bytesRead;
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, bytesRead), { stream: truncated });
+      if (text && !/[\x00-\x08\x0b\x0e-\x1f]/.test(text))
+        return { ...base, type: 'text', text, attachment: { ...base.attachment!, truncated } };
+    } catch (e) { if (!(e instanceof TypeError)) throw e; }
+    finally { await file.close(); }
+    if (f.mime.startsWith('video/')) return { ...base, type: 'video', frames: await frames(f, true) };
+    return base;
+  }
   if (ref.kind === 'resource') {
     const a = get('assets', ref.id);
     if (!a || a.deleted_at) throw bad('引用的素材已删除', 409);
@@ -175,11 +203,28 @@ function dispatch(muse: ChatMessage, user: ChatMessage, rules: ChatInput['rules'
   const progress = (stage: ChatStage) => {
     if (chatStages.includes(stage) && get('messages', muse.id)?.status === 'running') update('messages', muse.id, { stage });
   };
+  // 仅本条显式上传的文件可读。结束或删除任务后关闭原件访问。
+  async function* attachment(id: string) {
+    const ref = user.refs.find(r => r.kind === 'upload' && r.id === id);
+    const active = () => {
+      const task = get('messages', muse.id);
+      if (!task || task.deleted_at || task.status !== 'running' || task.task_id !== muse.task_id ||
+          get('conversations', user.conversation_id)?.deleted_at !== null) throw bad('附件缺失', 409);
+    };
+    active();
+    if (!ref) throw bad('附件缺失', 409);
+    const f = uploaded(id);
+    if (f.updated_at !== ref.version || (f.sha256 ?? undefined) !== ref.attachment?.sha256) throw bad('附件缺失', 409);
+    for await (const chunk of createReadStream(path.join(FILES_DIR, f.path))) {
+      active();
+      yield chunk;
+    }
+  }
   void (async () => {
     try {
       const fast=agent?.path==='answer';
-      const reply = Reply.parse(fast?await host!.answer!(structuredClone(input)):
-        await host!.chat!(structuredClone(input),progress,context?queryFor(muse,context,user.refs):undefined));
+      const reply = Reply.parse(fast?await host!.answer!(structuredClone(input),attachment):
+        await host!.chat!(structuredClone(input),progress,context?queryFor(muse,context,user.refs):undefined,attachment));
       if(fast&&(reply.plan||reply.edit||reply.proposal))throw Error('Read only');
       if (get('messages', muse.id)?.status === 'running') done(muse.id, reply);
     } catch {

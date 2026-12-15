@@ -69,9 +69,13 @@ def assemble(spec, parts):
     return data
 
 
-def download(key, spec, read):
+def check_manifest(spec):
     require(type(spec['size']) is int and 0 < spec['size'] <= LIMIT and
             len(spec['chunks']) == (spec['size']+CHUNK-1)//CHUNK, '样本分片清单超限或不完整')
+
+
+def download(key, spec, read):
+    check_manifest(spec)
     received = {}
     for i in range(1, len(spec['chunks'])+1):
         part = read(f'{key}-{i}')

@@ -6,9 +6,11 @@ import zipfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 sys.dont_write_bytecode = True
-from transport import check_acks, check_import, download, rehearse, require, sha, split, suite_hash, upload
+from transport import (accept, check_acks, check_import, check_manifest, download, rehearse,
+                       require, sha, split, suite_hash, upload)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -17,7 +19,7 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def prepare(plan, folder, meta):
+def prepare(plan, folder, meta, native=False):
     raw = (ROOT / 'docs/reference-data.json').read_bytes()
     require(sha(raw) == plan['input']['sha256'], '样本文件摘要不符')
     sample = json.loads(raw)
@@ -29,7 +31,11 @@ def prepare(plan, folder, meta):
     tables, files, index, digest = upload(sample)
     (folder/'tables.json').write_bytes(tables)
     write('begin.json', dict(manifest=index, manifestSha256=digest))
+    if native:
+        (folder/'native').mkdir(mode=0o700)
     for i, (key, data) in enumerate(files.items(), 1):
+        if native:
+            (folder/'native'/f'file-{i}.bin').write_bytes(data)
         for part in split(data, key, {'manifestSha256': digest}):
             write(f'file-{i}-{part["index"]}.json', part)
     # Never send the expected answers, code, or any local secrets to the space.
@@ -85,7 +91,7 @@ def archive(path, project_id, marker):
                 foreignContent=any(marker.encode() in data for data in entries.values()))
 
 
-def collect(plan, folder, meta, mode):
+def collect(plan, folder, meta, mode, key=None, source=None):
     def receipt(name):
         path = folder / (name+'.json')
         require(not path.is_symlink() and path.is_file() and path.stat().st_size <= 1024*1024,
@@ -137,6 +143,29 @@ def collect(plan, folder, meta, mode):
     guard.update(evidence=evidence, inventorySha256=inventory)
     if mode == 'preflight':
         return guard
+    if mode == 'receive':
+        row, _ = event(key, {'export'} if key == 'B07' else {'read'})
+        spec = row['artifact']
+        check_manifest(spec)
+        if source:
+            source = Path(source)
+            require(source.is_file() and source.stat().st_size <= 1024*1024, '缺少完整输出或超限')
+            raw = source.read_bytes()
+            part = json.loads(raw)
+            require(isinstance(part, dict) and all(part.get(k) == v for k,v in meta.items()) and part['id'] == key,
+                    '回读分片不属于本轮文件')
+            accept({key: spec}, {}, part)
+            dest = folder/f"{key}-{part['index']}.json"
+            if dest.exists():
+                require(not dest.is_symlink() and load(dest) == part, '已有分片冲突')
+            else:
+                with NamedTemporaryFile(dir=folder, delete=False) as f:
+                    f.write(raw)
+                Path(f.name).replace(dest)
+        missing = [i for i in range(1,len(spec['chunks'])+1) if not (folder/f'{key}-{i}.json').exists()]
+        if not missing:
+            download(key, spec, lambda name: receipt(name)[0])
+        return dict(id=key, complete=not missing, missing=missing)
     if mode == 'pending':
         progress, _ = event('progress', {'putChunk','read'})
         missing = check_acks(progress, sample)
@@ -209,8 +238,9 @@ def main():
                               seconds=sum(observed['seconds']), chosen=observed['chosen'],
                               files=observed['files'], sha256=config['sha256'])))
         sys.exit(0)
-    if len(sys.argv) != 4 or sys.argv[1] not in ('prepare','collect','preflight','pending'):
-        sys.exit('用法 python3 verification/scripts/sidechat.py selftest|rehearse 或 prepare|preflight|pending|collect 计划.json 目录')
+    receive = len(sys.argv) in (5,6) and sys.argv[1]=='receive' and sys.argv[4] in ('B01','B07')
+    if not receive and (len(sys.argv) != 4 or sys.argv[1] not in ('prepare','native','collect','preflight','pending')):
+        sys.exit('用法 python3 verification/scripts/sidechat.py selftest|rehearse 或 prepare|native|preflight|pending|collect 计划.json 目录 或 receive 计划.json 目录 B01|B07 [落盘文件]')
     plan = json.load(sys.stdin) if sys.argv[2]=='-' else load(Path(sys.argv[2]))
     require(plan['suite']==suite_hash() and plan['environment']=='muse-isolated' and plan['revision']==load(ROOT/'version.json')['revision']
             and plan['input']==load(ROOT/'verification/fixtures/input.json')
@@ -218,10 +248,10 @@ def main():
     require(sha((ROOT/'docs/reference-data.json').read_bytes()) == plan['input']['sha256'], '样本文件摘要不符')
     meta = {k:plan[k] for k in ('revision','suite','target','build','runId')}
     meta['sampleSha256'] = plan['input']['sha256']
-    if sys.argv[1]=='prepare':
-        prepare(plan, Path(sys.argv[3]), meta)
+    if sys.argv[1] in ('prepare','native'):
+        prepare(plan, Path(sys.argv[3]), meta, sys.argv[1]=='native')
     else:
-        result = collect(plan, Path(sys.argv[3]), meta, sys.argv[1])
+        result = collect(plan, Path(sys.argv[3]), meta, sys.argv[1], *sys.argv[4:])
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if sys.argv[1] == 'pending' and not result['complete']:
             sys.exit(2)

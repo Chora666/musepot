@@ -32,6 +32,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 |---|---|---|---|---|---|---|---|---|
 | MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md | server/production.ts#features | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
 | MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html | prototype/install/progress.mjs | 工作台烹饪中，优先使用本次交流语言，双语等待提示随状态切换，只读展示十步账本，生效后撤下 | 缺语言按设备首选回退，断网隐藏等待提示且不加分，无法提前展示时在同一私人旁聊回报 | install | I1 L1 |
+| MP-089 | 0 | 安装加速与正常安装回退 | prototype/install/index.html | tools/install-plan.mjs verification/scripts/sidechat.py | 私人旁聊核实能力后分工准备，主代理验收回执，唯一构建者按原十步写入 | 缺能力直接正常安装，异常停用加速并按原账本续做，回读与验收不减项 | install | I1 L1 |
 | MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本 | 不同提交的材料不得拼用 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
 | MP-004 | 1.1 | 项目归属与共享文件 | shared/model.ts | server/db.ts server/files.ts | 按项目、画布、节点和文件 ID 读写 | 同名不混用，回收项目后共享原件仍可读 | 无 | S1 S3 F14 |
@@ -125,7 +126,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
-| MP-063 | 3.4 | 侧栏对话、队列与引用 | src/Muse.tsx | server/chat.ts#send server/chat.ts#check | 星光助手替代三个预设，多对话按消息保留引用快照，队列可撤回 | 重开不重发，普通问答不触发生成 | muse home-agent | T17 F21 |
+| MP-063 | 3.4 | 侧栏对话、队列与引用 | src/Muse.tsx | server/chat.ts#send server/chat.ts#check | 星光助手替代三个预设，＋可多选上传任意文件或引用已有素材，按对话保留草稿和消息快照，队列可撤回 | 附件可移除、下载，不自动入素材库，重开不重发，普通问答不触发生成 | muse home-agent | T17 F21 |
 | MP-085 | 3.4 | 全局工作台 Agent 与按需索引 | src/WorkspaceAgent.tsx src/Muse.tsx | docs/agent-skill-index.json server/agentKnowledge.ts#routeAgent server/workspaceAgent.ts#queryFor server/agentPlans.ts#decide shared/workspaceAgent.ts | 每次发送冻结页面，按需补查，目标定位，六种计划可确认、读回和整组撤销 | 越界、过期、缺模块或未确认不能写；触发 GA1–GA8，宿主另验 | workspace-agent | T17 F27 |
 | MP-088 | 3.4 | Agent 会话列表、记忆与原文检索 | src/Muse.tsx | server/chatMemory.ts server/chat.ts server/workspaceAgent.ts | 会话内按项目隔离，摘要版本与覆盖点随消息保存，关键词按需查原文 | T17 内另跑 Agent T01–T05，摘要失败保留旧版，跨会话不串写 | agent-history | T17 |
 | MP-064 | 3.4 | 侧栏采用到画布 | src/Muse.tsx | server/chat.ts#apply server/chat.ts#unapply | 采用一次添加对应节点和有向边 | 重复采用不复制，一步撤销 | muse | T17 T14 |

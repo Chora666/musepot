@@ -26,7 +26,7 @@ python3 -B verification/scripts/sidechat.py rehearse
 
 ## 3. 固定计划并做写入前检查
 
-使用新的私有目录，在仓库外保存本轮文件。用真实副本别名和本次共同的产品构建号替换示例参数。计划只生成一次，改了脚本、回执协议、样本、版本或目标必须重开一轮。suite 绑定版本清单、输入、场景、标准结果、三份验证脚本和回执协议的原始字节。另从可信来源核对包的 SHA-256。
+使用本次私有报告所在目录，在仓库外保存本轮文件。下例首行仅在目录不存在时执行。若已存有 MP-089 的 preparation/，保留该目录。不得覆盖旧计划或回执。用真实副本别名和本次共同的产品构建号替换示例参数。计划只生成一次，改了脚本、回执协议、样本、版本或目标必须重开一轮。suite 绑定版本清单、输入、场景、标准结果、三份验证脚本和回执协议的原始字节。另从可信来源核对包的 SHA-256。
 
 ```sh
 mkdir -m 700 ../run
@@ -35,15 +35,28 @@ python3 -B verification/scripts/sidechat.py prepare ../run/plan.json ../run/inpu
 mkdir ../run/receipts
 ```
 
-prepare 生成 24 份文件。只向预检提供本轮标识和清单摘要。按协议保存平台清单 platform.json 与只读预检 guard.json。对照宿主的实际目标、独立存储、空库计数、动作、可见范围与授权再执行以下命令。不能手填成功状态。
+prepare 生成 24 份文件。若已核实支持下述文件参数，可用 native 替换 prepare 一次生成两套传输材料，不重复创建本轮。只向预检提供本轮标识和清单摘要。按协议保存平台清单 platform.json 与只读预检 guard.json。对照宿主的实际目标、独立存储、空库计数、动作、可见范围与授权再执行以下命令。不能手填成功状态。
 
 ```sh
 node verification/scripts/verify.mjs --preflight ../run/plan.json ../run/receipts/guard.json
 ```
 
+### 传输与回退
+
+先查本次动作清单。仅当接收方声明 base64 文件参数并支持[完整 ACK 协议](reports/README.md#mp-089-的传输适配)，才优先用文件引用。native 额外生成 input/native/file-1.bin 至 file-6.bin，原 file-*.json 完整保留。tables.json 和每个原件均按宿主实际参数名传入，例如 `{"fileBase64":{"$file":"../run/input/native/file-1.bin"}}`，路径由执行电脑解析。此示例仅展示参数，仍须带齐会话和文件标识。禁止把本机路径当成空间文件或交给模型抄写字节。按文件顺序等待实际确认。能力不明按第 4 步正常执行。中途不支持则查询原会话，用 pending 只补缺片，不重新 begin 或重复提交。
+
+普通检查在服务端执行后只返回必要字段与摘要，保留所有原始脱敏回执。B01、B07 先保存对应事件与 artifact 清单，再逐片取回完整 JSON。若工具显示截断，直接将**完整落盘**的分片对象交给脚本。若有外层包装，用程序无损提取协议对象。以下示例先查缺片，再接收一个文件。对 B01 同理。
+
+```sh
+python3 -B verification/scripts/sidechat.py receive ../run/plan.json ../run/receipts B07
+python3 -B verification/scripts/sidechat.py receive ../run/plan.json ../run/receipts B07 "$PART_JSON"
+```
+
+receive 返回 missing 数组，按序只取尚缺的编号，complete=true 代表齐片且总摘要通过，仍须 collect。异常退出先查原因，冲突停测。若没有完整落盘渠道，恢复原逐片存档与 collect 校验。没有原始完整字节则标受限。两条路径都不得并发改确认历史、降低验证强度或把文件正文粘进对话。
+
 ## 4. 只在获准且预检一致时执行
 
-1. 用 input/begin.json 和原字节 tables.json 建立会话，再逐片传入 file-*.json。先试一片并核 ACK，断点只补缺片，冲突立即停止。取得 progress.json 后，执行 `python3 -B verification/scripts/sidechat.py pending ../run/plan.json ../run/receipts`。退出码 2 时按 missing 列表补片并重查，1 时停止，0 时核对完整性。由接收方再次核验实际字节后经产品实际导入逻辑提交两轮，分别保留 ID 映射。禁止把新一次提交当网络重试。
+1. 用 input/begin.json 和原字节 tables.json 建立会话，可用文件引用时按上节执行，否则逐片传入 file-*.json。先试一个文件或一片并核 ACK，断点只补缺片，冲突立即停止。取得 progress.json 后，执行 `python3 -B verification/scripts/sidechat.py pending ../run/plan.json ../run/receipts`。退出码 2 时按 missing 列表补片并重查，1 时停止，0 时核对完整性。由接收方再次核验实际字节后经产品实际导入逻辑提交两轮，分别保留 ID 映射。禁止把新一次提交当网络重试。
 2. 按 operations.json 顺序执行 B01–B16。每次动作前复核目标、构建、权限与禁用状态。B01 结束原写入会话，在新会话独立读取持久化记录及原件。B07 取回产品实际导出的 ZIP。对两份文件都先取清单，再按序号取片，失败仅重取缺片。不得用输入替代回读或在执行电脑重打 ZIP。B08、B09 仅对隔离预置任务注入固定回执。B12–B16 在原副本继续核对模板、引用、题材、Agent 和置顶，使用产品内置目录和固定输入，禁止派发模型。无能力的项和依赖项记录受限。
 3. 每次外发尝试在应用派发边界先持久化计数，再拒绝外发。出现非零派发、串库、破坏数据、权限变化或禁用失效立即停止并保留现场。完成后独立只读审计，另用平台清单核对正式版业务动作及 schema，排除所有临时动作。没有正式版访问权可记录受限。不能仅凭助手自述断言宿主真实。
 4. 将[协议](reports/README.md)列出的原始脱敏回执保留在 receipts/。关闭再打开界面的证据与新会话数据查询分别记录。只做了独立查询时，界面重开仍为未测。

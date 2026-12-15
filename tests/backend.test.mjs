@@ -54,6 +54,27 @@ test('B01–B16 运行隔离原型，旁聊分片、独立解压和回执比对�
     assert.equal(parts[0].total,parts.length);
     assert.equal(parts.map(c=>c.base64).join(''),f.base64);
   }
+  const native=join(dir,'native-input');
+  python('native',pf,native);
+  snapshot.files.forEach((_,i)=>{
+    const part=read(join(native,'file-'+(i+1)+'-1.json'));
+    const bytes=readFileSync(join(native,'native','file-'+(i+1)+'.bin'));
+    assert.equal(bytes.toString('base64'),snapshot.files.find(file=>file.id===part.id).base64);
+  });
+  for(const key of ['B01','B07']){
+    const original=join(receipts,key+'-2.json'),output=join(dir,'part.json');
+    renameSync(original,output);
+    const receive=(...args)=>JSON.parse(python('receive',pf,receipts,key,...args));
+    assert.deepEqual(receive().missing,[2]);
+    const bad=join(dir,'bad.json');
+    for(const change of [{runId:'wrong'},{base64:'AAAA'},{id:'B08'}]){
+      write(bad,{...read(output),...change});
+      assert.throws(()=>receive(bad));
+    }
+    assert.equal(receive(output).complete,true);
+    assert.equal(receive(output).complete,true);
+    assert.deepEqual(readFileSync(original),readFileSync(output));
+  }
   const r=replay();
   const check=data=>compare(p,data,'muse-isolated',receipts);
   assert.equal(check(r).code,0);

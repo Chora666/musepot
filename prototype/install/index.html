@@ -35,6 +35,9 @@ i.done{background:var(--blue)}i.failed,i.limited,i.pending{background:var(--red)
 footer,small{font-size:13px;color:var(--sub)}footer{justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
 details{margin-top:24px;border-block:1px solid var(--line);background:var(--paper)}
 summary{min-height:50px;cursor:pointer;font-size:15px;font-weight:600;justify-content:space-between}
+#prep{text-align:left;font-size:14px;padding:12px 0;border-top:1px solid var(--line);font-weight:600}
+#prep div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:400;margin-top:8px}
+#prep b{flex:none}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px}
 [open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
@@ -75,7 +78,7 @@ b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(-
 <footer><span id="count"></span><span id="time"></span></footer>
 </section>
 <div id="error" hidden><span></span> <button type="button"></button></div>
-<details><summary></summary><ol></ol></details>
+<details><summary></summary><div id="prep" hidden></div><ol></ol></details>
 </main>
 <script>
 const language=document.querySelector('meta[name="musepot-language"]')?.content.trim()||'';
@@ -115,6 +118,19 @@ function render(data){
  $('#bar').replaceChildren(...rows.map(r=>{const el=document.createElement('i');el.className=r.state;return el}));
  $('#count').textContent=(sample?t('本地示例 · ','Sample · '):'')+t('已通过 '+passed+' / 10 步',passed+' of 10 steps passed');
  $('#time').textContent=updated?t('更新于 ','Updated ')+time(updated):t('等待首条记录','Awaiting first update');
+ const prep=$('#prep'),mode=data.preparation?.mode;
+ prep.hidden=!mode;
+ prep.textContent=mode==='parallel'?t('并行准备','Parallel preparation'):
+   mode==='fallback'?t('已切回正常安装','Switched to standard setup'):t('正常安装','Standard setup');
+ if(mode==='parallel'){
+   const titles=t(['界面与交互','数据与服务','验收材料'],['Interface and interactions','Data and services','Verification materials']);
+   data.preparation.tasks.forEach((state,i)=>{
+     const line=document.createElement('div'),status=document.createElement('b');
+     line.className=state;line.textContent=titles[i];
+     status.textContent=state==='done'?t('已就绪','Ready'):labels[state];
+     line.append(status);prep.append(line);
+   });
+ }
  $('ol').replaceChildren(...rows.map(({state,at,passed,total},i)=>{
    const li=document.createElement('li'),text=document.createElement('span'),status=document.createElement('b');
    li.dataset.no=String(i+1).padStart(2,'0');li.className=state;

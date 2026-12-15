@@ -1,5 +1,7 @@
 # 数据模型
 
+MP-089 的 preparation/ 只存放在执行电脑本次私有报告旁，主代理独写 plan.json。MUSE-REPORT.json 的 I1 记录策略，progress 保留十步实际证据，回退后沿用同一账本。子任务回执与传输临时文件不写入项目表、用户备份、正式工作台或发布包。见 [安装契约](../HANDOFF.md#安装加速与回退--mp-089)。
+
 结构 2 增加可空的 files.sha256 与 takes.checkpoint。旧行无摘要保持可读，备份时按原件计算。新文件按字节、类型和摘要核实后可引用已有物理文件，保留独立 ID 与名称。软删除不清理共享原件，后续物理回收前必须核对在用记录、历史和回收站。事务回滚只清理本次新建的文件。ZIP 流式计算摘要，JSON 与 ZIP 合并均检查同 ID 冲突。格式 1 继续兼容旧备份。导入结果不覆盖当前编辑，匹配历史失败任务时保留同源、同选项的实测秒数及交付记录。
 
 checkpoint 记录最后已核实的 stage、at 和 artifacts（任务内不透明素材编号）。中断待核对不抹除，未知结果不重发。备份导入没有原执行者，不凭编号自动接管。连线依赖按已显示结果的 spec.refs 中 sourceId、文字、文件和版本重算，不写回连线，循环只访问一次。
@@ -91,7 +93,8 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 | `gen_tasks` 生成任务 | canvas_id, node_id, mode, status（queued/running/succeeded/failed）, input（见生成接口）, error, attempts, provider, result_node_ids[] | 视频 input.params.duration 为用户确认的目标秒数，未指定省略。结果节点 data.requestedDuration 复制该快照，实际时长由对应文件元数据提供。Muse 可用等价字段。历史缺失值不推断 |
 | `files` 文件 | name, mime, size, path（相对 `data/files`） | |
 | `conversations` 侧栏对话 | title（默认取第一句，≤ 24 字）, mode（chat / long-take / director；旧行为空按 chat） | 删除时连同其 messages 进回收站，可整组恢复。mode 只经 /api/chat/conversations/:id/mode 修改，派发时未知值拒绝 |
-| `messages` 对话消息 | memory（可空，MP-088 摘要及覆盖点），context（可空，发送位置、版本与编辑节选），conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
+| `messages.refs[].kind=upload` 对话附件 | id 指向 files 原件，version 为文件更新时间，title 保留原名，attachment 含 size、可选 sha256 与 truncated | file 只放图片 ID，frames 只放视频预览，text 最多取 UTF-8 前 16 KiB。草稿和队列只存标识、名称及 MIME，不复制二进制，不创建 assets。旧消息无需迁移 |
+| `messages` 对话消息 | memory（可空，MP-088 摘要及覆盖点），context（可空，发送位置、版本与编辑节选），conversation_id, role（user/muse）, text, refs[]（发送时快照：kind, id, version, at, title, type, canvas_id?, text?, file?, frames?, mime?, attachment?）, status（pending/running/done/failed）, stage, task_id, request_id（用户行带 `:u` 后缀）, reply_to, reply{candidates[{label,text}], proposal?{prompt, seconds|null, aspect, refs[用户消息 refs 序号], segments, long, state?: cancelled}, take?: 任务 ID}, applied{候选序号或 take: 节点 ID}, error | 一条用户消息对应一条 muse 回复行。refs 是快照，原卡后改不回写历史。applied 即 appliedNodeId，撤销时删除对应键。proposal 由服务端冻结，确认后 reply.take 只写一次。导入时 running 行改为 failed |
 
 ## 智能剪辑节点（F10、F11）
 

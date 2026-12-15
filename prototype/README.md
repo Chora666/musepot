@@ -18,7 +18,7 @@
 
 ## 构建前查看安装进度
 
-在仓库根目录运行 `node prototype/install/preview.mjs --sample`，打开输出的本机地址。示例停在 4/10。命令末尾追加 `zh` 或 `en` 可模拟本次安装的交流语言，省略时跟随设备第一首选语言。把 `--sample` 换成本次私有报告的路径可跟随账本变化，报告需与仓库同版。页面只读，不启动安装。运行不需要安装依赖或编译工作台。可先用 `npm run test:install` 在仓库根目录独立核查进度与入口替换（需 Playwright、Chromium 和 WebKit）。宿主按 [MP-084](../HANDOFF.md#安装进度页--mp-084) 适配。
+在仓库根目录运行 `node prototype/install/preview.mjs --sample`，打开输出的本机地址。示例停在 4/10，展开报告可查看三项准备。实际进度读取 I1.preparation，正常安装或回退时隐藏三项，见 [MP-089](../HANDOFF.md#安装加速与回退--mp-089)。命令末尾追加 `zh` 或 `en` 可模拟本次安装的交流语言，省略时跟随设备第一首选语言。把 `--sample` 换成本次私有报告的路径可跟随账本变化，报告需与仓库同版。页面只读，不启动安装。运行不需要安装依赖或编译工作台。可先用 `npm run test:install` 在仓库根目录独立核查进度与入口替换（需 Playwright、Chromium 和 WebKit）。宿主按 [MP-084](../HANDOFF.md#安装进度页--mp-084) 适配。
 
 ## 参考与时长
 

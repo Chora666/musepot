@@ -86,7 +86,8 @@ export interface Take extends Base {
 }
 /** 引用快照：发送那一刻的卡或素材，之后原卡再改，Muse 看到的仍是这一版 */
 export interface ChatRef {
-  kind: 'node' | 'resource'; id: string; version: number; at: number;
+  kind: 'node' | 'resource' | 'upload'; id: string; version: number; at: number;
+  attachment?: { size: number; sha256?: string; truncated?: boolean };
   title: string; type: string; canvas_id?: string; text?: string; file?: string; mime?: string; frames?: string[];
 }
 export interface ChatCandidate { label: string; text: string }

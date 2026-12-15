@@ -18,7 +18,7 @@ import { DraftAssistant } from './ai';
 import { AgentActions, captureLocation } from './WorkspaceAgent';
 import './muse.css';
 
-type RefIn = { kind: 'node' | 'resource'; id: string };
+type RefIn = { kind: ChatRef['kind']; id: string; title?: string; mime?: string };
 type Queued = { context?: ReturnType<typeof captureLocation>; id: string; text: string; refs: RefIn[]; request_id: string };
 type Draft = { text: string; refs: RefIn[]; noAuto?: boolean; choice?: {key:string; enabled:boolean} };
 type Selection = { canvasId: string | null; ids: string[] };
@@ -74,7 +74,20 @@ function Pot({ size = 16, cooking = false }: { size?: number; cooking?: boolean 
 function Thumb({ kind, file, frames, poster }: { kind: string; file?: string; frames?: string[]; poster?: string }) {
   if (frames?.length) return <span className="muse-frames" aria-hidden="true">{frames.slice(0, 3).map(f => <i key={f} style={{ backgroundImage: `url(${fileUrl(f)})` }} />)}</span>;
   if (file || poster) return <span className="muse-th" aria-hidden="true" style={{ backgroundImage: `url(${fileUrl(file ?? poster!)})` }} />;
-  return <span className={'muse-th ' + (kind === 'text' ? 'tx' : 'md')} aria-hidden="true"><Icon name={kind === 'text' ? 'text' : kind === 'video' ? 'video' : kind === 'image' ? 'image' : 'box'} size={12} /></span>;
+  return <span className={'muse-th ' + (kind === 'text' ? 'tx' : 'md')} aria-hidden="true"><Icon name={['text','video','image'].includes(kind) ? kind : kind === 'audio' ? 'sound' : 'box'} size={12} /></span>;
+}
+
+function UploadChip({ r, remove }: { r: RefIn & Partial<ChatRef>; remove?: () => void }) {
+  const name = r.title || t('文件');
+  const image = /^image\/(jpeg|png|gif|webp|avif)$/i.test(r.mime ?? '');
+  const label = t('下载 {name}', { name });
+  return <span className="muse-chip upload">
+    <a className="muse-chip-main" href={fileUrl(encodeURIComponent(r.id)) + '?download=1'} download={name} title={label} aria-label={label}>
+      <Thumb kind={r.type ?? r.mime?.split('/')[0] ?? 'file'} file={image ? r.id : undefined} frames={r.frames} />
+      <span className="muse-chip-name">{name}</span>{!remove && <Icon name="download" size={12} />}
+    </a>
+    {remove && <button className="muse-chip-x" onClick={remove} aria-label={t('去掉 {name}', { name })}><Icon name="close" size={12} /></button>}
+  </span>;
 }
 
 /** 历史引用芯片：发送时的快照。原卡改过 → 强调色方块 + 刷新；原卡已删 → 变淡加斜纹 */
@@ -118,6 +131,8 @@ export function MusePanel() {
   // 新对话还没建好时先记在本机；建好后以服务端保存的为准
   const [newMode, setNewMode] = useStore<ChatMode>('muse-new-mode', 'chat');
   const [drafts, setDrafts] = useStore<Record<string, Draft>>('muse-drafts', {});
+  const filePicker = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<string>();
   const [queues, setQueues] = useStore<Record<string, Queued[]>>('muse-queue', {});
   const [sel, setSel] = useState<Selection>({ canvasId: null, ids: [] });
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -259,11 +274,36 @@ export function MusePanel() {
 
   const autoIds = draft.noAuto || !sel.canvasId ? [] : sel.ids.filter(id => nodeById.has(id));
   const draftRefs: RefIn[] = [...autoIds.map(id => ({ kind: 'node' as const, id })), ...draft.refs.filter(r => !(r.kind === 'node' && autoIds.includes(r.id)))];
+  const canSend = uploading !== key && (!!draft.text.trim() || draft.refs.some(r => r.kind === 'upload'));
+
+  async function attach(files: File[]) {
+    if (!files.length || uploading) return;
+    setUploading(key);
+    try {
+      let slots = 12 - draftRefs.length;
+      for (const file of files) {
+        if (slots <= 0) { toast('每条消息最多添加 12 项参考', 'err'); break; }
+        if (!file.size || file.size > 200 * 1024 * 1024) {
+          toast(file.name + ' · ' + t(file.size ? '单个文件不能超过 200 MiB' : '空文件'), 'err');
+          continue;
+        }
+        try {
+          const { id, name, mime } = await uploadFile(file, file.name);
+          const ref: RefIn = { kind: 'upload', id, title: name, mime };
+          setDrafts(all => {
+            const d = all[key] ?? { text: '', refs: [] };
+            return { ...all, [key]: { ...d, refs: [...d.refs, ref] } };
+          });
+          slots--;
+        } catch (e) { toast(file.name + ' · ' + t((e as Error).message), 'err'); }
+      }
+    } finally { setUploading(undefined); }
+  }
 
   async function dispatch(item: Queued, conversation_id: string | null) {
     sending.current = true;
     try {
-      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs, context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : newMode } });
+      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : newMode } });
       const reply=r.messages.find(m=>m.role==='muse');
       if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
       if (r.conversation && !conversation_id) {
@@ -280,14 +320,15 @@ export function MusePanel() {
         setQueues(all => ({ ...all, [conversation_id]: [item, ...(all[conversation_id] ?? [])] }));
       } else {
         toast(t((e as Error).message), 'err');
-        setDrafts(all => { const k = conversation_id ?? NEW; const d = all[k] ?? { text: '', refs: [] }; return d.text ? all : { ...all, [k]: { ...d, text: item.text, refs: item.refs } }; });
+        setDrafts(all => { const k = conversation_id ?? NEW; const d = all[k] ?? { text: '', refs: [] }; return { ...all, [k]: { ...d, text: d.text || item.text, refs: [...item.refs, ...d.refs] } }; });
       }
     } finally { sending.current = false; tick(n => n + 1); }
   }
 
   function send() {
     const text = draft.text.trim();
-    if (!text) return;
+    if (!canSend) return;
+    if (draftRefs.length > 12) { toast('每条消息最多添加 12 项参考', 'err'); return; }
     const context=captureLocation(path,query,autoIds);
     if(enabled&&suggestion)context.useDirection=suggestion;
     const item: Queued = { id: uid(), text, context, refs: draftRefs, request_id: uid() };
@@ -299,7 +340,7 @@ export function MusePanel() {
 
   function withdraw(item: Queued) {
     setQueues(all => ({ ...all, [key]: (all[key] ?? []).filter(x => x.id !== item.id) }));
-    if (!draft.text) setDraft({ text: item.text, refs: item.refs });
+    if (!draft.text) setDraft({ text: item.text, refs: [...item.refs, ...draft.refs] });
   }
 
   function locate(canvasId: string | undefined, nodeId: string) {
@@ -318,6 +359,7 @@ export function MusePanel() {
     else nav('/library?sel=' + r.id);
   }
   function addRef(r: RefIn) {
+    if (draftRefs.length >= 12) { toast('每条消息最多添加 12 项参考', 'err'); return; }
     if (!draft.refs.some(x => x.kind === r.kind && x.id === r.id)) setDraft({ refs: [...draft.refs, r] });
     ta.current?.focus();
   }
@@ -409,8 +451,11 @@ export function MusePanel() {
       if (at) setDraft({ text: draft.text.replace(/@$/, '') });
       addRef({ kind: 'resource', id: a.id });
     } });
-    if (!items.length) items.push({ label: '打开画布或素材库后可添加', fn: () => {} });
-    showMenu({ clientX: anchor.left, clientY: anchor.top - 6, above: true }, items);
+    if (!at) {
+      if (items.length) items.unshift('sep');
+      items.unshift({ label: t('上传文件'), icon: 'share', fn: () => filePicker.current?.click() });
+    } else if (!items.length) items.push({ label: '打开画布或素材库后可添加', fn: () => {} });
+    showMenu({ clientX: anchor.left, clientY: (box.current?.getBoundingClientRect().top ?? anchor.top) - 6, above: true }, items);
   }
 
   // 语音：沿用记灵感的本机转写，结果写回输入框，不自动发送
@@ -458,6 +503,7 @@ export function MusePanel() {
   });
 
   const chipFor = (r: RefIn, auto: boolean) => {
+    if (r.kind === 'upload') return <UploadChip key={r.id} r={r} remove={() => unref(r)} />;
     const n = r.kind === 'node' ? nodeById.get(r.id) : undefined;
     const a = r.kind === 'resource' ? assets.find(x => x.id === r.id) : undefined;
     if (!n && !a) return null;
@@ -524,7 +570,8 @@ export function MusePanel() {
             if (m.role === 'user') return <div key={m.id} id={'chat-'+m.id} className="muse-u">
               {m.text && <div className="muse-b">{m.text}</div>}
               {m.context?.useDirection&&<span className="sub">{directionName(m.context.useDirection,getLang())}</span>}
-              {!!m.refs.length && <div className="muse-refs">{m.refs.map(r => <HistoryChip key={r.kind + r.id} r={r} onLocate={() => locateRef(r)} onRefresh={() => addRef({ kind: r.kind, id: r.id })} />)}</div>}
+              {!!m.refs.length && <div className="muse-refs">{m.refs.map(r => r.kind === 'upload' ? <UploadChip key={r.id} r={r} /> :
+                <HistoryChip key={r.kind + r.id} r={r} onLocate={() => locateRef(r)} onRefresh={() => addRef({ kind: r.kind, id: r.id })} />)}</div>}
             </div>;
             const user = byId.get(m.reply_to!);
             const refs = user?.refs ?? [];
@@ -577,7 +624,7 @@ export function MusePanel() {
           })}
           {queue.map(item => <div key={item.id} className="muse-u queued">
             <button className="muse-wd" onClick={() => withdraw(item)} aria-label={t('撤回')} data-tip={t('撤回')}><Icon name="close" size={12} /></button>
-            <div className="muse-b">{item.text}</div>
+            <div className="muse-b">{item.text || item.refs.map(r => r.title).filter(Boolean).join(', ')}</div>
           </div>)}
         </div>}
     <div className={'muse-box' + (voice === 'rec' ? ' rec' : '')} ref={box}
@@ -618,7 +665,13 @@ export function MusePanel() {
           assetIds={draftRefs.filter(r=>r.kind==='resource').map(r=>r.id)}
           scene={path[0] === 'projects' && query.get('mode') === 'shots' ? query.get('scene') || undefined : undefined}
           draft={draft.text} onApply={() => { if (mobile) setMuseOpen(false); }} />
-        <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('添加参考 · 或输入 @')} onClick={e => refMenu(e.currentTarget.getBoundingClientRect())}><Icon name="plus" size={16} /></button>
+        <input ref={filePicker} type="file" hidden multiple onChange={e => {
+          void attach(Array.from(e.target.files ?? []));
+          e.target.value = '';
+        }} />
+        <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('添加参考 · 或输入 @')} disabled={!!uploading || (key === NEW && sending.current)} onClick={e => refMenu(e.currentTarget.getBoundingClientRect())}>
+          {uploading === key ? <span className="spinner" role="status" aria-label={t('正在上传')} /> : <Icon name="plus" size={16} />}
+        </button>
         {sel.canvasId && editRefs.some(r=>nodeById.get(r.id)?.type!=='text') &&
           <button className="btn ghost" onClick={()=>{
             const inputs=editRefs.map(({id})=>({id}));
@@ -627,7 +680,7 @@ export function MusePanel() {
           }}>{t('新建剪辑节点')}</button>}
         <span className="grow" />
         <span className="muse-voice"><VoiceButton busy={voice === 'busy'} begin={() => { setVoice('rec'); return true; }} end={voiceEnd} part={(id, audio, silent) => void voicePart(id, audio, silent)} fallback={audio => void voiceFallback(audio)} /></span>
-        <button className={'muse-send' + (draft.text.trim() ? '' : ' off')} disabled={!draft.text.trim()} onClick={send} aria-label={t('发送')} data-tip={t('发送 ⏎ · 换行 ⇧⏎')}><Icon name="up" size={16} /></button>
+        <button className={'muse-send' + (canSend ? '' : ' off')} disabled={!canSend} onClick={send} aria-label={t('发送')} data-tip={t('发送 ⏎ · 换行 ⇧⏎')}><Icon name="up" size={16} /></button>
       </div>
     </div>
   </>;
