@@ -6,13 +6,15 @@
 <title>MusePot</title>
 <style>
 :root,:host{color-scheme:light;--paper:#f3eee3;--ink:#16161a;--sub:#4d4a44;--line:#d2cab8;--blue:#006ff0;--label:#0050b0;--red:#c53924;--heat:#e03c21;--steam:var(--heat)}
+:root,:host{--amber:#985400}
 @media(prefers-color-scheme:dark){
+ :root,:host{--amber:#ffb449}
  :root,:host{color-scheme:dark;--paper:#0f0f12;--ink:#ede8de;--sub:#b5afa4;--line:#39393f;--blue:#3b8bff;--label:#8cb8ff;--red:#f0553a;--heat:var(--red);--steam:var(--ink)}
 }
 *{box-sizing:border-box}
 body,:host{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 body:before,:host:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(var(--line) 1px,transparent 1.3px) center/28px 28px;opacity:.5;z-index:-1}
-:host{overflow:auto;isolation:isolate}
+:host{position:fixed;inset:0;overflow:auto;isolation:isolate}
 main{width:min(480px,100% - 40px);margin:clamp(28px,calc(50svh - 212px),200px) auto 48px;text-align:center}
 svg{display:block;margin:auto;fill:currentColor;shape-rendering:crispEdges}
 .logo{width:160px}.pot{width:93px;margin:48px auto 24px}
@@ -32,7 +34,7 @@ header{justify-content:space-between;font-weight:600;min-height:36px}
 strong{font:700 26px/1.2 ui-monospace,monospace;color:var(--label)}
 #bar{display:flex;gap:4px;height:12px;margin:10px 0 12px}
 i{flex:1;background:var(--line);border-radius:1px}
-i.done{background:var(--blue)}i.failed,i.limited,i.pending{background:var(--red)}
+i.done{background:var(--blue)}i.limited{background:var(--amber)}i.failed{background:var(--red)}
 footer,small{font-size:13px;color:var(--sub)}footer{justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
 details{margin-top:24px;border-block:1px solid var(--line);background:var(--paper)}
 summary{min-height:50px;cursor:pointer;font-size:15px;font-weight:600;justify-content:space-between}
@@ -46,7 +48,7 @@ summary:focus-visible,button:focus-visible{outline:2px solid var(--blue)}
 ol{padding:0;margin:0}li{min-height:54px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 li span{flex:1}li small{display:block}li:before{content:attr(data-no);font:13px ui-monospace,monospace;color:var(--sub)}
 b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(--label)}
-.failed b,.limited b,.pending b,#error{color:var(--red)}
+.limited b{color:var(--amber)}.failed b,#error{color:var(--red)}
 #error{font-size:14px;margin:12px 0 0}button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}
 @media(max-height:650px){.pot{width:62px;margin:20px auto}h1{margin-bottom:20px}}
 </style>
@@ -71,7 +73,7 @@ b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(-
 <path class="flame" d="M15 30h1v1H15ZM14 31h3v1H14ZM13 32h2v1H13ZM16 32h2v1H16ZM13 33h2v1H13ZM16 33h2v1H16ZM13 34h5v1H13ZM14 35h3v1H14Z"/>
 <path class="flame" d="M22 30h1v1H22ZM21 31h3v1H21ZM20 32h2v1H20ZM23 32h2v1H23ZM20 33h2v1H20ZM23 33h2v1H23ZM20 34h5v1H20ZM21 35h3v1H21Z"/>
 </svg>
-<h1 id="heading">MusePot</h1>
+<h1 id="heading" aria-live="polite">MusePot</h1>
 <p id="notice" hidden></p>
 <section aria-live="polite" aria-atomic="true">
 <header><span id="task"></span><strong id="percent">—</strong></header>

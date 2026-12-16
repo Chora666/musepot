@@ -6,9 +6,13 @@
 - **图**列写 screenshots/ 内文件名，省略扩展名。普通名称覆盖 desktop、mobile 和已有英文同名图。interactions/ 为单张过程图。无独立画面的功能标为「无」，用实测记录验证。看图步骤见 [操作剧本](simulation.md)。
 - **验收**列对应 [操作用例](../HANDOFF.md)、[自检表](../ACCEPTANCE.md) 和 [长视频规则](../skills/README.md)。按编号记录当前版本的操作、结果和证据。复用检查时分别说明关联功能，不能用一张截图证明数据已保存或任务已执行。数据归属查 [数据模型](data-model.md)，委托与返回查 [生产服务](generation-api.md)。
 
-安装必须接通可用服务，验收止于真实调用之前。第 0 轮把 [服务接线表](generation-api.md#安装接线与零派发验收) 交给构建器。第 2 轮核对 MP-026、035、037，第 3 轮核对 MP-048、049、057、063、068、085、088，第 4 轮按 MP-070 对照同一生效构建的 services、功能回读和生产检查。只挂载界面、固定返回 501 或本地匹配均不证明模型已接通。
+安装必须接通可用服务，验收止于真实调用之前。第 0 轮把 [服务接线表](generation-api.md#安装接线与零派发验收) 交给构建器，先明确 13 项的处理分支、隔离副本和截停位置。第 2 轮核对 MP-026、035、037，第 3 轮核对 MP-048、049、057、063、068、085、088，第 4 轮按 MP-070 对照同一生效构建的 services、功能回读和生产检查。正式入口 403 只证明门禁。MP-063 普通问答与 MP-085 多步委托分开取证，委托隔离与回调身份未核实的分支保持关闭。
+
+MP-084 在真实事件追加前后两次回读正式入口，核对同步和交付的调用方身份。MP-070 只接受同构建有效输入抵达实际调用边界的证据，参数错误、资源不存在、服务关闭等拒绝单列。MP-063 普通问答与 MP-088 摘要须分别直连推理并同步返回。MP-088 在隔离副本预置已完成的虚构历史以触发摘要。
 
 ## 创作与交接核查
+
+MP-084 的同步和回读使用 [sync.mjs](../prototype/install/sync.mjs) 与 [progress.mjs](../prototype/install/progress.mjs)。MP-070 的 13 项服务、MP-063/085 分流、MP-088 摘要及委托回调共用 [services.mjs](../prototype/install/services.mjs)。三份原件随暂存目录交接，只在服务端导入。随请求附完整 ZIP 时直接核对该包，不另取仓库。用 [离线用例](../tests/space-runtime.test.mjs) 复核协议，再按 I1、T17 和各服务所属检查核对实际宿主绑定。
 
 原「Muse 交接待核清单」已并入本版功能行。下表从原型检查定位到宿主复验。界面截图、隔离后台回执和目标空间结果分别记录。空白报告不预填通过。
 
@@ -33,7 +37,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
 | MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md docs/space-install.md prototype/space/entry.tsx | server/production.ts#features tools/space-source.mjs | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
-| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html prototype/space/entry.tsx | prototype/install/progress.mjs prototype/install/view.mjs | 首装各入口只读展示同一十步进度及烹饪动画，按交流语言显示，宿主核验交付后才加载工作台 | 返工、断线、状态缺失或版本不符不放行，无法提前展示时在同一私人旁聊回报 | install | I1 L1 |
+| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html prototype/space/entry.tsx | prototype/install/progress.mjs prototype/install/sync.mjs prototype/install/view.mjs tools/muse-check.mjs | 首装各入口铺满视口，按交流语言展示同一账本的十步进度，待确认时暂停动画并提示返回 Muse 对话，宿主核验交付后才加载工作台 | 返工、断线、摘要与账本不符或状态缺失不放行，无法同步时在同一私人旁聊回报 | install | I1 L1 |
 | MP-089 | 0 | 安装加速与正常安装回退 | prototype/install/index.html | tools/install-plan.mjs verification/scripts/sidechat.py | 私人旁聊核实能力后分工准备，主代理验收回执，唯一构建者按原十步写入 | 缺能力直接正常安装，异常停用加速并按原账本续做，回读与验收不减项 | install | I1 L1 |
 | MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本，核对构建器收件、原件摘要、实际入口及生效证据 | 不得混版、照摘要重写或用重复回执代替验收 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
@@ -140,7 +144,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-091 | 3.4 | 静态粗剪模板 | src/Editing.tsx src/Muse.tsx | shared/editing.ts server/editing.ts#checkTimeline skills/musepot-editor/SKILL.md | 纯图片按序静帧硬切，可按文字安排节奏，核对净帧后原卡回写 | 混合视频时提示切换普通剪辑，不自动生成 | still-cut | F10 F11 T17 |
 | MP-092 | 3.4 | 剪辑与预演 | src/TemplateLibrary.tsx src/Muse.tsx src/Editing.tsx | shared/editing.ts server/editing.ts#directive skills/musepot-editor/SKILL.md | Agent 模板库与剪辑卡共用六种策略，按交付目标选主策略，区分纪实和剧情，确认仅附一份策略，实播不足只交样片 | 未知策略或摘要不符停止，普通剪辑不附策略，不生成 | edit-templates still-cut | F10 F11 F24 T17 |
 | MP-069 | 4 | 画布性能与压力复测 | src/pages/Canvas.tsx | PERFORMANCE.md | 记录真机 50 和 100 节点下帧率、读取与写入 | 超标记录降级及数据完整性，不以桌面代测 | canvas | P7 P8 |
-| MP-070 | 4 | 私有入口与上手指引 | UPGRADE.md | ACCEPTANCE.md | 重开生效入口，分别交付服务接线、零派发证据、生产验证范围和限制 | 生产未测仍需附调用前检查证据，不用构建器预览代替实际入口 | home | I3 S5 |
+| MP-070 | 4 | 私有入口与上手指引 | UPGRADE.md | ACCEPTANCE.md prototype/install/services.mjs | 重开生效入口，分别交付服务接线、零派发证据、生产验证范围和限制 | 生产未测仍需附调用前检查证据，不用构建器预览代替实际入口 | home | I3 S5 |
 | MP-071 | 4 | 手动检查更新与可选提醒 | UPGRADE.md | tools/check-update.mjs | 仅比较可信版本，自动检查需明确同意和可撤回回执 | 未授权关闭，损坏版本不覆盖 | 无 | I4 U1 |
 | MP-072 | 4 | 可选一次回访 | UPGRADE.md | ACCEPTANCE.md | 获准后核对一次回执和取消方式 | 未同意不调度，不重复追问 | 无 | I5 |
 | MP-073 | 4 | 原地升级与恢复 | UPGRADE.md | server/archive.ts server/recovery.ts | 隔离恢复后核对旧数据、附件、未结任务与引用 | 失败回退，界面回退不能代替数据恢复 | 无 | U2 S3 |

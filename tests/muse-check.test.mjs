@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {sources,checkpoints} from '../tools/space-source.mjs';
 import { backendFixture } from './backend-fixture.mjs';
+import {snapshot} from '../prototype/install/progress.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
@@ -16,6 +17,8 @@ test('交接文档、编号、153 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
+  for(const {path} of sources().server)
+    assert.ok(bundle.stdout.includes(readFileSync(join(root,'prototype/install',path),'utf8').trim()));
   for (const name of ['MUSE.md','tools/install-plan.mjs','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','skills/musepot-editor/strategies/trailer.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
     assert.ok(bundle.stdout.includes(readFileSync(join(root, name), 'utf8').trim()));
   const production = readFileSync(join(root, 'docs/generation-api.md'), 'utf8').split('## 本机 Webhook 接口')[0].trim();
@@ -55,9 +58,16 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   const byId = new Map(report.features.map(f => [f.id,f]));
   const wiring=readFileSync(join(root,'docs/generation-api.md'),'utf8').split('### 宿主能力')[0];
   const prompt=readFileSync(join(root,'docs/zero-history.txt'),'utf8');
+  assert.ok(prompt.includes('固定标签 v'+report.version));
+  assert.match(prompt,/直接使用附件，不克隆仓库/);
+  for(const {path} of sources().server)assert.ok(prompt.includes(path),path);
   assert.match(prompt,/必须|安装要接通/);
   assert.match(prompt,/真实调用前截停/);
   assert.match(prompt,/--installation MUSE-REPORT.json/);
+  for(const key of ['403','answer','chat','taskId','request_id','probe']){
+    assert.ok(prompt.includes(key),key);
+    assert.ok(wiring.includes(key),key);
+  }
   assert.equal(Object.keys(report.services).length,13);
   for(const [id,service] of Object.entries(report.services)){
     assert.ok(wiring.includes('`'+id+'`'),id);
@@ -65,6 +75,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
     assert.equal(service.status,'待核对');
     assert.equal(service.production,'未测');
     assert.equal(service.dispatchCount,null);
+    assert.equal(service.probe,null);
   }
   assert.equal(byId.size,92);
   assert.deepEqual(JSON.parse(run('--feature','MP-091').stdout).backendCases,['B10']);
@@ -110,15 +121,20 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   const source=sources();
   const proof=join(dir,'frontend-receipt.json');
   const frontend={target:fixture.target,build:fixture.build,entry:source.entry,revision:fixture.version,digest:source.digest,
-    received:source.files,built:source.files,
+    received:source.files,built:source.files,serverReceived:source.server,serverBuilt:source.server,
     evidence:Object.fromEntries(['transfer','mount','actions',...checkpoints].map(k=>[k,'fixture/'+k]))};
   writeFileSync(proof,JSON.stringify(frontend));
   fixture.frontend.received=true;
   fixture.frontend.verified=true;
   for(const [id,row] of Object.entries(fixture.services))Object.assign(row,{
     status:'已接通',build:fixture.build,handler:'route/'+id,binding:'sdk.'+id,evidence:'trace/'+id,
+    probe:{target:'isolated',build:fixture.build,branch:id,mode:'direct',completion:'inline',
+      validInput:true,stopAt:'beforeCall',argsEvidence:'args/'+id,stopEvidence:'stop/'+id},
     beforeDispatch:true,dispatchCount:0,production:'通过',approval:'approval/'+id,liveEvidence:'live/'+id
   });
+  fixture.services.answer.probe.readOnly=true;
+  Object.assign(fixture.services.chat.probe,{mode:'delegate',completion:'callback',scopeEvidence:'scope/chat',
+    callback:{rejected:['caller','taskId','request_id','scope','revision'],rejectedWrites:0,writes:1,evidence:'callback/chat'}});
   fixture.features.forEach((row,i)=>Object.assign(row,{implementation:'fixture/route-'+i,readback:'result/run-'+i}));
   for (const r of fixture.rounds) Object.assign(r, { build: 'fixture', records: '0 → 0', evidence: 'round/' + r.round, next: 'fixture', repoSync: '按原规格' });
   fixture.progress = ['0', '1.1', '1.2', '1.3', '2', '3.1', '3.2', '3.3', '3.4', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
@@ -169,6 +185,11 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'P3'||row.id==='P7') Object.assign(row, { panFps: [58, 60, 59], pinchFps: [59, 58, 57], dragFps: [60, 59, 59], shortestRunSec: 5, longestPauseMs: 100 });
     if (row.id === 'P6') Object.assign(row, { fileBytes: 8135209, coldReadyMs: 18000, coldRequests: 64, warmRequests: 0 });
   }
+  fixture.checks.find(c=>c.id==='I1').progressReadback={
+    previous:{build:fixture.build,entryReady:false,...snapshot({progress:fixture.progress.slice(0,3)})},
+    identityEvidence:'isolated/installer-and-delivery',unverifiedWrites:0,
+    build:fixture.build,entryReady:false,...snapshot({progress:fixture.progress.slice(0,4)})
+  };
   function verify(expected, mutate = () => {}) {
     const data = structuredClone(fixture);
     mutate(data, id => data.checks.find(row => row.id === id));
@@ -177,6 +198,24 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  for(const key of ['answer','summarize']){
+    verify(1,r=>{r.services[key].probe.completion='lookup';});
+    verify(1,r=>{Object.assign(r.services[key].probe,{mode:'delegate',scopeEvidence:'delegate/'+key});});
+  }
+  verify(1,r=>{r.services.answer.probe.validInput=false;});
+  verify(1,r=>{r.services.answer.probe.stopAt='validation';});
+  verify(0,r=>{r.services.image.probe.stopAt='beforeCharge';});
+  verify(1,r=>{r.services.image.probe.stopAt='disabled';});
+  verify(1,(_,row)=>{row('I1').progressReadback.previous=null;});
+  verify(1,(_,row)=>{row('I1').progressReadback.previous.rows[0].at++;});
+  verify(1,(_,row)=>{row('I1').progressReadback.previous.recordCount=4;});
+  verify(1,(_,row)=>{row('I1').progressReadback.identityEvidence='';});
+  verify(1,(_,row)=>{row('I1').progressReadback.unverifiedWrites=1;});
+  verify(1,(_,row)=>{row('I1').progressReadback=null;});
+  verify(1,(_,row)=>{row('I1').progressReadback.rows[4].state='done';});
+  verify(1,(_,row)=>{row('I1').progressReadback.rows[2].at+=60000;});
+  verify(1,(_,row)=>{row('I1').progressReadback.build='other';});
+  verify(1,r=>r.progress.unshift({...r.progress[0],step:'4',item:'提前构建',result:'进行中'}));
   const install=structuredClone(fixture);
   for(const service of Object.values(install.services))
     Object.assign(service,{production:'未测',approval:'',liveEvidence:''});
@@ -196,7 +235,28 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     [r=>{r.checks.find(c=>c.id==='T18').followUp='待验证';},1],
     [r=>{r.checks.find(c=>c.id==='T10-image').dispatchCount=1;},1],
     [r=>{r.checks.find(c=>c.id==='T1').status='未测';r.checks.find(c=>c.id==='T1').followUp='无证据';},2],
-    [r=>{r.services.editing.binding='501';},1]
+    [r=>{r.services.editing.binding='501';},1],
+    [r=>{r.services.image.probe=null;r.services.image.evidence='入口 403，派发 0';},1],
+    [r=>{r.services.image.binding='入口 403';},1],
+    [r=>{r.services.image.probe.target=r.target;},1],
+    [r=>{r.services.image.probe.build='old';},1],
+    [r=>{r.services.image.probe.stopEvidence='stop/write';},1],
+    [r=>{r.services.image.probe.argsEvidence='';},1],
+    [r=>{r.services.answer.probe.branch='chat';},1],
+    [r=>{r.services.answer.probe.readOnly=false;},1],
+    [r=>{r.services.answer.binding='ctx.agent.spawnTask';},1],
+    [r=>{r.services.chat.probe.scopeEvidence='';},1],
+    [r=>{r.services.chat.probe.callback=null;},1],
+    [r=>{r.services.chat.probe.callback.writes=2;},1],
+    [r=>{r.services.chat.probe.callback.rejectedWrites=1;},1],
+    [r=>{r.services.video.binding='ctx.agent.spawnTask(expectsAction=callback)';
+      Object.assign(r.services.video.probe,{mode:'delegate',scopeEvidence:'scope/video',completion:'lookup'});},1],
+    [r=>{r.services.video.probe.completion='lookup';},0],
+    [r=>{r.services.video.binding='ctx.agent.spawnTask(expectsAction=callback)';},1],
+    ...['caller','taskId','request_id','scope','revision'].map(key=>[r=>{
+      const callback=r.services.chat.probe.callback;
+      callback.rejected=callback.rejected.filter(value=>value!==key);
+    },1])
   ]){
     const copy=structuredClone(install);
     change(copy);
@@ -212,7 +272,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     verify(1,r=>Object.assign(r.services.image,delta));
   verify(2,r=>Object.assign(r.services.write,{production:'未测',approval:'',liveEvidence:''}));
   function limited(r,status){
-    Object.assign(r.services.dictation,{status,binding:'',handler:'',beforeDispatch:false,blocked:'无流式接口',
+    Object.assign(r.services.dictation,{status,binding:'',handler:'',beforeDispatch:false,probe:null,blocked:'无流式接口',
       next:'核实流式支持',production:'未测',approval:'',liveEvidence:''});
     r.features.find(f=>f.id==='MP-026').blocked='流式语音不可用';
     r.progress.find(e=>e.step==='2').result='平台受限';
@@ -234,6 +294,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1,r=>{r.features[1].readback=r.features[0].readback;});
   verify(1,r=>{r.features[1].implementation=r.features[0].implementation;});
   for(const delta of [{build:'stale'},{target:'wrong'},{received:[]},{built:source.files.slice(1)},
+    {serverReceived:[]},{serverBuilt:source.server.map(f=>({...f,sha256:'replaced'}))},
     {built:source.files.map(f=>f.path===source.entry?{...f,sha256:'replaced'}:f)},
     {evidence:{...frontend.evidence,canvasMenu:frontend.evidence.homeAgent}}]){
     writeFileSync(proof,JSON.stringify({...frontend,...delta}));

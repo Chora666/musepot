@@ -1,3 +1,4 @@
+import { isGuidance } from '../install/services.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ChatMode } from '../shared/model.ts';
@@ -46,6 +47,6 @@ export function routeAgent(c:Context,text:string,mode:ChatMode){
   if(c.buttons.some(b=>b.key==='generate')&&!ids.size)ids.add('production');
   if(local&&!ids.size)ids.add(local.id);
   const modules=[...ids].slice(0,2).map(knowledge);
-  const quick=!c.useDirection && mode==='chat' && /怎么|为什么|为何|哪里|如何|能否|是什么|在哪|how|where|why|what is/i.test(text) && !/(历史消息|之前|上次|记得|回忆|previously|last time|recall|remember|帮我|请把|创建|新建|整理|批量|重命名|改名|生成一|查询|状态|进度|失败|重试|status|几条|多少|列出|分析|制作|剪成|做一|create|list|rename|organize|make|build|analy[sz]e)/i.test(text);
+  const quick=isGuidance(text,mode,c.useDirection);
   return {core,version,modules,quick};
 }

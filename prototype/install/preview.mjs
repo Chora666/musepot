@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {snapshot,steps} from './progress.mjs';
+import {installationData,snapshot,steps} from './progress.mjs';
 
 const file = process.argv[2];
 const checker = fileURLToPath(new URL('../../tools/muse-check.mjs',import.meta.url));
@@ -32,7 +32,7 @@ function readProgress() {
   const verified = end?.step === '4' && end.item === '阶段结论' && end.result === '通过' &&
     spawnSync(process.execPath,args,{stdio:'ignore',timeout:8000}).status === 0 &&
     readFileSync(file,'utf8') === raw;
-  cached = snapshot(report,verified);
+  cached = installationData(report,'installing',verified);
   previous = raw;
   return cached;
 }

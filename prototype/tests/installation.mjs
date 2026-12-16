@@ -6,6 +6,7 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium,webkit} from 'playwright';
+import {installationData,steps} from '../install/progress.mjs';
 
 async function preview(t,file,language=''){
   const server=spawn(process.execPath,['install/preview.mjs',file,language],{stdio:['ignore','pipe','inherit']});
@@ -80,10 +81,6 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
       if(!zh)assert.doesNotMatch(await page.locator('body').innerText(),/\p{Script=Han}/u);
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      if(process.env.REFERENCE&&width!==320){
-        if(desktop)await page.locator('summary').click();
-        await page.screenshot({path:`../screenshots/${zh?'':'en/'}${desktop?'desktop':'mobile'}/install.png`,fullPage:true});
-      }
       if(desktop){
         await page.route('**/progress.json',route=>route.fulfill({status:503}));
         await page.reload();
@@ -97,6 +94,17 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
         assert.ok(await page.locator('#notice').isVisible());
         assert.equal(await page.locator('html').getAttribute('lang'),zh?'zh-CN':'en');
       }
+      const data=installationData({progress:steps.map((step,i)=>({step,item:'阶段结论',
+        result:i%2?'平台受限':'未测',at:'2026-01-01T10:00:00Z',counts:'0',evidence:'x',next:'x'}))},'awaitingConfirmation');
+      await page.route('**/progress.json',route=>route.fulfill({json:data}));
+      await page.emulateMedia({colorScheme:'dark'});
+      await page.reload();
+      await page.getByText(zh?'等待你的确认':'Waiting for your confirmation',{exact:true}).waitFor({timeout:4000});
+      assert.equal(await page.locator('#percent').textContent(),'0%');
+      assert.ok(await page.locator('#notice').isHidden());
+      if(await page.locator('details').evaluate(d=>d.open)===desktop)await page.locator('summary').click();
+      if(process.env.REFERENCE&&width!==320)
+        await page.screenshot({path:`../screenshots/${zh?'':'en/'}${desktop?'desktop':'mobile'}/install.png`,fullPage:true});
       await page.close();
     }
   }
@@ -132,8 +140,8 @@ test('MP-084 无交流语言时仅取设备首选，受限和未核实不提示�
   const p=await browser.newPage({locale:'en-US'});
   await p.addInitScript(()=>Object.defineProperty(navigator,'languages',{value:['en-US','zh-CN']}));
   let state='limited';
-  await p.route('**/progress.json',route=>route.fulfill({json:{current:0,
-    rows:Array.from({length:10},(_,i)=>({state:i?'waiting':state,at:null,total:0,passed:0}))}}));
+  await p.route('**/progress.json',route=>route.fulfill({json:{current:0,recordCount:1,
+    rows:Array.from({length:10},(_,i)=>({state:i?'waiting':state,at:i?null:Date.now(),total:0,passed:0}))}}));
   const url=await preview(t,'--sample');
   for(state of ['limited','pending']){
     await p.goto(url);
@@ -154,7 +162,7 @@ test('MP-084 宿主切换入口后才替换安装页，满格本身不跳转',as
     const url=route.request().url();
     if(url===root+'view.mjs')return route.fulfill({path:'install/view.mjs',contentType:'text/javascript'});
     if(url===root+'install.html')return route.fulfill({path:'install/index.html',contentType:'text/html; charset=utf-8'});
-    if(url===root+'progress.json')return route.fulfill({json:{current:-1,phase:'ready',entryReady,
+    if(url===root+'progress.json')return route.fulfill({json:{current:-1,recordCount:20,phase:'ready',entryReady,
       rows:Array.from({length:10},()=>({state:'done',at:Date.now(),total:1,passed:1}))}});
     if(url===root)return route.fulfill({contentType:'text/html',body:'<main>Studio</main>'});
     return route.abort();
@@ -192,11 +200,11 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   });
   const browser=await engine.launch();
   t.after(()=>browser.close());
-  const p=await browser.newPage({locale:'zh-CN',viewport:engine===webkit?{width:320,height:568}:{width:1440,height:900}});
+  const p=await browser.newPage({locale:'zh-CN',colorScheme:'dark',viewport:engine===webkit?{width:320,height:568}:{width:1440,height:900}});
   p.setDefaultTimeout(4500);
   const calls=[];
-  const rows=Array.from({length:10},(_,i)=>({state:i<4?'done':'waiting',at:null,total:0,passed:0}));
-  const status={version,current:4,rows,phase:'installing',entryReady:false};
+  const rows=Array.from({length:10},(_,i)=>({state:i<4?'done':'waiting',at:i<4?Date.now():null,total:0,passed:0}));
+  const status={version,current:4,recordCount:4,rows,phase:'installing',entryReady:false};
   let offline=false,delay=false;
   const late=Promise.withResolvers();
   await p.exposeFunction('host',message=>{
@@ -219,6 +227,29 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await locked();
   assert.ok(await p.locator('.lid').evaluate(el=>el.getAnimations().length>0));
   assert.ok(await p.locator('main').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  assert.ok(await p.locator('#root > div').evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return box.top===0&&box.bottom===innerHeight&&box.left===0&&box.right===innerWidth&&
+      getComputedStyle(el).backgroundColor==='rgb(15, 15, 18)';
+  }));
+  delete status.recordCount;
+  await p.clock.fastForward(5000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  await locked();
+  Object.assign(status,{recordCount:4,phase:'awaitingConfirmation',entryReady:true});
+  await p.locator('button').click();
+  await p.getByText('等待你的确认',{exact:true}).waitFor();
+  assert.match(await p.locator('#task').innerText(),/返回 Muse/);
+  assert.ok(await p.locator('#notice').isHidden());
+  assert.equal(await p.locator('.lid').evaluate(el=>el.getAnimations().length),0);
+  await p.locator('summary').click();
+  await p.locator('li').last().scrollIntoViewIfNeeded();
+  assert.ok(await p.locator('li').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
+  await p.locator('summary').click();
+  await locked();
+  Object.assign(status,{phase:'installing',entryReady:false});
+  await p.clock.fastForward(5000);
+  await p.locator('main.busy').waitFor();
   delay=true;
   await p.clock.fastForward(5000);
   await p.clock.fastForward(8500);
@@ -242,6 +273,15 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await p.getByText('30%',{exact:true}).waitFor();
   await p.reload();
   await p.getByText('正在修复工作台…',{exact:true}).waitFor();
+  await locked();
+  rows.forEach((r,i)=>Object.assign(r,{state:i%2?'limited':'pending',at:Date.now()}));
+  Object.assign(status,{current:9,recordCount:15,phase:'blocked',entryReady:false});
+  await p.clock.fastForward(5000);
+  await p.getByText('0%',{exact:true}).waitFor();
+  assert.equal(await p.locator('i.limited').count(),5);
+  assert.equal(await p.locator('i.pending').count(),5);
+  const color=selector=>p.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
+  assert.notEqual(await color('i.limited'),await color('i.pending'));
   await locked();
   rows.forEach(r=>r.state='done');
   Object.assign(status,{current:-1,phase:'verifying',entryReady:false});

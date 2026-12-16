@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -32,6 +34,22 @@ test('space staging preserves the source tree and rejects mixed or incomplete bu
   assert.equal(files.filter(f=>f.path.includes('/templates/')).length,13);
   assert.throws(()=>checkInventory([...files.slice(1),files[1]]));
   assert.throws(()=>checkInventory(files.map(f=>({...f,bytes:0}))));
+});
+
+test('staged server modules import independently and capture rejects edited sources',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mp-server-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cli=(...args)=>execFileSync(process.execPath,['tools/space-source.mjs',...args],{stdio:'pipe'});
+  cli('stage',dir);
+  const manifest=JSON.parse(readFileSync(join(dir,'manifest.json')));
+  assert.deepEqual(manifest.server.map(f=>f.path),['progress.mjs','sync.mjs','services.mjs']);
+  assert.deepEqual(JSON.parse(cli('capture-server',dir)),manifest.server);
+  for(const {path} of manifest.server){
+    assert.ok(!manifest.files.some(f=>f.path.endsWith('/'+path)));
+    await import(pathToFileURL(join(dir,path)).href);
+  }
+  writeFileSync(join(dir,'services.mjs'),'');
+  assert.throws(()=>cli('capture-server',dir),/services.mjs/);
 });
 
 test('same-session writes serialize and stale or missing revisions cannot advance the client',async()=>{

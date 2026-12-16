@@ -26,6 +26,6 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
       return mountProgress(root, read, () => setReady(true));
     }, [ready]);
     return ready ? <Suspense fallback={null}><Workspace /></Suspense> :
-      <div hidden ref={host} style={{height:'100%'}} />;
+      <div hidden ref={host} />;
   };
 }

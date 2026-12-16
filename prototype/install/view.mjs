@@ -21,8 +21,13 @@ $('#task').textContent=t('正在读取安装进度…','Checking installation st
 
 let last,timer,request;
 function render(data){
- const {rows,current,sample}=data;
- if(!Array.isArray(rows)||rows.length!==10||!rows.every(r=>typeof r.state==='string'&&Object.hasOwn(labels,r.state))||!Number.isInteger(current)||
+ const {rows,current,sample,recordCount}=data;
+ if(!Array.isArray(rows)||rows.length!==10||!rows.every(r=>
+    typeof r.state==='string'&&Object.hasOwn(labels,r.state)&&
+    (r.at===null?r.state==='waiting':Number.isSafeInteger(r.at)&&r.at>=0)&&
+    Number.isSafeInteger(r.total)&&Number.isSafeInteger(r.passed)&&r.passed>=0&&r.passed<=r.total&&
+    (r.state!=='done'||r.passed===r.total))||
+    !Number.isSafeInteger(recordCount)||recordCount<rows.filter(r=>r.at!==null).length||!Number.isInteger(current)||
     current< -1||current>=10||(current===-1)!==rows.every(r=>r.state==='done'))throw Error();
  const updated=Math.max(...rows.map(r=>r.at||0));
  const passed=rows.filter(r=>r.state==='done').length;
@@ -30,14 +35,17 @@ function render(data){
  const finished=passed===10;
  const waiting=active?.state==='waiting';
  const repairing=data.phase==='repairing', verifying=data.phase==='verifying';
- const blocked=data.phase==='blocked';
+ const confirming=data.phase==='awaitingConfirmation';
+ const blocked=confirming||data.phase==='blocked'||(!repairing&&['limited','pending','failed'].includes(active?.state));
  const busy=!blocked&&!finished&&(repairing||verifying||waiting||active?.state==='running');
  $('main').classList.toggle('busy',busy);
  $('#notice').hidden=!busy;
- $('#heading').textContent=blocked?t('安装需要关注','Installation needs attention'):
+ $('#heading').textContent=confirming?t('等待你的确认','Waiting for your confirmation'):
+   blocked?t('安装需要关注','Installation needs attention'):
    repairing?t('正在修复工作台…','Repairing your studio…'):
    verifying||finished?t('正在核验交付…','Checking handover…'):busy?t('工作台烹饪中…','Cooking up your studio…'):t('安装需要关注','Installation needs attention');
- $('#task').textContent=blocked?t('请在私人旁聊查看下一步','Check your private chat for next steps'):
+ $('#task').textContent=confirming?t('请返回 Muse 对话确认下一步','Return to your Muse chat to confirm the next step'):
+   blocked?t('请在私人旁聊查看下一步','Check your private chat for next steps'):
    finished?t('等待正式入口确认','Waiting for entry confirmation'):names[current];
  $('#percent').textContent=passed*10+'%';
  $('#bar').setAttribute('aria-valuenow',passed*10);

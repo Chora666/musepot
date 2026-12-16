@@ -1,6 +1,32 @@
 # 生成任务接口
 
+## 服务端绑定
+
+直接导入 [services.mjs](../prototype/install/services.mjs)。在宿主的私有业务处理函数中调用相应方法，禁止把客户端传入的任意键映射到服务。先用原路由完成参数、归属、附件、修订、确认和预算校验。每个 bindings 键对应下表一个分支，只登记真实可用的绑定。以下示例中的函数由宿主按实际 SDK 签名提供。
+
+```js
+import {probeServices, bindServices, acceptCallback} from './services.mjs'
+
+const bindings = {
+  answer: {mode:'direct', completion:'inline', prepare:prepareAnswer, invoke:completeAnswer},
+  summarize: {mode:'direct', completion:'inline', prepare:prepareSummary, invoke:completeSummary},
+  // 其余服务按下表逐个登记
+}
+const access = {authorize, isolated, callbackReady}
+// 隔离验收副本在服务端初始化时选择此行。正式构建使用 bindServices(bindings, access)。
+const services = probeServices(bindings, access)
+const result = await services.conversation(chatInput)
+```
+
+- 宿主提供纯参数构造函数 prepare(input)，校验当前分支的业务输入并返回非空 SDK 参数对象，失败抛错。不得在此调用外部服务、预扣或写入。invoke(args) 从首次外部调用或预扣开始，按业务规则校验返回。authorize(branch,input) 逐次核对权限，委托另由 isolated(branch,input) 核对宿主强制的实际隔离，回调模式用 callbackReady(branch,input) 确认能验证回写来源、范围及原子写入。只有明确返回 true 才继续。任一缺失时关闭对应路径。客户端不能选择验收模式。隔离副本还须禁用真实出口并独立观察派发计数。
+- mode 取 direct 或 delegate，completion 取 inline、lookup 或 callback。验收与正式路径共用实际绑定和 prepare。probeServices 在调用 invoke 前返回分支、模式、完成方式、截停点和本路由调用数。宿主须另核对 SDK 和剩余证据后才能填写报告。bindServices 在获准使用时调用 invoke 一次，失败不自动换路重发。
+- write(input) 依据已校验的 images 数组区分 write 和 writeImages，image(input) 按 references 数组区分 image 和 referenceImage。禁止丢弃不支持的附件。conversation(input) 接收下文 ChatInput，使用与原型相同的 isGuidance。问答样例须带由服务端核对的 data.context、control.mode=chat，关闭 useDirection。普通指导问题缺少上下文时拒绝并返回 409，不自动改走委托。普通问答只接直接、同步返回结果的推理，清空 read 和 plans，输出仅允许 text、candidates 和 target。缺直连时该路径报缺项。summarize 只收 instruction、previous、messages 和 consolidate。其余入口与服务键同名。所有结果仍按相应业务 schema 核验后再使用。
+- 回调动作调用 `acceptCallback(caller, event, store)`。caller 从已认证的宿主上下文生成，含 verified=true、permission='callback'、id。store.transaction(request_id, fn) 锁定原映射和目标版本并原子执行 fn。事务对象含 task、currentRevision、active、validate(result) 与 complete(result)。task 保存可信 caller ID、state、非负整数 revision 及与回调逐项匹配的非空字符串 taskId、request_id、user、target、build、version、project、session、branch、attempt、scope。taskId 对应已登记的原任务号，外部任务号与本地任务号不同时从持久化映射核对两者。无项目或会话使用明确的无归属标识。scope 绑定原授权的文件版本、读取与回写范围。原映射和 attempt 来自服务端，禁止从回调补建。
+- 事务须读取实际 entryReady、delegationEnabled、currentProject 和聊天时的 currentConversation。入口或委托关闭则拒绝。项目必须与当前归属一致。chat 的 conversation_id 必填且须与原 session 和当前会话一致。成功回调不得携带 error，失败事件单独处理。active 由宿主按当前归属、权限及任务有效性计算。validate 在事务内按分支校验结果和产物，成功返回 true。complete 同时写入结果并将 running 改为 done。重复有效回执返回 duplicate=true，不再次写入。无法证明调用方或缺少事务时关闭回调。完整离线示例见 [协议回归](../tests/space-runtime.test.mjs)。
+
 ## 安装接线与零派发验收
+
+使用能通过业务校验的虚构输入。write 选支持的写作动作，associate 引用副本内确实存在的镜头，image 填非空提示词，answer 只问「素材库在哪里？」且不带附件。summarize 需要前序成功时，预置满足摘要条件的虚构历史，从真实摘要入口继续，在首次外部调用或预扣前截停，不为此真实调用问答。未知动作、找不到镜头、空提示词、GIF 被拒、委托关闭等负例单列，均不能证明接线成功。
 
 接线是安装工作。先读同版 `prototype/server/production.ts`、`chat.ts`、`editing.ts` 和 `index.ts`，核实当前宿主的类型声明、可用动作、访问范围和计费边界。下表的 SDK 名称仅是已有空间的调查线索，须在目标账号重新核实。按 [验收字段](../ACCEPTANCE.md#服务接线验收) 交回 13 条独立记录。不能因为某一分支受限就关闭整类服务。
 
@@ -14,9 +40,13 @@
 | 剪辑 | `editing` | `/api/edits` 对接 accept、run 和 lookup，冻结输入及同版剪辑规则，核实执行环境能取原件、处理音画、审片、返剪、校验和回写。只校验时间线不能代替渲染。 |
 | 长视频 | `longVideo` | 独立核实两种模式、自动规划、分段预算、原任务恢复、剪辑审片和成片回写。只有普通视频或只有聊天生成入口时不得宣称长视频已接通。 |
 
+**问答分支**　按 `prototype/server/workspaceAgent.ts#instruction` 与 `prototype/server/chat.ts#send` 从同一侧栏入口分别验证两条请求。在无额外指令的普通聊天中问「素材库在哪里？」应走 `answer` 直连推理，禁止交出补查工具、修改计划或委托权限。再用「列出项目里还没有素材的镜头」核对 `chat` 多步路径。逐项记录选中的分支、实际绑定及组装参数，分别在调用前截停。允许共享 HTTP 路由。仅能委托时，单列缺少直连的原因，禁止把 `chat` 成功计作 `answer` 接通，摘要也须单验。
+
 **委托边界**　宿主若提供 `ctx.agent.spawnTask`，先证明可以隔离用户、项目、会话、允许读取的文件和回写动作。无法限制额外记忆或其他聊天读取时不得委托。服务端持久化请求号、任务号与授权范围，按请求号去重，核验回调来源、目标、版本和结果后幂等写回。生命周期状态不能代替结果，重开只查原号。任务、计费或回写能力无法核实则披露限制。不得把聊天里可生成推断为空间内可委托。
 
-**验证边界**　同一构建的隔离验收副本使用合成输入，通过实际动作和参数组装，在首次真实推理、委托、预扣、生产或收费动作之前截停。不得调用真实 SDK 试探是否可用。核对绑定位置、拒绝分支、调用计数及无扣费，回调校验可用隔离固定回执检查。测试拦截由验收环境控制，不能让客户端切换授权或在正式路径保留替身。宿主缺少直连接口时先核对合规替代路径，未经证实的方案保留未实现或受限。后续真实操作仍遵循各自的用户确认和用量限制。
+**回调与隔离**　适用于所有使用委托或回调的服务，包括转写、视频、长视频、对话和剪辑。用宿主权限限制执行者可见范围，提示词约束不能代替权限。服务端从可信宿主上下文确认调用方，按持久化映射核对原任务号 `taskId`、请求号 `request_id`（对应 requestId）、用户、项目、会话、允许文件、目标修订和当前尝试。先验证归属、状态与结果再原子写回，不能信任回调自报的身份。隔离副本逐项注入错误来源、错任务、错请求、跨范围和过期回执，全部拒绝且零写入。对同一有效回执重复提交，只写一次。不能证明隔离时禁止委托，不能验证回调时关闭该回写路径。可独立验证按原号轮询的替代实现。用户接受受限交付也不能解除这些限制。
+
+**验证边界**　正式入口 403 只证明业务请求被拦截，未到处理分支时保留 `beforeDispatch=false`、`probe=null`。同一构建的隔离验收副本使用合成输入，通过实际动作和参数组装，在首次真实推理、委托、预扣、生产或收费动作之前截停。不得调用真实 SDK 试探是否可用。核对绑定位置、拒绝分支、调用计数及无扣费，回调校验可用隔离固定回执检查。测试拦截由验收环境控制，不能让客户端切换授权或在正式路径保留替身。宿主缺少直连接口时先核对合规替代路径，未经证实的方案保留未实现或受限。后续真实操作仍遵循各自的用户确认和用量限制。
 
 ### 宿主能力、原任务和中间素材（I1、S4）
 
@@ -111,7 +141,7 @@ MP-035、MP-083、MP-086、MP-087 对应 F19、F21、F22、F24–F27 和 B12–B
 [MP-085](../HANDOFF.md#全局工作台-agent) 增量。接口名为映射示例，以空间实际能力为准。安装时将 [workspace](agent-skill-index.json) 的 CORE、模块清单及各 docs/agent/{id}.md 正文存入受控只读位置，按 UTF-8 去首尾空白后校验 SHA-256。当前工作台索引版本 1.2.0，独立于产品修订。新任务使用当前版本，运行中冻结版本，旧版缺失停止并核对。工作台自行校验账号、空间及对象权限，客户端的 ID、文本和原因码只表述用户看到的状态。
 
 - 发送附 context，具体字段及六种计划的约束以 [共享契约](../prototype/shared/workspaceAgent.ts) 为准。项目由后台按画布归属解析，校验行、场景和引用，记录版本、选中相关边和进行中任务的有限摘要。无上下文的老消息仍可聊天，不新增操作权限。
-- 普通产品指导且宿主支持时调用 `answer(input)`，只回文字、候选和可选定位。其他请求用 `chat(input,progress,read)`。只支持后者时走同一受控委托，不因失败自动换通道重发。agent 附 CORE、version、modules、path、read、plans，data.context 是数据。宿主将 read 映射为声明的只读动作，不能传入数据库名、项目范围、自由路径、脚本或 URL。
+- 普通产品指导且宿主支持时调用 `answer(input)`，只回文字、候选和可选定位。其他请求用 `chat(input,progress,read)`。只支持后者时，须先证明隔离，再以只读权限提供降级问答，answer 仍列缺项。不得因失败自动换通道重发。agent 附 CORE、version、modules、path、read、plans，data.context 是数据。宿主将 read 映射为声明的只读动作，不能传入数据库名、项目范围、自由路径、脚本或 URL。
 - read 收 {kind,id?,offset?}。index 返回模块编号与名称，knowledge 按 id 读取单个模块，schema 按计划名返回允许的参数结构。project 返回当前项目摘要，shots、writing、nodes、edges、tasks、assets 分页返回，默认从 0 开始，每次至多 12 行，故事按字符偏移读 1600 字。detail 仅按当前范围内的单个节点、分镜、剧本行、场景或已授权素材 ID 分块读正文，每块最多 1600 字。素材限制为所选或明确引用。数据变更后拒绝旧查询，任务结束或删除即撤回读取权。查询不启动媒体任务。
 - target 只接受内部 page、可选当前画布 nodeId 及 highlight（add、links、submit、longVideo、projectMenu、shotGenerate）。前端点击后定位，禁止后台模拟点击。plan 与 edit、proposal、非空 candidates 互斥。rename 带 title，shots 带 visuals，cards 带 cards 数组，每卡含 type、title、text、inputs（现有节点 ID），connect 用 from/to，disconnect 用 edge，roughCut 可带 template=still，只纳入采用的图片。两模式用 title、prompt、seconds（正整帧或 null）。计划中不得指定另一个项目、画布或文件路径。
 - POST /api/chat/:id/plan 接受卡片 token 和 decision（apply 或 undo）。只有登录用户明确操作才发此请求，后台执行者只提交计划。工作台校验原任务、计划摘要、归属与版本，按原 ID 原子执行并记录结果。重复提交读原回执，撤销后旧确认失效。部分写入不能对外可见。宿主缺事务时采用隔离暂存再一次发布，做不到则保持只读。项目粗剪草稿接 1–12 个不同的可用图片或视频，超限或无匹配素材时请用户调整。真实剪辑与生成必须另行确认。

@@ -20,6 +20,15 @@ import { bytesToBase64 } from '@hatch/space-sdk/client';
 export default createMusePot(input => api.musepot(input), bytesToBase64, ${JSON.stringify(markup)});
 `;
 const item=(path,bytes)=>({path,bytes:bytes.length,sha256:sha(bytes)});
+const serverFiles=['progress.mjs','sync.mjs','services.mjs'];
+const install=join(root,'prototype/install');
+function serverInventory(dir){
+  return serverFiles.map(path=>{
+    const file=join(dir,path);
+    if(!lstatSync(file).isFile())throw Error('Missing server module '+path);
+    return item(path,readFileSync(file));
+  });
+}
 function paths(){
   const files=['install/view.mjs'];
   for(const folder of ['src','shared','space','templates']){
@@ -35,7 +44,7 @@ function paths(){
 export function sources(){
   const files=paths().map(path=>item(prefix+path,readFileSync(join(root,'prototype',path))));
   files.push(item(versionPath,readFileSync(join(root,'version.json'))),item(entry,Buffer.from(wrapper)));
-  return {revision,entry,files,digest:sha(JSON.stringify({revision,files}))};
+  return {revision,entry,files,digest:sha(JSON.stringify({revision,files})),server:serverInventory(install)};
 }
 function inventory(dir){
   const tree=join(dir,prefix);
@@ -57,16 +66,16 @@ export function stage(dir){
     copyFileSync(join(root,'prototype',path),dest);
   }
   copyFileSync(join(root,'version.json'),join(dir,versionPath));
+  for(const name of serverFiles)copyFileSync(join(install,name),join(dir,name));
   writeFileSync(join(dir,entry),wrapper);
   return inventory(dir);
 }
-export function checkInventory(files){
-  const expected=sources().files;
-  if(!Array.isArray(files)||files.length!==expected.length)throw Error('前端文件数不符');
+export function checkInventory(files,expected=sources().files){
+  if(!Array.isArray(files)||files.length!==expected.length)throw Error('原件文件数不符');
   const seen=new Map(files.map(f=>[f.path,f]));
   for(const f of expected){
     const row=seen.get(f.path);
-    if(row?.bytes!==f.bytes||row.sha256!==f.sha256)throw Error('前端原件缺失或已改写 '+f.path);
+    if(row?.bytes!==f.bytes||row.sha256!==f.sha256)throw Error('原件缺失或已改写 '+f.path);
   }
 }
 export const checkpoints=['homeAgent','projectCards','canvasMenu','templateCT002','reopen'];
@@ -75,8 +84,10 @@ export function verifyFrontend(report,folder,receivedOnly=false){
   if(receipt.revision!==revision||receipt.target!==report.target||(!receivedOnly&&receipt.build!==report.build)||
      receipt.entry!==entry||receipt.digest!==sources().digest)throw Error('前端回执版本、目标、构建或入口不符');
   checkInventory(receipt.received);
+  checkInventory(receipt.serverReceived,serverInventory(install));
   if(receivedOnly)return;
   checkInventory(receipt.built);
+  checkInventory(receipt.serverBuilt,serverInventory(install));
   const seen=new Set();
   for(const key of ['transfer','mount','actions',...checkpoints]){
     const evidence=receipt.evidence?.[key];
@@ -97,8 +108,12 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     const files=inventory(dir);
     checkInventory(files);
     console.log(JSON.stringify(files,null,2));
+  }else if(cmd==='capture-server'&&dir){
+    const files=serverInventory(dir);
+    checkInventory(files,manifest.server);
+    console.log(JSON.stringify(files,null,2));
   }else if(cmd==='receipt'){
     console.log(JSON.stringify({revision,entry:manifest.entry,digest:manifest.digest,target:'',build:'',
-      received:[],built:[],evidence:Object.fromEntries(['transfer','mount','actions',...checkpoints].map(k=>[k,'']))},null,2));
-  }else throw Error('space-source.mjs manifest | stage EMPTY_DIR | capture SPACE_ROOT | receipt');
+      received:[],built:[],serverReceived:[],serverBuilt:[],evidence:Object.fromEntries(['transfer','mount','actions',...checkpoints].map(k=>[k,'']))},null,2));
+  }else throw Error('space-source.mjs manifest | stage EMPTY_DIR | capture SPACE_ROOT | capture-server MODULE_DIR | receipt');
 }

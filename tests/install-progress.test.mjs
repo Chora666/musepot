@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {verifyPreparation} from '../tools/install-plan.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {snapshot,steps} from '../prototype/install/progress.mjs';
+import {installationData,snapshot,steps} from '../prototype/install/progress.mjs';
 
 const entry = (step,result='通过',item='阶段结论')=>({
   step,item,result,at:'2026-12-15T10:00:00Z',counts:'0 → 0',next:'private-next',evidence:'private-path'
@@ -25,10 +25,27 @@ test('安装进度由十步结论驱动，只返回状态、时间和去重计�
   const data=snapshot({progress,target:'private-target'});
   assert.equal(passed(data),1);
   assert.equal(data.current,1);
+  assert.equal(data.recordCount,progress.length);
   assert.doesNotMatch(JSON.stringify(data),/private|I1|阶段结论/);
   assert.throws(()=>snapshot({progress:[entry('2')]}));
+  assert.throws(()=>snapshot({progress:[entry('4','进行中','构建')] }),/第 1 条/);
   assert.throws(()=>snapshot({progress:[{...entry('0'),evidence:''}]}));
   assert.throws(()=>snapshot({progress:[entry('0'),{...entry('1.1'),at:'2025-01-01'}]}));
+});
+
+test('安装动作只用同一账本，待确认不放行，拒绝后可回到受阻状态',()=>{
+  const question={userChoice:'待确认',prompt:'private-prompt'};
+  const report={version:'test',authorizationLog:{events:[question]},
+    progress:steps.map((s,i)=>entry(s,i%2?'平台受限':'未测'))};
+  const data=installationData(report,'verifying');
+  assert.equal(data.phase,'awaitingConfirmation');
+  assert.equal(data.entryReady,false);
+  assert.equal(passed(data),0);
+  assert.equal(data.rows.filter(r=>r.state==='limited').length,5);
+  assert.doesNotMatch(JSON.stringify(data),/private|userChoice/);
+  question.userChoice='拒绝';
+  assert.equal(installationData(report,'blocked').phase,'blocked');
+  assert.throws(()=>installationData(report,'ready'));
 });
 
 test('未测、受限、返工和未通过最终核验均不能报满',()=>{

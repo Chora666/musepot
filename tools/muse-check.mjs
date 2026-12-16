@@ -1,6 +1,9 @@
 // Standalone handoff tools. No application dependencies or network access.
+import {serviceFeatures,validServiceRoute} from '../prototype/install/services.mjs';
 import { sources, verifyFrontend } from './space-source.mjs';
 import {verifyPreparation} from './install-plan.mjs';
+import {snapshot} from '../prototype/install/progress.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -24,7 +27,8 @@ docs.splice(-1,0,...['README.md','direction.md','sources.md','index.json','index
   ...catalog.entries.filter(e=>e.status==='ready').map(e=>templates+e.category+'/'+e.slug+'.json'),
   'prototype/shared/creationTemplates.ts','prototype/server/ai.ts',
   'prototype/shared/genres.ts','prototype/shared/direction.ts','prototype/shared/agentDirection.ts',
-  'prototype/install/index.html','prototype/install/view.mjs','prototype/install/progress.mjs','tools/install-plan.mjs');
+  'prototype/install/index.html','prototype/install/view.mjs','prototype/install/progress.mjs',
+  'prototype/install/sync.mjs','prototype/install/services.mjs','tools/install-plan.mjs');
 const agent = JSON.parse(read('docs/agent-skill-index.json')).workspace;
 const agentCases = [...Array.from({length:8},(_,i)=>'GA'+(i+1)), 'T01','T02','T03','T04','T05'];
 for(const {id,digest} of agent.modules){
@@ -93,7 +97,6 @@ const steps = rounds.flatMap(({ round }) => {
 const matrix = [...parts[0].matchAll(/^\| (\d+(?:\.\d+)?) \|/gm)].map(m => m[1]);
 if (steps.join() !== '0,1.1,1.2,1.3,2,3.1,3.2,3.3,3.4,4' || matrix.join() !== steps.join())
   throw Error('分步标题或复现对照表顺序不完整');
-const results = ['通过', '失败', '未测', '平台受限', '进行中'];
 
 // 对照表是唯一功能清单。相同验收场景可以覆盖多个独立功能。
 const features = new Map();
@@ -128,14 +131,8 @@ if (missing.length || steps.some(step => ![...features.values()].some(f => f.ste
 const featureRows = [...features.values()].map(({id,step,name,checks}) =>
   ({id,step,name,checks,implementation:'',readback:'',blocked:''}));
 // Keep capabilities with different host requirements separate, even on the same route.
-const serviceFeatures = {
-  write:'MP-035', writeImages:'MP-035', associate:'MP-037',
-  transcribe:'MP-026', dictation:'MP-026',
-  image:'MP-048', referenceImage:'MP-048', video:'MP-049',
-  longVideo:'MP-057', answer:'MP-063', chat:'MP-085', summarize:'MP-088', editing:'MP-068'
-};
 const services = Object.fromEntries(Object.entries(serviceFeatures).map(([id,feature])=>[id,{
-  feature,status:'待核对',build:'',handler:'',binding:'',evidence:'',beforeDispatch:false,
+  feature,status:'待核对',build:'',handler:'',binding:'',evidence:'',beforeDispatch:false,probe:null,
   dispatchCount:null,blocked:'',next:'',production:'未测',approval:'',liveEvidence:''
 }]));
 const productionChecks = {
@@ -184,7 +181,7 @@ function blank(id) {
   if(id==='F11')Object.assign(item,{backgroundVerified:false,recutVerified:false,replayVerified:false,revisionEvidence:''});
   if (id==='F9') Object.assign(item,{catalogVerified:false,coverVerified:false,sharedFilesIntact:false,controlsVerified:false});
   if (id==='F8') Object.assign(item,{dependenciesVerified:false,preserved:false,dispatchCount:null});
-  if (id==='I1') Object.assign(item,{capabilityEvidence:'',installRoute:'',handoffEvidence:'',preparation:null,preparationEvidence:'',singleWriterVerified:false});
+  if (id==='I1') Object.assign(item,{capabilityEvidence:'',installRoute:'',handoffEvidence:'',progressReadback:null,preparation:null,preparationEvidence:'',singleWriterVerified:false});
   if (id==='I2') Object.assign(item,{revision:'',schema:null,skillVersion:''});
   if (id==='I3') item.guideReady=false;
   if (id==='I4'||id==='I5') Object.assign(item,{choice:'',consent:false,receipt:'',nextAt:'',cancellable:false,...(id==='I5'?{once:false}:{})});
@@ -226,6 +223,33 @@ function performanceOK(row) {
   return samples(xs, 20) && xs.toSorted((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1] <= (row.id === 'P1' ? 50 : 100);
 }
 
+function checkProbe(report,id,row,problems) {
+  const p=row.probe;
+  if(row.beforeDispatch!==true){
+    if(row.beforeDispatch!==false || p!=null) problems.push('未截停却记录了调用前证据 '+id);
+    return [];
+  }
+  if(!filled(p?.target)||p.target.trim()===report.target?.trim()||p.build!==report.build||
+     p.branch!==id||!validServiceRoute(id,p)||
+     p.validInput!==true||!['beforeCall','beforeCharge'].includes(p.stopAt)||
+     !filled(p.argsEvidence)||!filled(p.stopEvidence))
+    problems.push('缺少同构建隔离副本的分支、参数或截停证据 '+id);
+  if(!p)return [];
+  const binding=row.handler+' '+row.binding;
+  if(id==='answer' && p.readOnly!==true)
+    problems.push('普通问答缺少独立只读推理证据 answer');
+  if((/\bspawnTask\b/i.test(binding)&&p.mode!=='delegate')||
+     (p.mode==='delegate'&&!filled(p.scopeEvidence)))
+    problems.push('委托方式或隔离证据不符 '+id);
+  const cb=p.callback;
+  if(p.completion==='callback'){
+    if(!filled(cb?.evidence)||cb.rejectedWrites!==0||cb.writes!==1||!Array.isArray(cb.rejected)||
+       !['caller','taskId','request_id','scope','revision'].every(key=>cb.rejected.includes(key)))
+      problems.push('回调缺少拒绝错配或幂等写回证据 '+id);
+  }else if(cb!=null||/\bexpectsAction\b/i.test(binding)) problems.push('回调与完成方式不符 '+id);
+  return [p.argsEvidence,p.stopEvidence,p.scopeEvidence,cb?.evidence];
+}
+
 function checkServices(report, {resume, installation, receipts, conclusions, open, pending, problems}) {
   const rows=report.services;
   if (!rows || typeof rows!=='object' || Array.isArray(rows)) {
@@ -242,7 +266,8 @@ function checkServices(report, {resume, installation, receipts, conclusions, ope
     const step=features.get(feature).step;
     if(resume && row.status==='待核对'){
       open.add(step);
-      if(conclusions.get(step)==='通过'||row.production!=='未测'||(row.dispatchCount!==null&&row.dispatchCount!==0))
+      if(conclusions.get(step)==='通过'||row.production!=='未测'||row.beforeDispatch!==false||row.probe!=null||
+         (row.dispatchCount!==null&&row.dispatchCount!==0))
         problems.push('服务尚未核对 '+id);
       continue;
     }
@@ -251,7 +276,7 @@ function checkServices(report, {resume, installation, receipts, conclusions, ope
     if(installation && row.production!=='未测')problems.push('安装期间不得试用服务 '+id);
     if(row.status==='已接通'){
       if(row.beforeDispatch!==true || row.blocked!=='' || ![row.handler,row.binding].every(filled) ||
-        /\b(501|stub|mock|unimplemented|unavailable|placeholder)\b|未接通|占位|模拟/i.test(row.handler+' '+row.binding))
+        /\b(403|501|stub|mock|unimplemented|unavailable|placeholder)\b|未接通|占位|模拟/i.test(row.handler+' '+row.binding))
         problems.push('服务未证明真实绑定或调用前截停 '+id);
     }else{
       if(!['未实现','缺少权限','平台受限'].includes(row.status)||![row.blocked,row.next,receipts.get(feature)?.blocked].every(filled)
@@ -267,7 +292,8 @@ function checkServices(report, {resume, installation, receipts, conclusions, ope
     }else if(row.production!=='通过'||![row.approval,row.liveEvidence].every(filled)){
       problems.push('服务生产失败或缺少单独授权与实测证据 '+id);
     }
-    for(const ref of [row.evidence,row.liveEvidence].filter(filled)){
+    const probeRefs=checkProbe(report,id,row,problems);
+    for(const ref of [row.evidence,row.liveEvidence,...probeRefs].filter(filled)){
       if(proofs.has(ref.trim()))problems.push('重复服务证据 '+id);
       proofs.add(ref.trim());
     }
@@ -471,23 +497,32 @@ function check(report, reportDir, resume, installation) {
   for (const id of ids) if (!seen.has(id)) problems.push('缺项 ' + id);
   if (!Array.isArray(report.progress)) problems.push('缺少进度账本 progress');
   else {
-    let last = 0;
-    let lastStep;
-    for (const [i, entry] of report.progress.entries()) {
-      const at = Date.parse(entry?.at);
-      if (!steps.includes(entry?.step) || !filled(entry.item) || !results.includes(entry.result) ||
-          !Number.isFinite(at) || at < last || (['通过', '失败'].includes(entry.result) && !filled(entry.evidence)))
-        problems.push('进度账本记录错误 第 ' + (i + 1) + ' 条');
-      if (Number.isFinite(at)) last = Math.max(last, at);
-      if (entry?.item === '阶段结论') {
-        if (![entry.evidence, entry.counts, entry.next].every(filled)) problems.push('阶段结论缺少证据、计数或下一步 ' + entry.step);
-        lastStep = entry.step;
+    // Replay the same ordered ledger as the page, including events before the first conclusion.
+    const live=snapshot(report,true);
+    const installationCheck=report.checks.find(c=>c.id==='I1');
+    const readback=installationCheck?.progressReadback;
+    if(readback || installationCheck?.status==='通过' || conclusions.get('4')==='通过'){
+      if(!filled(readback?.identityEvidence)||readback.unverifiedWrites!==0)
+        problems.push('缺少同步和交付动作的身份验证及拒绝写入证据 I1');
+      if(!(readback?.previous?.recordCount < readback?.recordCount))
+        problems.push('缺少追加真实事件前后的两次进度回读 I1');
+      for(const sample of [readback?.previous,readback]){
+        const n=sample?.recordCount;
+        if(!Number.isSafeInteger(n)||n<1||n>live.recordCount||sample.build!==report.build||sample.entryReady!==false){
+          problems.push('缺少同构建放行前的进度回读 I1');
+          continue;
+        }
+        const expected=snapshot({progress:report.progress.slice(0,n)});
+        if(sample.current!==expected.current||!isDeepStrictEqual(sample.rows,expected.rows))
+          problems.push('空间进度与同次账本不一致 I1');
       }
     }
+    const lastStep=report.progress.at(-1)?.step;
     const expected = resume ? steps.slice(0,conclusions.size) : steps;
     if ([...conclusions.keys()].join() !== expected.join()) problems.push('阶段结论缺失或首次记录顺序错误');
     if (!resume && (lastStep !== '4' || report.progress.at(-1)?.item !== '阶段结论')) problems.push('返工后须重验第 4 轮');
     for (const [step, result] of conclusions) {
+      if (result==='通过' && live.rows[steps.indexOf(step)].state!=='done') problems.push('阶段通过与实际检查不一致 '+step);
       if (result === '失败' || result === '进行中') problems.push('阶段未完成 ' + step);
       if (result === '未测' || result === '平台受限') pending.push('步骤 ' + step);
     }
