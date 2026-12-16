@@ -1,3 +1,4 @@
+import { request as fetch } from './transport';
 import { useLayoutEffect } from 'react';
 import type { Project, ResumePoint } from '../shared/model';
 import { mutateCache, refreshProjects } from './api';

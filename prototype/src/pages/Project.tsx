@@ -1,3 +1,4 @@
+import { Picture } from '../Media';
 import { t, tn, locale, getLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '../Studio';
@@ -38,7 +39,7 @@ function ProjectHome({ p }: { p: Project }) {
   };
   return <section className="project-home">
     <div className="row project-intro">
-      {p.cover && <img src={fileUrl(p.cover)} alt="" />}
+      {p.cover && <Picture src={fileUrl(p.cover)} alt="" />}
       <div className="grow">
         <div className="muted">{t(p.type)} · {t(p.stage)}</div>
         {p.overview?.logline && <div className="clamp2">{p.overview.logline}</div>}
@@ -180,7 +181,7 @@ function OverviewTab({ p, patch }: { p: Project; patch: (x: Partial<Project>) =>
         {((series?.length ?? 0) > 0 || !!p.series_id) && <div><label className="label">{t('系列')}</label><Select value={p.series_id ?? ''} options={[['', '无（独立作品）'], ...(series ?? []).map((s) => [s.id, s.title] as [string, string])]} onChange={(v) => patch({ series_id: v || null })} /></div>}
         <div className="project-cover"><label className="label">{t('封面')}</label>
           <div className="row wrap">
-            {p.cover && <img src={fileUrl(p.cover)} alt="" style={{ width: 120, aspectRatio: '16/9', objectFit: 'cover', borderRadius: 'var(--r)' }} />}
+            {p.cover && <Picture src={fileUrl(p.cover)} alt="" style={{ width: 120, aspectRatio: '16/9', objectFit: 'cover', borderRadius: 'var(--r)' }} />}
             <span className="row">
               <button className="btn line" onClick={() => fileIn.current?.click()}><Icon name="image" size={16} />{t(p.cover ? '更换' : '上传')}</button>
               {p.cover && <button className="btn" onClick={() => patch({ cover: null })}>{t('移除')}</button>}
@@ -219,7 +220,7 @@ function BoardTab({ p }: { p: Project }) {
             <div className="grow" onClick={() => nav(`/ideas?sel=${i!.id}&project=${p.id}`)}>
               <div className="clamp4">{i!.text || t('（无文字）')}</div>
               <div className="row muted" style={{ gap: 10 }}><span>{t(i!.category)}</span><span>{t(i!.scope_project_id ? '项目专属' : '引用自灵感库')}</span>{r.note && <span>{r.note}</span>}</div>
-              {i!.images.length > 0 && <div className="thumbs" style={{ marginTop: 6 }}>{i!.images.slice(0, 4).map((f) => <img key={f} src={fileUrl(f)} alt="" />)}</div>}
+              {i!.images.length > 0 && <div className="thumbs" style={{ marginTop: 6 }}>{i!.images.slice(0, 4).map((f) => <Picture key={f} src={fileUrl(f)} alt="" />)}</div>}
             </div>
             <div className="row" style={{ gap: 0 }}>
               <button className="btn" onClick={() => toScene(i!)}>{t('转场景')}</button>

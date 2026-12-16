@@ -1,3 +1,4 @@
+import { Picture } from '../Media';
 import { t, tParts, displayPrompt, storedPrompt } from '../i18n';
 import { MusePotProgress, type MusePotSkin } from '../MusePot';
 import { useEffect, useRef, useState } from 'react';
@@ -166,7 +167,7 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
     {media&&(video&&playing&&!running?
       <ClipPlayer src={fileUrl(media.file)} autoPlay onPlay={e=>onPlay(e.currentTarget)}
         onEnded={()=>play(false)} onError={()=>{play(false);toast('视频读取失败','err');}}/>:
-      poster&&<img className={video?'generation-video':'generation-image'} draggable={false} src={fileUrl(poster)} alt=""/>)}
+      poster&&<Picture className={video?'generation-video':'generation-image'} draggable={false} src={fileUrl(poster)} alt=""/>)}
     {running?<MusePotProgress stage={stage} skin={skin} refUrl={refUrl} busy={busy}/>:<>
       {failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
         <Icon name="refresh" size={16}/>{t('生成失败 · 重试')}</button>

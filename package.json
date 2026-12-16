@@ -1,7 +1,7 @@
 {
   "name": "musepot",
   "private": true,
-  "version": "1.0.18",
+  "version": "1.0.19",
   "author": "chora666",
   "license": "MIT",
   "description": "MusePot 交接仓库：Muse 复现规格与交互原型 prototype/",
@@ -18,7 +18,7 @@
     "test:handoff": "node --test tests/*.test.mjs",
     "verify:reference": "node --import tsx verification/host-adapter/reference.mjs",
     "test:prototype": "cd prototype && npm test",
-    "typecheck": "cd prototype && tsc --noEmit",
+    "typecheck": "tsc -p prototype/space && cd prototype && tsc --noEmit",
     "release": "node tools/release.mjs"
   },
   "dependencies": {

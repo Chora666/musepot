@@ -1,3 +1,4 @@
+import { Picture } from './Media';
 import { t, tn, tParts, tMention, displayPrompt } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import { api, db, fileUrl, invalidate, q, run, trackInput, uploadFile, useQuery } from './api';
@@ -86,7 +87,7 @@ export function ReferencePicker({target,byId,media,refs,connect,attach,snapshot}
         const item=media.available.get(sources[0].id)!;
         const selected=refs.find(r=>r.file===file);
         return <div key={file} className="v-sources">
-          {item.poster?<img src={fileUrl(item.poster)} alt=""/>:<Icon name={item.type}/>}
+          {item.poster?<Picture src={fileUrl(item.poster)} alt=""/>:<Icon name={item.type}/>}
           <div className="grow">{sources.map(source=>
             <button className="v-import" key={source.id} disabled={!!selected} aria-pressed={selected?.sourceId===source.id}
               onClick={()=>{
@@ -266,7 +267,7 @@ export function ReferenceRail({refs,keys,actions,insert,focus,target,snapshot}:{
             if(e.detail&&suppress.current)return;
             if(!pending)show(e,items);
           }}>
-          {r.poster?<img src={fileUrl(r.poster)} draggable={false} alt=""/>:<Icon name={r.media??'text'} size={21}/>}
+          {r.poster?<Picture src={fileUrl(r.poster)} draggable={false} alt=""/>:<Icon name={r.media??'text'} size={21}/>}
           <span>{label}</span>
         </button>
         <button className="rail-remove" title={t('移除 {name}', { name })} aria-label={t('移除参考 {name}', { name: label })}
@@ -300,7 +301,7 @@ export function ShotImport({project,data,refs,takes,apply}:{
         {!selected?rows.map((s,i)=>{
           const cover=takes.find(t=>t.id===s.chosen);
           return <button key={s.id} className="v-import" onClick={()=>select(s)}>
-            {cover?<img src={src(cover)} alt=""/>:<Icon name="text"/>}
+            {cover?<Picture src={src(cover)} alt=""/>:<Icon name="text"/>}
             <b>{tParts(number(i))}</b><span className="grow ellipsis">{shotPrompt(s)}</span>
           </button>;
         }):<>

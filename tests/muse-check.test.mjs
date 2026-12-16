@@ -5,13 +5,14 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import {sources,checkpoints} from '../tools/space-source.mjs';
 import { backendFixture } from './backend-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、141 张图与离线报告逐项一致', () => {
+test('交接文档、编号、145 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
@@ -22,7 +23,7 @@ test('交接文档、编号、141 张图与离线报告逐项一致', () => {
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 235);
+  assert.equal(report.checks.length, 239);
   assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
   assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
@@ -43,7 +44,7 @@ test('交接文档、编号、141 张图与离线报告逐项一致', () => {
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 141);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 145);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -52,7 +53,7 @@ test('交接文档、编号、141 张图与离线报告逐项一致', () => {
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
-  assert.equal(byId.size,89);
+  assert.equal(byId.size,90);
   assert.equal(byId.size,report.features.length);
   assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
   const link = JSON.parse(run('--feature','MP-019').stdout);
@@ -61,9 +62,10 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(link.backendCases,['B05']);
   assert.match(link.failure,/同侧/);
   assert.deepEqual(link.checks,['T14','F4','desktop/connections.png','mobile/connections.png']);
+  assert.deepEqual(byId.get('MP-090').checks,['F1','T15','desktop/about.png','mobile/about.png','en/desktop/about.png','en/mobile/about.png']);
   assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
   assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
-  assert.deepEqual([...byId.keys()].sort(),Array.from({length:89},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:90},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
   assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
   assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
   assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
@@ -88,6 +90,14 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   const fixture = { ...JSON.parse(template), target: 'fixture', build: 'fixture', private: true, effective: true };
   const {p,collect}=backendFixture(dir);
   fixture.backend={plan:p,report:collect()};
+  const source=sources();
+  const proof=join(dir,'frontend-receipt.json');
+  const frontend={target:fixture.target,build:fixture.build,entry:source.entry,revision:fixture.version,digest:source.digest,
+    received:source.files,built:source.files,
+    evidence:Object.fromEntries(['transfer','mount','actions',...checkpoints].map(k=>[k,'fixture/'+k]))};
+  writeFileSync(proof,JSON.stringify(frontend));
+  fixture.frontend.received=true;
+  fixture.frontend.verified=true;
   for (const row of fixture.features) Object.assign(row,{implementation:'fixture/'+row.id,readback:'result/'+row.id});
   for (const r of fixture.rounds) Object.assign(r, { build: 'fixture', records: '0 → 0', evidence: 'round/' + r.round, next: 'fixture', repoSync: '按原规格' });
   fixture.progress = ['0', '1.1', '1.2', '1.3', '2', '3.1', '3.2', '3.3', '3.4', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
@@ -146,6 +156,19 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  verify(1,r=>{delete r.frontend;});
+  verify(1,r=>{r.frontend.received=false;});
+  verify(2,r=>{r.frontend.verified=false;r.frontend.blocked='生效版待核对';r.progress.at(-1).result='未测';});
+  verify(1,r=>{r.frontend.verified=false;r.frontend.blocked='未取得原件';});
+  verify(1,r=>{r.features[1].readback=r.features[0].readback;});
+  verify(1,r=>{r.features[1].implementation=r.features[0].implementation;});
+  for(const delta of [{build:'stale'},{target:'wrong'},{received:[]},{built:source.files.slice(1)},
+    {built:source.files.map(f=>f.path===source.entry?{...f,sha256:'replaced'}:f)},
+    {evidence:{...frontend.evidence,canvasMenu:frontend.evidence.homeAgent}}]){
+    writeFileSync(proof,JSON.stringify({...frontend,...delta}));
+    verify(1);
+  }
+  writeFileSync(proof,JSON.stringify(frontend));
   const receipts=join(dir,'receipts');
   renameSync(receipts,join(dir,'detached'));
   verify(1);

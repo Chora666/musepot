@@ -939,7 +939,27 @@ html[data-musepot="paper"] .musepot-perf-hud {
   gap: 8px;
   position: relative;
 }
+.about-button {
+  min-width: 44px;
+  min-height: 36px;
+  color: var(--fg3);
+  font-size: 13px;
+}
+.about-button:hover, .about-button:focus-visible { color: var(--fg); }
+.sidebar .about-button { margin-left: auto; }
+.app.collapsed .sidebar .about-button { margin: 0; font-size: 18px; }
+.home-page > .about-button { display: block; margin: 12px auto; min-height: 44px; }
+@media (min-width: 768px) {
+  .home-page > .about-button { display: none; }
+  .sheet:has(.about-content) { width: 320px; }
+}
+.about-content { font-size: 14px; color: var(--fg2); line-height: 1.8; }
+.about-content .between { color: var(--fg); margin-bottom: 6px; }
+.about-content a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; color: var(--fg); }
+.about-content a:hover { color: var(--accent); }
 .app.collapsed .musepot-sidebar-foot {
+  flex-direction: column;
+  gap: 2px;
   padding: 6px 0 2px;
   border-top-color: transparent;
   justify-content: center;

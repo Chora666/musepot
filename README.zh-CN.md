@@ -24,6 +24,8 @@
 
 **[继续创作](screenshots/desktop/home.png)**　首页横幅只显示最后打开的项目。手机显示最新一张画面，平板和电脑按可用宽度拼图。点横幅回到上次编辑的位置。
 
+点左栏底部的[关于](screenshots/desktop/about.png)查看版本、作者、MIT 许可和 GitHub 仓库。侧栏收起时点 ⓘ，手机从[工作台页尾](screenshots/mobile/about.png)进入。
+
 ## 《晚班列车》是怎么拍的
 
 小雨错过了末班车。她摊开一张没有日期的车票，电话响了。她抬头，看见来电的人就站在对面。
@@ -106,6 +108,8 @@
 
 ## 交给 Muse 搭建
 
+**测试 v1.0.19 请直接发送同版完整 ZIP。** 下方公开下载仍为 v1.0.18。新版本要求构建器接收[完整前端原件](docs/space-install.md)，并回传两份 JSON 供核对。单文件稿只能用于预检。
+
 完整安装可能需要几小时。Muse 会先检查进度页的显示和同步。页面优先使用本次交流的中文或英文，无法判断时跟随设备首选语言。支持提前显示私有页面的 Muse 可提供[安装进度](screenshots/desktop/install.png)，展开查看[逐步报告](screenshots/mobile/install.png)。其他情况在原私人旁聊查看。支持并行时，Muse 会同时准备界面、数据和验收材料。条件不足或加速中断时会按正常流程继续，保留已核实的进度。百分比按通过的搭建步骤计算。交付后直接进入工作台。
 
 把下面这段话发给 Muse 主聊。Muse 会自动新建私人旁聊负责安装和验收。同一任务续用原旁聊，已在私人旁聊时直接开始。若 Muse 无法读取仓库，请用[附件安装](#用附件安装)。
@@ -122,8 +126,8 @@ https://github.com/chora666/musepot
 
 ### 用附件安装
 
-1. Muse 读不了仓库链接时，下载[完整交接 ZIP（v1.0.18，约 85 MB）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip)。如果 Muse 已经选定其他版本，请从[版本列表](https://github.com/Chora666/musepot/releases)下载对应版本的 ZIP 或单文件稿，避免混用。
-2. 把 ZIP 原样上传到刚才发过安装指令的对话里。若 Muse 无法解压或文件过大，改传[单文件交接稿（v1.0.18，Markdown）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md)。只支持文字时，按章节分批粘贴。
+1. Muse 读不了仓库链接时，下载[完整交接 ZIP（v1.0.18，约 85 MB）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip)。如果 Muse 已经选定其他版本，请从[版本列表](https://github.com/Chora666/musepot/releases)下载对应版本的 ZIP，避免混用。
+2. 把 ZIP 原样上传到刚才发过安装指令的对话里。若 Muse 无法解压或文件过大，先用以下旧版文档了解流程，安装仍需同版原件。[单文件交接稿（v1.0.18，Markdown）](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md)。只支持文字时，按章节分批粘贴。
 3. 把这句话发给 Muse。
 
 > 请用我提供的交接材料安装 MusePot。先读 MUSE.md，核对版本，再按原要求搭建。已有进度就从上次核验通过的步骤接着做。缺少文件或章节时，请列出具体名称。

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMobileEditing } from './mobile';
 import { flushAll, SaveIssues } from './drafts';
 import { useRoute, nav } from './router';
-import { Icon, MenuHost, Sheet, Toasts, useLocal, useMedia, unsavedLocal } from './ui';
+import { AboutButton, Icon, MenuHost, Sheet, Toasts, useLocal, useMedia, unsavedLocal } from './ui';
 import { AiHost } from './ai';
 import { PickerHost } from './pickers';
 import { CategoryEditorHost } from './categories';
@@ -137,6 +137,7 @@ export function App() {
         <div className="grow" />
         <div className="musepot-sidebar-foot">
           <MusePotSkinSwitch skin={skin} onChange={setSkin} compact={collapsed} />
+          <AboutButton compact={collapsed} />
           {!collapsed && (
             <div className="musepot-shortcut-wrap" ref={shortcutRef}>
               <button

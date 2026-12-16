@@ -1,3 +1,4 @@
+import { Backdrop } from './Media';
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
 // 模式芯片、生成确认卡、进度与成片卡（第 2 期，见 MuseGen.tsx）。规则见 HANDOFF「侧栏 Muse 对话」。
 import { getLang, t, tn, tParts } from './i18n';
@@ -73,8 +74,8 @@ function Pot({ size = 16, cooking = false }: { size?: number; cooking?: boolean 
 }
 
 function Thumb({ kind, file, frames, poster }: { kind: string; file?: string; frames?: string[]; poster?: string }) {
-  if (frames?.length) return <span className="muse-frames" aria-hidden="true">{frames.slice(0, 3).map(f => <i key={f} style={{ backgroundImage: `url(${fileUrl(f)})` }} />)}</span>;
-  if (file || poster) return <span className="muse-th" aria-hidden="true" style={{ backgroundImage: `url(${fileUrl(file ?? poster!)})` }} />;
+  if (frames?.length) return <span className="muse-frames" aria-hidden="true">{frames.slice(0, 3).map(f => <Backdrop key={f} url={fileUrl(f)} />)}</span>;
+  if (file || poster) return <Backdrop className="muse-th" url={fileUrl(file ?? poster!)} />;
   return <span className={'muse-th ' + (kind === 'text' ? 'tx' : 'md')} aria-hidden="true"><Icon name={['text','video','image'].includes(kind) ? kind : kind === 'audio' ? 'sound' : 'box'} size={12} /></span>;
 }
 

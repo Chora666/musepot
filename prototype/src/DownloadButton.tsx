@@ -1,3 +1,4 @@
+import { request as fetch, inSpace } from './transport';
 import { t, locale } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import { flushAll } from './drafts';
@@ -39,7 +40,7 @@ function ExportButton({ url, name, label, className }: { url: string; name: stri
     if (snapshot) {
       saveFrom(url, name, snapshot);
       setSnapshot(null);
-    } else if (isPhoneLike() && typeof navigator.canShare === 'function') {
+    } else if ((isPhoneLike() || inSpace()) && typeof navigator.canShare === 'function') {
       void prepare().then(setSnapshot).catch(e => toast(e.message, 'err'));
     } else saveFrom(url, name, null, prepare);
   }

@@ -1,14 +1,19 @@
 import { useSyncExternalStore } from 'react';
+import { inSpace } from './transport';
 
 const subs = new Set<() => void>();
 window.addEventListener('hashchange', () => subs.forEach((s) => s()));
-const getHash = () => location.hash.slice(1) || '/';
+let route = '/';
+let canvasReturn: string | undefined;
+export const getHash = () => inSpace() ? route : location.hash.slice(1) || '/';
 
 export function useRoute() {
   const hash = useSyncExternalStore((s) => { subs.add(s); return () => subs.delete(s); }, getHash);
   const [p, qs = ''] = hash.split('?');
-  const steps = history.state?.canvasSteps;
-  const backToCanvas = steps > 0 ? () => { if (hash === getHash()) history.go(-steps); } : undefined;
+  const steps = inSpace() ? 0 : history.state?.canvasSteps;
+  const backToCanvas = inSpace() && canvasReturn ? () => {
+    if (hash === getHash() && canvasReturn) nav(canvasReturn, true);
+  } : steps > 0 ? () => { if (hash === getHash()) history.go(-steps); } : undefined;
   return { path: p.split('/').filter(Boolean), query: new URLSearchParams(qs), hash, backToCanvas };
 }
 export function nav(to: string, replace = false) {
@@ -17,6 +22,12 @@ export function nav(to: string, replace = false) {
   const current = getHash();
   const fromCanvas = project && !replace && /^\/canvas\/[^/?]+/.test(current);
   const sameProject = project && current.match(/^\/projects\/([^/?]+)/)?.[1] === project;
+  if (inSpace()) {
+    canvasReturn = fromCanvas ? current : sameProject ? canvasReturn : undefined;
+    route = to;
+    subs.forEach(s => s());
+    return;
+  }
   const steps = sameProject && history.state?.canvasSteps;
   if (fromCanvas || steps || replace) {
     const state = fromCanvas ? { canvasSteps: 1 } : steps ? { canvasSteps: steps + (replace ? 0 : 1) } : null;

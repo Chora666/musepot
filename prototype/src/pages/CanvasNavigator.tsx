@@ -5,7 +5,7 @@ import type { CanvasEdge, CanvasNode, Viewport } from '../../shared/model';
 import './navigator.css';
 
 type Props = {
-  stage: RefObject<HTMLDivElement>;
+  stage: RefObject<HTMLDivElement | null>;
   nodes: CanvasNode[];
   byId: Map<string,CanvasNode>;
   edges: CanvasEdge[];

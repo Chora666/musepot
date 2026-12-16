@@ -1,3 +1,4 @@
+import { Picture, Movie } from './Media';
 import { t, tn, tParts } from './i18n';
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { Icon, AutoText, Select, GenerationChoice, MoreButton } from './ui';
@@ -28,7 +29,7 @@ function SmartResults({result}:{result:Analysis}) {
       <span>{t(result.source==='muse'?'Muse 分析':'本地分析')}</span></div>
     {!sources.length&&<p>{t('没有合适的分镜参考')}</p>}
     {result.refs.map((r,i)=><div className="smart-source" key={i}>
-      {r.poster?<img src={fileUrl(r.poster)} alt=""/>:<span><Icon name={r.shot?'text':'library'} size={21}/></span>}
+      {r.poster?<Picture src={fileUrl(r.poster)} alt=""/>:<span><Icon name={r.shot?'text':'library'} size={21}/></span>}
       <div><b>{r.shot?tParts(r.name):r.name}</b>
         <div className="smart-use">{r.use.split(' · ').map(x=>t(x)).join(' · ')}</div>
         {r.reason&&<div>{t(r.reason)}</div>}
@@ -81,7 +82,7 @@ function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()
           return <div key={id} className={'v-source'+(link?' enabled':'')}>
             <div className="v-linkrow">
               {thumbnail?<button className="v-pick" aria-label={t('查看参考版本 {shot}', { shot: tParts(number(i)) })} aria-expanded={inspecting} onClick={()=>peek(inspecting?undefined:id)}>
-                {link&&!selected?<Icon name="text"/>:<img src={src(thumbnail)} alt=""/>}
+                {link&&!selected?<Icon name="text"/>:<Picture src={src(thumbnail)} alt=""/>}
               </button>:<span className="v-pick"><Icon name="text"/></span>}
               <button className="v-line" aria-label={t(link?'移除{shot}':'关联{shot}', { shot: tParts(number(i)) })} aria-pressed={!!link}
                 onClick={()=>{peek(undefined);change(id,link?[]:['人物']);}}>
@@ -94,7 +95,7 @@ function Links({s,all,takes,close,save}:{s:Shot;all:Shot[];takes:Take[];close:()
                 <Icon name="link" size={20}/><span>{t(other.chosen?'跟随采用版':'原稿文字')}</span>
               </button>
               {versions.map((v,j)=><button key={v.id} aria-pressed={link?.fixed===v.id} aria-label={t('固定 {shot} V{n}', { shot: tParts(number(i)), n: j+1 })}
-                onClick={()=>change(id,link?.uses||['人物'],v.id)}><img src={src(v)} alt=""/>V{j+1} {v.id===other.chosen?'✓':''}</button>)}
+                onClick={()=>change(id,link?.uses||['人物'],v.id)}><Picture src={src(v)} alt=""/>V{j+1} {v.id===other.chosen?'✓':''}</button>)}
             </div>}
             {link&&<>
               <div className="v-roles">{roles.map(k=><button key={k} aria-pressed={link.uses.includes(k)}
@@ -197,18 +198,18 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
       ]}/>
     </div>
     {!cover&&preview&&send&&<div className="v-cover"><button className="v-thumb" onClick={send} aria-label={t('查看分镜组')}>
-      {preview.type==='video'&&!preview.poster?<video muted playsInline preload="metadata" src={fileUrl(preview.file)}/>:
-        <img src={fileUrl(preview.poster||preview.file)} alt=""/>}
+      {preview.type==='video'&&!preview.poster?<Movie muted playsInline preload="metadata" src={fileUrl(preview.file)}/>:
+        <Picture src={fileUrl(preview.poster||preview.file)} alt=""/>}
       {preview.type==='video'&&<span className="v-play"><Icon name="play" size={24}/></span>}
     </button></div>}
     {cover && <div className="v-cover"><button className="v-thumb" onClick={()=>show('versions')} aria-label={t('{shot} 版本', { shot: tParts(spec.label) })}>
-      <img src={src(cover)} alt={s.visual}/>
+      <Picture src={src(cover)} alt={s.visual}/>
       {s.chosen && <span className="v-approved"><Icon name="check" size={15} stroke={2.5}/>{t('已采用')}</span>}
       {cover.spec.video&&<span className="v-play"><Icon name="play" size={24}/></span>}
       {latest===cover&&<span className="v-count"><Icon name="copy" size={14}/>{versions.length}</span>}
     </button>
     {latest&&latest!==cover&&<button className="v-latest" onClick={()=>show('latest')} aria-label={t('{shot} 最新候选', { shot: tParts(spec.label) })}>
-      <img src={src(latest)} alt=""/><Icon name={latest.spec.video?'play':'image'} size={15}/> V{versions.length}
+      <Picture src={src(latest)} alt=""/><Icon name={latest.spec.video?'play':'image'} size={15}/> V{versions.length}
     </button>}</div>}
     <div className="v-text">
       {open?<AutoText aria-label={t('画面')} data-field="visual" minRows={2} placeholder={t('写下这一镜的画面…')} value={s.visual} onChange={e=>patch({visual:e.target.value})}/>:
@@ -219,7 +220,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
     </div>
     {open&&<div className="v-extra">
       <button className="v-mini" aria-label={t('{shot} 关联', { shot: tParts(spec.label) })} onClick={()=>show('links')}>
-        {related.slice(0,3).map(r=>r.poster?<img key={r.shot} src={fileUrl(r.poster)}/>:null)}
+        {related.slice(0,3).map(r=>r.poster?<Picture key={r.shot} src={fileUrl(r.poster)}/>:null)}
         {t(spec.mode+(spec.mode!=='独立'?'关联':'创作'))}</button>
       {locate}
       <label className="icon-btn" title={t('添加参考图')}><Icon name="image"/><input hidden type="file" accept="image/*" onChange={async e=>{
@@ -227,7 +228,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
         const result=await run(uploadFile(file,file.name));
         if(result)change({materials:[...(prefs.materials||[]),{file:result.id,name:file.name}]});
       }}/></label>
-      {prefs.materials?.map(m=><button key={m.file} title={t('移除参考图')} onClick={()=>change({materials:prefs.materials?.filter(x=>x!==m)})}><img src={fileUrl(m.file)}/>×</button>)}
+      {prefs.materials?.map(m=><button key={m.file} title={t('移除参考图')} onClick={()=>change({materials:prefs.materials?.filter(x=>x!==m)})}><Picture src={fileUrl(m.file)}/>×</button>)}
     </div>}
     <div className="v-controls">
       {!open&&locate}

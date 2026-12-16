@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushAll } from './drafts';
 import { api, invalidate, q, useQuery } from './api';
 import { Icon, Sheet } from './ui';
-import { nav } from './router';
+import { getHash, nav } from './router';
 import { toast } from './ui-store';
 import type { Idea, Project, ProjectIdea, Canvas, OutlineNode } from '../shared/model';
 
@@ -58,7 +58,7 @@ export async function toCanvas(body: { source: string; id?: string; ids?: string
         body.project_id = chosen || null;
       } else body.project_id = ids[0] ?? null;
     }
-    const back=location.hash.slice(1)||'/';
+    const back=getHash();
     const project=body.source==='project'?body.id:body.source==='outline'&&body.id?
       (await api<OutlineNode>('/api/t/outline_nodes/'+body.id)).project_id:body.project_id;
     let canvas_id:string|undefined;

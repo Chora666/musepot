@@ -1,3 +1,4 @@
+import { Picture } from '../Media';
 import { t } from '../i18n';
 import { CaptureButton } from './QuickCapture';
 import { useMemo, useState } from 'react';
@@ -74,7 +75,7 @@ export function Projects() {
               {items.map((p) => (
                 <div key={p.id} className="list-item" onContextMenu={(e) => showMenu(e, menu(p))}>
                   <button className="list-open" aria-label={p.title} onClick={() => nav('/projects/' + p.id)}>
-                  <span className="project-thumb" aria-hidden="true">{p.cover && <img key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
+                  <span className="project-thumb" aria-hidden="true">{p.cover && <Picture key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
                   <div className="grow"><div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted ellipsis">{t(p.type)} · {t(p.stage)} · {timeAgo(p.updated_at)}</div></div>
                   </button>
                   {actions(p)}
@@ -86,7 +87,7 @@ export function Projects() {
               {items.map((p) => (
                 <div key={p.id} className="card" onContextMenu={(e) => showMenu(e, menu(p))}>
                   <button className="list-open" aria-label={p.title} onClick={() => nav('/projects/' + p.id)}>
-                  <div className="cover project-thumb">{p.cover && <img key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</div>
+                  <div className="cover project-thumb">{p.cover && <Picture key={p.cover} src={fileUrl(p.cover)} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</div>
                   <div className="ellipsis" style={{ fontWeight: 500 }}>{p.title}</div><div className="muted">{t(p.type)} · {t(p.stage)}</div>
                   </button>
                   <div className="row">{actions(p)}</div>

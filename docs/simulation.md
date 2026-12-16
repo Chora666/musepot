@@ -39,7 +39,7 @@ HANDOFF「隔离验收用例」T1–T16 使用另一组从空库手工建立的�
 
 全局助手图使用 Chromium 桌面与 WebKit 手机视口。重拍时在 prototype/ 执行 `AGENT_REFERENCE=1 node --import tsx --test tests/workspace-agent.mjs`。确认前拍摄，切换语言用独立会话。
 
-桌面 1440×900，手机 375×812。先让目标状态就绪，等字体、图片解码完成后禁用动画截取。按相同窗口、样本和步骤对照，日期与接续记录可不同。手机 install、startup、upstream、long-*、home、home-agent、writing、quick-note、ideas、idea-detail、board、script、shots、template、direction、workspace-agent、agent-history 使用 WebKit，其他基准使用 Chromium。生成和侧栏回复都来自临时副本。
+桌面 1440×900，手机 375×812。先让目标状态就绪，等字体、图片解码完成后禁用动画截取。按相同窗口、样本和步骤对照，日期与接续记录可不同。手机 about、install、startup、upstream、long-*、home、home-agent、writing、quick-note、ideas、idea-detail、board、script、shots、template、direction、workspace-agent、agent-history 使用 WebKit，其他基准使用 Chromium。生成和侧栏回复都来自临时副本。
 
 维护者先在根目录安装依赖和浏览器，再在 `prototype/` 执行 `npm run build`、`node --import tsx tests/reference.mjs`。随后用 `REFERENCE=1 node tests/run-all.mjs walkthrough lifecycle long-video chat i18n` 更新 W8、启动、上游变化、长视频、侧栏两期与英文图。截图脚本会覆盖仓库基准，仅供维护者使用。接收方的实测图另存私有证据，不覆盖基准。
 
@@ -59,6 +59,7 @@ HANDOFF「隔离验收用例」T1–T16 使用另一组从空库手工建立的�
 | quick-note | 项目列表 | 按 N 或点手机记灵感，输入「雨停了，站台上只剩下一把撑开的伞。」保留未保存状态，检查星光、语音、图片、标签与保存 |
 | template | 写作 → 剧本 | 网格打开模板库，选悬疑短片 CT-002，输入留空。核对载入剧本、题材和风格按钮。中英文各拍一次 |
 | direction | 分镜 → 场 1 → 模板 | 打开题材风格选择，选伪纪录片和手持纪实，应用前拍摄。中英文各拍一次 |
+| about | 工作台 | 桌面点侧栏底部「关于」，手机滚至数据管理下方点「关于」。确认四行完整后截图，不打开外链。中英文各拍一次 |
 | home | 工作台 | 从新载入的《晚班列车》进入，静帧就绪再截。桌面 1440 依次为镜 06、05、04，手机 375 仅镜 06。中英文各核对一次 |
 | ideas | 素材库 → 灵感 | 置顶样本灵感，移出指针后核对图钉 |
 | idea-detail | 素材库 → 灵感 | 选中已置顶的样本，拍摄详情常亮图钉，复测后取消置顶 |

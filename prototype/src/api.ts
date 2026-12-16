@@ -1,3 +1,4 @@
+import { request as fetch } from './transport';
 import { t } from './i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flushAll } from './drafts';

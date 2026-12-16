@@ -1,6 +1,8 @@
+import { request as fetch, inSpace } from './transport';
 import { t, tn } from './i18n';
-import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { SaveReference } from './SaveReference';
+import { useMedia } from './Media';
 import { fileUrl } from './api';
 import { isPhoneLike, saveFrom } from './download';
 import { toast } from './ui-store';
@@ -101,7 +103,8 @@ function shouldIgnoreVideoClick(el: HTMLElement) {
   );
 }
 
-export function ClipPlayer({player, ...props}:ComponentPropsWithoutRef<'video'> & {player?:RefObject<HTMLVideoElement>}) {
+export function ClipPlayer({player, ...props}:ComponentPropsWithoutRef<'video'> & {player?:{readonly current: HTMLVideoElement | null}}) {
+  const source=useMedia(props.src), thumbnail=useMedia(props.poster);
   const local=useRef<HTMLVideoElement>(null);
   const ref=player??local;
   const [paused,setPaused]=useState(true);
@@ -122,7 +125,7 @@ export function ClipPlayer({player, ...props}:ComponentPropsWithoutRef<'video'> 
     return ()=>el.removeEventListener('canvas-video-tap',onTap);
   },[ref]);
   return <div className="clip-player">
-    <video {...props} ref={ref} data-video-toggle="" playsInline muted={muted} disablePictureInPicture
+    <video {...props} src={source} poster={thumbnail} ref={ref} data-video-toggle="" playsInline muted={muted} disablePictureInPicture
       onClick={e=>{if(!shouldIgnoreVideoClick(e.currentTarget))toggle();}}
       onPlaying={()=>setPaused(false)} onPause={()=>setPaused(true)}
       onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}
@@ -156,6 +159,7 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
   const playBtn = useRef<HTMLButtonElement>(null);
   const [large, setLarge] = useState(false);
   const [actual, setActual] = useState<number>();
+  const posterUrl=useMedia(poster ? fileUrl(poster) : undefined);
   function readDuration() {
     const seconds = video.current?.duration;
     setActual(seconds && Number.isFinite(seconds) && seconds > 0 ? seconds : undefined);
@@ -210,7 +214,7 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     setLarge(false);
   }
   const saveLabel = <><Icon name="download" size={16} />{t('保存视频')}</>;
-  const saveButton = embeddedDesktop && loaded
+  const saveButton = !inSpace() && embeddedDesktop && loaded
     ? <a className="btn primary" href={clip.src} download={name} onClick={() => toast('已请求下载，请在浏览器的下载列表中确认')}>{saveLabel}</a>
     : <button className="btn primary" onClick={save}>{saveLabel}</button>;
   return <dialog open ref={dialog} className="clip-view" aria-label={title} onCancel={e => { e.preventDefault(); close(); }}
@@ -219,8 +223,8 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     <div className="clip-frame">
       {loaded ? <ClipPlayer player={video} src={clip.src} autoPlay={autoplay}
           onLoadedMetadata={readDuration} onDurationChange={readDuration} onPlay={e => videos.playing(e.currentTarget)} />
-        : <div className="v-clip" style={poster?{background:'center / cover url('+fileUrl(poster)+')',borderRadius:'var(--r)'}:undefined}>
-          {selected&&!poster&&!clip&&<video muted playsInline disablePictureInPicture preload="metadata" aria-hidden="true"
+        : <div className="v-clip" style={posterUrl?{background:'center / cover url('+posterUrl+')',borderRadius:'var(--r)'}:undefined}>
+          {!inSpace()&&selected&&!poster&&!clip&&<video muted playsInline disablePictureInPicture preload="metadata" aria-hidden="true"
             style={{position:'absolute',inset:0,pointerEvents:'none'}} src={fileUrl(id)}
             onLoadedMetadata={e=>{const el=e.currentTarget;if(Number.isFinite(el.duration))el.currentTime=Math.min(.5,el.duration/3);}}/>}
           {clip?.state === 'loading' ? <MusePotLoadCurtain skin={skin} progress={clip.progress} /> :

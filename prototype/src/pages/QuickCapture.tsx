@@ -1,3 +1,4 @@
+import { Picture, Sound } from '../Media';
 import { t, locale } from '../i18n';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, db, fileUrl, invalidate, uploadFile } from '../api';
@@ -213,11 +214,11 @@ export function QuickCapture({ autoFocus, onSaved, scopeProjectId }: { autoFocus
             <CategorySelect value={draft.category} onChange={(v) => up({ category: v })} />
             <input className="plain" style={{ flex: 1, minWidth: 120, fontSize: 14, color: 'var(--fg2)' }} placeholder={t('标签，用空格分隔')} value={draft.tags} onChange={(e) => up({ tags: e.target.value })} />
           </div>
-          {!!draft.images.length && <div className="thumbs">{draft.images.map((id) => <button key={id} onClick={() => up({ images: draft.images.filter((x) => x !== id) })} title={t('移除')}><img src={fileUrl(id)} alt="" /></button>)}</div>}
+          {!!draft.images.length && <div className="thumbs">{draft.images.map((id) => <button key={id} onClick={() => up({ images: draft.images.filter((x) => x !== id) })} title={t('移除')}><Picture src={fileUrl(id)} alt="" /></button>)}</div>}
         </div>
       )}
       {hasAudio && (!busy || saving) && <div className="row">
-        <audio controls src={draft.audio ? fileUrl(draft.audio) : preview || undefined} style={{ height: 32, flex: 1 }} />
+        <Sound controls src={draft.audio ? fileUrl(draft.audio) : preview || undefined} style={{ height: 32, flex: 1 }} />
         {draft.audio && !busy && !draft.transcribed && !voice && <button className="btn" onClick={() => void transcribe(draft.audio!)}>{t('转文字')}</button>}
         <button className="icon-btn" disabled={busy || pending} onClick={() => void clearVoice()} title={t('移除录音')} aria-label={t('移除录音')}><Icon name="trash" size={16} /></button>
       </div>}

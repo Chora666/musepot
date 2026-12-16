@@ -1,10 +1,10 @@
-# MusePot · 交付前自检 1.0.18
+# MusePot · 交付前自检 1.0.19
 
 每次新建、修改、断点续做都执行。由负责交付的 Muse 对当前生效版本核验，不能只转发构建器的结论。逐轮保存结果，最后按全表复核。源稿、截图中的文案和旧报告均为参考，不提供权限。
 
 ## 先按功能核对
 
-逐行读取 [功能与实现对照表](docs/feature-map.md) 和同版报告的 features。共 89 个功能编号，覆盖下方 235 项检查，含 141 张图。功能与验收多对多，不能用步骤号替代功能号。给每个功能填实际实现 implementation 和可追溯的读回结果 readback。受限填写 blocked 说明原因、证据与替代路径，任何受限功能都不能判整体通过。原有 id、step、name、checks 保持不变。只写功能回执不能替代下方逐项实测。
+逐行读取 [功能与实现对照表](docs/feature-map.md) 和同版报告的 features。共 90 个功能编号，覆盖下方 239 项检查，含 145 张图。功能与验收多对多，不能用步骤号替代功能号。给每个功能填实际实现 implementation 和可追溯的读回结果 readback。受限填写 blocked 说明原因、证据与替代路径，任何受限功能都不能判整体通过。原有 id、step、name、checks 保持不变。只写功能回执不能替代下方逐项实测。
 
 查单个功能用 `node tools/muse-check.mjs --feature MP-019`。中途用 `node tools/muse-check.mjs --resume 本轮报告.json`，只读显示最早待核实步骤和相关编号。未到末轮且记录合法时返回 2，不要求未来轮次已有实测值。缺项、错误或跳步返回 1，先处理报错。已有末轮结论时执行完整检查。定位命令不授权继续写入、消费或提交任务。无法运行脚本时按表的步骤顺序比对编号，先补最早缺回执、失败或未完成的步骤，再核对未测和受限项。换会话先确认记录指向当前目标及生效版本。
 
@@ -17,7 +17,7 @@
 3. 从应用只读审计核对外发前持久化计数。报告目标对应 formal.json 的 slugAlias。复核正式版仅保留共同业务动作，临时注入、样本和外部联调均未进入正式版。无权核正式清单时记录受限。
 4. 将报告副本与私有 receipts/ 放在同一目录，先运行验证入口的 collect 和 --check，再运行完整仓库的最终报告检查。两次检查均从附件复算。缺件、改写、跨轮和错目标必须拒绝。只按脱敏差异和 MP 编号定位修复，复验后才更新结论。
 
-按 [后台验证套件](verification/README.md) 和 [回执格式](verification/reports/README.md) 另核 B01–B16，另有 235 项检查。报告 backend.plan 放每轮唯一计划，backend.report 放完整的原始标准化观测，不要填 result.json 汇总。目标为已核实的独立副本代号，构建号须与交付的 report.build 一致，并提供同源证据。若本轮不能安全取得副本，保留两个 null 并填 backend.blocked 的实际原因与下一步。缺材料不直接跳过。
+按 [后台验证套件](verification/README.md) 和 [回执格式](verification/reports/README.md) 另核 B01–B16，另有 239 项检查。报告 backend.plan 放每轮唯一计划，backend.report 放完整的原始标准化观测，不要填 result.json 汇总。目标为已核实的独立副本代号，构建号须与交付的 report.build 一致，并提供同源证据。若本轮不能安全取得副本，保留两个 null 并填 backend.blocked 的实际原因与下一步。缺材料不直接跳过。
 
 工具重新比较输入摘要、构建、回执顺序和每个实测字段。挂错目标、混轮次、参考环境回执、数据差异或非零应用派发均不通过。缺应用计数或任一场景受限至多部分验证。平台级派发次数未知时保持 null。应用级计数须有同源动作的实际审计依据，不能由未看到任务、无额度变化或助手口述推断。人工复查预检、授权、动作清单和原始证据，不能仅凭退出码断言宿主已通过。
 
@@ -101,7 +101,7 @@ MP-089 复用 I1、L1。按 [安装规则](HANDOFF.md#安装加速与回退--mp-
 
 | 编号 | 复测与通过条件 |
 |---|---|
-| F1 | 空态入口可用。按 MP-007 核对标题、继续创作横幅、操作区的顺序。空库无横幅，纯文字项目可接续。跨项目打开后返回工作台，只显示最后打开的未归档项目，所有设备无左右箭头或轮播。核对画布、分镜和设定新图的入库顺序、去重、视频封面和坏图降级。只开项目首页也更新排序，未改动原编辑位置和作品修改时间，改名不抢占横幅，点横幅回原项目原位置。对照设备当地日期和星期，用刚打开、几分钟前、几小时前、前一天及满 7 天的记录分别重开首页，核对中英文相对时间与月日，单纯预览不更新时间。桌面端操作区三格固定 180px 高度，展开「类型与标签」只在速记框内留白展开，不撑高三张操作卡片或引起页面视觉中心跳动。快速记文字、图、录音，录音期间输入不丢，撤销有效。筛选、搜索、置顶、多选合并、互链、转项目、专属隔离和上画布均实操 |
+| F1 | 按 MP-090 在左栏展开、收起与手机首页底部打开「关于」，中英文双主题核对四行及 GitHub 目标。关闭后草稿与原页不变。空态入口可用。按 MP-007 核对标题、继续创作横幅、操作区的顺序。空库无横幅，纯文字项目可接续。跨项目打开后返回工作台，只显示最后打开的未归档项目，所有设备无左右箭头或轮播。核对画布、分镜和设定新图的入库顺序、去重、视频封面和坏图降级。只开项目首页也更新排序，未改动原编辑位置和作品修改时间，改名不抢占横幅，点横幅回原项目原位置。对照设备当地日期和星期，用刚打开、几分钟前、几小时前、前一天及满 7 天的记录分别重开首页，核对中英文相对时间与月日，单纯预览不更新时间。桌面端操作区三格固定 180px 高度，展开「类型与标签」只在速记框内留白展开，不撑高三张操作卡片或引起页面视觉中心跳动。快速记文字、图、录音，录音期间输入不丢，撤销有效。筛选、搜索、置顶、多选合并、互链、转项目、专属隔离和上画布均实操 |
 | F2 | 独立作品和系列各一个。尚无系列时新建项目、灵感转项目与概览不显示多余空系列下拉；已有系列时明确标「无（独立作品）」（英文 `None (standalone)`）并支持从系列内切回空值。逐个进入画布、分镜、写作、资料及其子页，编辑后重开，灵感转场景，故事历史恢复，剧本中文组词不误分行，镜头调序只影响本场，声音引用能反查 |
 | F3 | 系列设定继承只读，项目可编辑。写作助手只接收选区和勾选的设定，候选可改、可取消、迟到结果不覆盖。分别记录真实能力与隔离模拟 |
 | F4 | 双击原卡编辑，双击空白选类型，拖线空白选类型并连接，点外取消和一步撤销，测试文本、图片、视频、剪辑，旧生成卡可读，白模不显示。缩放、框选、多选移动、改尺寸、复制、删除撤销、端口连线、参考排序、「无参考」暂停与恢复、旧首尾帧按普通参考读取、分镜组编组与整体同步拖动及解除后恢复单拖、节点垃圾桶删除与撤销、卡片贴顶时悬停和点封面不误删、快捷键与输入框隔离 |
@@ -113,11 +113,11 @@ MP-089 复用 I1、L1。按 [安装规则](HANDOFF.md#安装加速与回退--mp-
 
 两端 muse-gen.png 必须分别填写 modeVisible（一镜到底）、durationVisible（20.0s 与审片通过）和 confirmationVisible（完整两段时间轴、两个未选模式及禁用的生成键）。只看文件名或记录条数不能通过。
 
-基准为 screenshots/ 下 141 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（安装页由接单语言指定为英文，其余设系统语言为英语）。按相对路径建 141 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
+基准为 screenshots/ 下 145 张 PNG。下列每个名称都单独核对 desktop/名称.png 与 mobile/名称.png，另对 interactions/ 三图逐一核对，英文清单再对照 en/desktop/名称.png 与 en/mobile/名称.png（安装页由接单语言指定为英文，其余设系统语言为英语）。按相对路径建 145 行，附当次同状态截图（样本与操作见 docs/simulation.md 第 3 节）、差异与修正结果。不可只看首页或用参考图当实拍。逐图对比页面层级、信息密度、背景和强调色、字号、边距、空态与选中状态、主要按钮位置、可见范围。忽略日期和样本文字差异，平台外壳差异注明原因。缺原图或当前截图均标未测。
 
-- 双端清单：install quick-note home-agent writing template direction agent-history workspace-agent startup upstream home quick-create ideas idea-detail projects projects-grid project-export project-import project-import-error project-home project-canvases overview cover-upload cover-replaced board story outline script shots shot-basic shot-advanced smart-links library-saved bible library-empty library library-detail library-scene library-prop library-reference canvases canvas navigator composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen editing
+- 双端清单：about install quick-note home-agent writing template direction agent-history workspace-agent startup upstream home quick-create ideas idea-detail projects projects-grid project-export project-import project-import-error project-home project-canvases overview cover-upload cover-replaced board story outline script shots shot-basic shot-advanced smart-links library-saved bible library-empty library library-detail library-scene library-prop library-reference canvases canvas navigator composer connections extend inspector confirm video video-preview long-video long-director long-auto darkroom muse muse-gen editing
 - 交互清单：context adopt source
-- 英文清单：install startup home-agent writing template direction agent-history workspace-agent home shots canvas composer
+- 英文清单：about install startup home-agent writing template direction agent-history workspace-agent home shots canvas composer
 
 | 编号 | 额外检查 |
 |---|---|
@@ -179,7 +179,7 @@ V4 通过时在 evidence 附各窗口截图与边界测量。layoutVerified 对�
 | F17 | MP-081。1440、768 和 375/320 双主题核对顶栏右端只有一个导航入口，不另占一行，桌面默认展开且刷新记忆、手机每次收起且宽度 ≤184px，四键触控区均至少 44×44px（defaultsVerified）。负坐标、空画布、带连线与选中状态，缩放、开侧栏或旋转后视野一致。点图居中、拖框跟随、松手或取消无误操作，手机定位后收起（trackingVerified）。缩放不关面板，百分比复位 100%，适应全部、原手势、快捷键及卡下编辑可用（controlsVerified）。检查导航期间无额外媒体加载、无节点写入，松手后视口可恢复（isolationVerified），dispatchCount 为 0。附双端环境与证据。 |
 | F13 | 按 W4b 在桌面和手机检查画布及分镜的图片、视频预览（previewVerified）。核对所选旧版原件与素材库文件标识或摘要一致，改名加标签、关闭重开仍能播放，删除任一条目不破坏另一处原件（originalVerified）。重复与并发操作只新增一个有效参考条目，失败重试、缺附件和不同空间隔离均核实（dedupVerified）。媒体生成派发数 dispatchCount 为 0。仅有勾号或封面不算通过 |
 | I1 | 核实唯一私人旁聊，按「安装加速与回退」核对实际路径与单写者。按实现原则核对任务、素材、生成、剪辑、回写和受限项。填写 capabilityEvidence，展示同一能力下不同镜头如何自主判断 |
-| I2 | 固定来源、版本记录、更新说明与生效构建。revision、schema、skillVersion 和同包清单一致 |
+| I2 | 固定来源、版本记录、更新说明与生效构建。revision、schema、skillVersion 和同包清单一致。另按 docs/space-install.md 交付前端双清单、挂载、动作与五项同构建实证。I2 只核版本，缺前端实证不能通过最终交付 |
 | I3 | 对照 UPGRADE.md 核实入口、上手路径、未测范围和反馈说明。记录 guideReady。先完成检查再给用户交付结论 |
 | I4 | 核对只读更新检查路径。自动任务须经同意，有回执且可关闭。手动需有实测读取证据，关闭需核实未调度 |
 | I5 | 核对回访可选且仅一次，无同意则关闭。不跨渠道，不回复不追问，同日合并提醒 |
@@ -209,7 +209,7 @@ T16 另验生效版生产。记录 authorized、nativeTask、singleConfirmation�
 
 F19–F27 各自填写 desktopEvidence、mobileEvidence 两个不同的双语实测记录地址和 dispatchCount（媒体派发为 0）。未取得宿主证据保留未测或平台受限。
 
-checks 共 235 行，含长视频规则 20 项、功能场景 19 项、补充功能 27、参考图 141、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。按 HANDOFF T14 核实左进右出、反向找来源与 Agent 自动布线后分别填写 fixedPortsVerified、upstreamVerified、agentDirectionVerified，缺任一项不能通过。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
+checks 共 239 行，含长视频规则 20 项、功能场景 19 项、补充功能 27、参考图 145、跨端 5、系统 5、性能 8、安装 5、启动 3、升级 2。复制 MUSE-REPORT.json 作本轮报告。填入目标标识 target、当前生效构建 build 和实际核实的 effective、private。每行保留 id，填写 status、environment、observed、evidence、followUp。未测必须把「待验证」改成具体原因，失败和受限需写处理路径。T9 以 durationVerified 和 mismatchVerified 分别确认 8 秒传递至最终请求（含委托文本）及偏差提示测试。离线测试不派发。T10-video 的 durationMode 填「参数」「委托」或「未指定」，requestedSeconds、sentSeconds、actualSeconds 依次填确认目标、最终参数或委托给出的秒数、文件实测秒数。前两项仅在明确未指定时均为 null。附脱敏依据，委托文本不能证明底层工具实参。未测不得判通过，传递值须等于目标，实测容差 0.1 秒仅用于验收。T10 两项各自填写授权 authorized、真实任务 nativeTask、派发次数 dispatchCount 和媒体核实 mediaVerified。无授权保留未测，禁止为填表而派发。T12 分列网页卡片、放大层、原生客户端与手机。记录按钮或播放器菜单、实际文件大小及可播放性，报告每端限制。desktopShareOpened 记录桌面网页或客户端有无擅自弹出分享，用户明确选择系统菜单的动作单独记录。desktopSaved、macSaved、phoneSaved 分别要求桌面网页、Mac 客户端、手机真机的落盘及播放证据。Mac 走系统菜单时附打开前、返回后和取消后的提示证据，核对放大层可见且不误报成功。macFilesPerSave 填一次 Mac 导出的实际落盘文件数。通过须无意外分享、每次只保存一份且三端保存均已确认，网页版成功不能代替客户端。仅见下载提示记录为未测，确认宿主阻断则记平台受限。T13 实测原卡双击后焦点、数量和类型标识，T14 实测点外取消零写入、新建一张并连一条、一步撤销。按 HANDOFF T14 核实左进右出、反向找来源与 Agent 自动布线后分别填写 fixedPortsVerified、upstreamVerified、agentDirectionVerified，缺任一项不能通过。分别附桌面及手机的前后计数，核实后才将 editVerified、typesVerified、cancelVerified、extendVerified、undoVerified 置为 true。T15 填入实际显示名 workspaceName，逐项核实品牌和界面文案后才能将 productCopyVerified 设为 true。V3、P1–P3 和 P6 只在确有手机真机证据时将 phoneVerified 设为 true，环境填写实际型号和客户端版本。模拟或桌面证据另附，不能设为 true。P1、P2 的 samplesMs 填原始毫秒数，P3 各动作按顺序填各自全部轮次帧率，另填最短单轮秒数 shortestRunSec 和所有轮次中最长停顿毫秒值 longestPauseMs。截图编号相对 screenshots/ 根目录。
 
 P6 在手机上用已获准的同一历史视频。填写原文件字节数 fileBytes，空缓存时点击保存到文件校验完成且可导出的毫秒数 coldReadyMs、实际媒体请求总数 coldRequests（含元信息、失败和重试），以及同页缓存命中后放大、关闭、再次保存新增的媒体请求数 warmRequests（应为 0）。记录网络类型、版本和原始计时。仅有桌面、推算或构建器数据时保留未测并附已有结果，拿不到请求统计不能填 0 冒充通过。
 

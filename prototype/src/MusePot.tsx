@@ -1,3 +1,4 @@
+import { useMedia } from './Media';
 import { t } from './i18n';
 import {
   createContext,
@@ -593,7 +594,7 @@ export function MusePotPotSvg({
 export function MusePotProgress({
   stage,
   skin,
-  refUrl,
+  refUrl: sourceUrl,
   busy = false,
 }: {
   stage?: string;
@@ -603,6 +604,7 @@ export function MusePotProgress({
 }) {
   const reduced = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const refUrl=useMedia(sourceUrl);
   const refLumRef = useRef<Float32Array | null>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;

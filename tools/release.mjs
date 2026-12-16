@@ -18,6 +18,10 @@ try { tagged = git('rev-parse', tag + '^{commit}'); } catch {}
 if (!tagged) fail(`缺少标签 ${tag}。核对回归全部通过后运行：git tag ${tag}`);
 if (tagged !== git('rev-parse', 'HEAD')) fail(`标签 ${tag} 不指向当前提交。`);
 
+const report=JSON.parse(readFileSync(join(root,'MUSE-REPORT.json'),'utf8'));
+const blank=JSON.parse(execFileSync(process.execPath,['tools/muse-check.mjs','--template'],{cwd:root}));
+if(JSON.stringify(report)!==JSON.stringify(blank))fail('前端或空白报告与标签不一致');
+
 const out = resolve(process.argv[2] ?? join(root, '..'));
 const name = 'MusePot-Muse-V' + version.split('.').slice(0,2).join('.');
 const zip = join(out, name + '.zip');

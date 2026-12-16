@@ -1,9 +1,10 @@
+import { Picture } from '../Media';
 import { t, tn, locale, getLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, db, fileUrl, invalidate, q, run, useQuery } from '../api';
 import { lastOpened, resumeLabel, resumeLink, useRecentProjects } from '../resume';
 import { nav } from '../router';
-import { Icon, timeAgo, useMedia } from '../ui';
+import { AboutButton, Icon, timeAgo, useMedia } from '../ui';
 import { useCategories } from '../categories';
 import { openAi } from '../ai';
 import { pickProject, toCanvas } from '../pickers';
@@ -49,7 +50,7 @@ function ProjectStills({ project, count }: { project: Project; count: number }) 
     return () => controller.abort();
   }, [project.id, project.cover]);
   return <span className="resume-stills" aria-hidden="true">
-    {images.slice(0, count).map(id => <img key={id} src={fileUrl(id)} alt="" draggable={false}
+    {images.slice(0, count).map(id => <Picture key={id} src={fileUrl(id)} alt="" draggable={false}
       onError={() => setImages(prev => prev.filter(file => file !== id))} />)}
   </span>;
 }
@@ -165,6 +166,7 @@ export function Home() {
         </section>
       )}
       <DataPanel />
+      <AboutButton />
     </div>
   );
 }

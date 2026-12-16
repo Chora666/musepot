@@ -1,3 +1,4 @@
+import { request as fetch, inSpace } from './transport';
 import { t } from './i18n';
 // 下载按设备分流：手机走系统分享面板（文件须提前预取，点击时同步调用 share），电脑用 File System Access 选择保存位置，不支持时回退默认下载。
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ export async function downloadProject({ id, title }: { id: string; title: string
   exporting.add(id);
   try {
     const name = (title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 60) || 'MusePot') + '.zip';
-    const handle = await (window as W).showSaveFilePicker?.({ suggestedName: name });
+    const handle = inSpace() ? undefined : await (window as W).showSaveFilePicker?.({ suggestedName: name });
     if (!await flushAll()) throw new Error(t('还有未同步的草稿，请先处理保存失败'));
     toast(t('正在准备…'));
     const response = await fetch('/api/projects/' + encodeURIComponent(id) + '/export.zip', { cache: 'no-store' });
@@ -19,7 +20,9 @@ export async function downloadProject({ id, title }: { id: string; title: string
       await response.body.pipeTo(await handle.createWritable());
       toast('已保存');
     } else {
-      browserDownload(name, new File([await response.blob()], name, { type: 'application/zip' }));
+      const file = new File([await response.blob()], name, { type: 'application/zip' });
+      if (inSpace()) offerFile(file);
+      else browserDownload(name, file);
     }
     if (Number(response.headers.get('x-missing-files'))) toast(t('项目包缺少部分文件，请查看 README.md'), 'err', undefined, 9000);
   } catch (e) {
@@ -37,7 +40,7 @@ export function usePrefetched(url: string | null, name: string) {
   const [file, setFile] = useState<File | null>(null);
   useEffect(() => {
     setFile(null);
-    if (!url || !isPhoneLike() || !canShareFiles()) return;
+    if (!url || !isPhoneLike() || !canShareFiles() || inSpace()) return;
     let off = false;
     fetch(url).then((r) => r.blob()).then((b) => { if (!off) setFile(new File([b], name, { type: b.type })); }).catch(() => {});
     return () => { off = true; };
@@ -49,6 +52,11 @@ type W = Window & { showSaveFilePicker?: (o: { suggestedName: string }) => Promi
 
 /** 必须在点击回调里直接调用（不要先 await 别的东西） */
 export function saveFrom(url: string, name: string, prefetched: File | null, prepare?: () => Promise<File>) {
+  if (inSpace()) {
+    if (prefetched) offerFile(prefetched);
+    else void (prepare ? prepare() : readFile(url, name)).then(offerFile).catch(e => toast(e.message, 'err'));
+    return;
+  }
   if (isPhoneLike() && canShareFiles()) {
     if (prefetched && navigator.canShare({ files: [prefetched] })) {
       navigator.share({ files: [prefetched] }).catch((e: Error) => { if (e.name !== 'AbortError') toast(t('分享失败：{m}', { m: e.message }), 'err'); });
@@ -73,6 +81,57 @@ export function saveFrom(url: string, name: string, prefetched: File | null, pre
   }
   if (prepare) void prepare().then(file => browserDownload(name, file)).catch(e => toast(e.message, 'err'));
   else browserDownload(name, prefetched, url);
+}
+
+async function readFile(url: string, name: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(t('下载失败'));
+  const blob = await response.blob();
+  const original=response.headers.get('x-file-name');
+  return new File([blob], name || (original && decodeURIComponent(original)) || 'MusePot', {type: blob.type});
+}
+
+const mac = () => (location.protocol==='hatch-spaces:' || location.href.startsWith('blob:hatch-spaces:'))
+  && /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints<=1;
+
+function offerFile(file: File) {
+  document.querySelector('.space-save')?.remove();
+  const data = {files:[file]};
+  let share = false;
+  try { share = (mac() || isPhoneLike()) && canShareFiles() && navigator.canShare(data); } catch { /* use download */ }
+  // Keep the action inside the active top layer, including the expanded player.
+  const panel = document.createElement('div');
+  panel.className = 'toast space-save';
+  panel.setAttribute('role','status');
+  const message = document.createElement('span');
+  message.textContent = file.name;
+  if (mac()) message.textContent += ' · ' + (share ? t('选择「拷贝」，再到访达的目标文件夹按 ⌘V 粘贴。')+' ' : '') + t('若无法拷贝，请在 Chrome 打开同一私人空间下载。');
+  else if (share) message.textContent += ' · ' + t('在系统菜单中选择保存位置');
+  const open = document.createElement('button');
+  open.textContent = share ? t('打开系统菜单') : t('下载');
+  const close = document.createElement('button');
+  close.textContent = t('关闭');
+  panel.append(message,open,close);
+  const parent = Array.from(document.querySelectorAll('dialog:modal')).at(-1) ?? document.body;
+  parent.appendChild(panel);
+  open.onclick = async () => {
+    open.disabled = true;
+    clearTimeout(expiry);
+    if (!share) { panel.remove(); browserDownload(file.name,file); return; }
+    try {
+      await navigator.share(data);
+      if (!mac()) { panel.remove(); return; }
+      message.textContent = t('若已选「拷贝」，请在访达打开目标文件夹并按 ⌘V 粘贴');
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') { panel.remove(); return; }
+      message.textContent = t('分享失败：{m}', {m:(e as Error).message});
+    }
+    open.onclick = null;
+    open.remove();
+    window.setTimeout(() => panel.remove(), 8000);
+  };
+  const expiry = window.setTimeout(() => { if (!open.disabled) panel.remove(); }, 60000);
+  close.onclick = () => { clearTimeout(expiry); panel.remove(); };
 }
 
 function browserDownload(name: string, file: File | null, url = '') {

@@ -1,3 +1,4 @@
+import { Movie, Picture, Backdrop } from './Media';
 // 侧栏 Muse 对话（第 2 期）：模式芯片、生成确认卡、进度卡、成片卡。规则见 HANDOFF「侧栏 Muse 对话」。
 // 回复里的提议只是提议：确认卡不预选拍摄方式，取消零派发；「生成」只派发一次，重复点击返回原任务；
 // 进度只按后台回报的阶段；成片先当候选，用户点了才上画布。
@@ -92,8 +93,8 @@ function ConfirmCard({ m, user }: GenProps) {
     <div className="muse-tl" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => {
         const f = files.length ? files[i % files.length] : undefined;
-        return <i key={i} style={f ? { backgroundImage: `url(${fileUrl(f)})` } : undefined}>
-          {p.seconds != null && n > 1 && <b>{Math.round(p.seconds / n * i)}s</b>}</i>;
+        return <Backdrop key={i} url={f ? fileUrl(f) : undefined}>
+          {p.seconds != null && n > 1 && <b>{Math.round(p.seconds / n * i)}s</b>}</Backdrop>;
       })}
     </div>
     <div className="muse-gen-meta">
@@ -166,8 +167,8 @@ function Running({ m, user, place, locateNode, dropType, id }: GenProps & { id: 
         : <button className="muse-port" aria-label={t('上画布')} data-tip={t('上画布 · 或拖到画布')} onClick={() => place(m, 'take')}>+</button>}
       <div className={'generation-frame muse-frame' + (revealed ? ' musepot-just-revealed' : '')} style={{ aspectRatio: ratio }}>
         {playing
-          ? <video src={fileUrl(take.file)} onDurationChange={e=>{const n=e.currentTarget.duration;if(Number.isFinite(n)&&n>0)measure(n);}} autoPlay controls playsInline aria-label={t('成片')} onEnded={() => play(false)} onError={() => { play(false); toast('视频读取失败', 'err'); }} />
-          : <>{take.poster && <img src={fileUrl(take.poster)} alt="" draggable={false} />}
+          ? <Movie src={fileUrl(take.file)} onDurationChange={e=>{const n=e.currentTarget.duration;if(Number.isFinite(n)&&n>0)measure(n);}} autoPlay controls playsInline aria-label={t('成片')} onEnded={() => play(false)} onError={() => { play(false); toast('视频读取失败', 'err'); }} />
+          : <>{take.poster && <Picture src={fileUrl(take.poster)} alt="" draggable={false} />}
               <button className="generation-play" aria-label={t('播放视频')} onClick={() => play(true)}><Icon name="play" size={23} /></button>
               <span className="muse-dur">{seconds==null?t('时长待核实'):mismatch?
                 t('目标 {n} 秒',{n:s.seconds!})+' · '+t('实际 {n} 秒',{n:+seconds.toFixed(3)}):seconds.toFixed(1)+'s'}</span></>}

@@ -1,5 +1,10 @@
 // 键为界面中文原文，值为英文，按来源文件分组。新增 t()/tn() 文案时在这里补英文，prototype/tests/i18n.mjs 会检查缺词。值含「|」时为单数|复数。
 export const EN: Record<string, string> = {
+  "打开系统菜单": "Open system menu",
+  "选择「拷贝」，再到访达的目标文件夹按 ⌘V 粘贴。": "Choose Copy, then press ⌘V in the destination folder in Finder.",
+  "若无法拷贝，请在 Chrome 打开同一私人空间下载。": "If Copy is unavailable, download from the same private space in Chrome.",
+  "在系统菜单中选择保存位置": "Choose a destination in the system menu",
+  "若已选「拷贝」，请在访达打开目标文件夹并按 ⌘V 粘贴": "If you chose Copy, open the destination folder in Finder and press ⌘V.",
   "内容已变化，请重新询问 Muse": "Content changed. Ask Muse again.",
   "当前页面没有此入口": "Control unavailable here",
   "带我去看": "Show me",
@@ -154,6 +159,7 @@ export const EN: Record<string, string> = {
   "收起侧栏": "Collapse sidebar",
   "展开侧栏": "Expand sidebar",
   "记灵感": "Capture idea",
+  "关于": "About",
   "快捷键说明": "Keyboard shortcuts",
   "快捷键": "Shortcuts",
   "搜索": "Search",

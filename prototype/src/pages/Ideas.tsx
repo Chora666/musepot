@@ -1,3 +1,4 @@
+import { Picture, Sound, MediaLink } from '../Media';
 import { t, tn } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDraft } from '../drafts';
@@ -119,7 +120,7 @@ export function Ideas() {
                       {i.tags.slice(0, 3).map((t) => <span key={t}>#{t}</span>)}<span>{timeAgo(i.updated_at)}</span>
                     </div>
                   </div>
-                  {i.images[0] && <img src={fileUrl(i.images[0])} alt="" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 'var(--r)' }} />}
+                  {i.images[0] && <Picture src={fileUrl(i.images[0])} alt="" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 'var(--r)' }} />}
                   {!picked && <div className="hover-actions" onClick={(e) => e.stopPropagation()}>
                     <button className="icon-btn idea-pin" aria-pressed={!!i.pinned} aria-label={t(i.pinned ? '取消置顶' : '置顶')} title={t(i.pinned ? '取消置顶' : '置顶')} onClick={() => db.patch('ideas', i.id, { pinned: !i.pinned })}><Icon name="pin" size={18} /></button>
                     <button className="icon-btn" title={t('上画布')} onClick={() => toCanvas({ source: 'idea', id: i.id })}><Icon name="canvas" size={18} /></button>
@@ -132,7 +133,7 @@ export function Ideas() {
             <div className="cards">
               {shown.map((i) => (
                 <div key={i.id} className={'card' + (sel === i.id || picked?.has(i.id) ? ' sel' : '')} onClick={(e) => click(e, i.id)} onContextMenu={(e) => showMenu(e, menuFor(i))}>
-                  {i.images[0] && <div className="cover"><img src={fileUrl(i.images[0])} alt="" /></div>}
+                  {i.images[0] && <div className="cover"><Picture src={fileUrl(i.images[0])} alt="" /></div>}
                   <div className="clamp4" style={{ fontSize: 15 }}>{i.text || t('（无文字）')}</div>
                   <div className="row muted" style={{ marginTop: 8, gap: 8 }}><span className="dot" style={{ background: colorOf(i.category) }} />{t(i.category)} · {t(i.status)}{i.pinned && <span className="pin-mark" title={t('置顶')}><Icon name="pin" size={15} /></span>}</div>
                 </div>
@@ -220,10 +221,10 @@ export function IdeaDetail({ id, projectId, onClose }: { id: string; projectId: 
       </div>
       <AutoText tref={ta} value={text ?? ''} onChange={(e) => setText(e.target.value)} style={{ fontSize: 18, lineHeight: 1.8 }} placeholder={t('写点什么…')} minRows={3} />
       <input className="plain muted" style={{ fontSize: 14 }} placeholder={t('# 标签（空格分隔）')} defaultValue={idea.tags.join(' ')} onChange={(e) => edit({ tags: e.target.value.split(/[,，\s#]+/).filter(Boolean) })} />
-      {idea.audio && <audio controls src={fileUrl(idea.audio)} style={{ width: '100%' }} />}
+      {idea.audio && <Sound controls src={fileUrl(idea.audio)} style={{ width: '100%' }} />}
       <div>
         <div className="thumbs">
-          {idea.images.map((f) => <div key={f} style={{ position: 'relative' }}><a href={fileUrl(f)} target="_blank" rel="noreferrer"><img src={fileUrl(f)} alt="" style={{ width: 96, height: 96 }} /></a><button className="icon-btn" style={{ position: 'absolute', right: -6, top: -6, width: 28, height: 28, background: 'var(--bg2)' }} onClick={() => patch({ images: idea.images.filter((x) => x !== f) })} aria-label={t('移除图片')}><Icon name="close" size={14} /></button></div>)}
+          {idea.images.map((f) => <div key={f} style={{ position: 'relative' }}><MediaLink href={fileUrl(f)} target="_blank" rel="noreferrer"><Picture src={fileUrl(f)} alt="" style={{ width: 96, height: 96 }} /></MediaLink><button className="icon-btn" style={{ position: 'absolute', right: -6, top: -6, width: 28, height: 28, background: 'var(--bg2)' }} onClick={() => patch({ images: idea.images.filter((x) => x !== f) })} aria-label={t('移除图片')}><Icon name="close" size={14} /></button></div>)}
           <button className="icon-btn" style={{ width: 96, height: 96, border: '1px dashed var(--line)' }} onClick={() => fileIn.current?.click()} aria-label={t('添加图片')}><Icon name="image" /></button>
         </div>
         <input ref={fileIn} type="file" accept="image/*" multiple hidden onChange={async (e) => { const ids: string[] = []; for (const f of Array.from(e.target.files ?? [])) { const r = await run(uploadFile(f, f.name)); if (r) ids.push(r.id); } e.target.value = ''; await patch({ images: [...idea.images, ...ids] }); }} />

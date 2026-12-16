@@ -1,3 +1,4 @@
+import { Picture } from './Media';
 import { useState } from 'react';
 import type { Asset, FileRow } from '../shared/model';
 import { fileUrl, invalidate, q, useQuery } from './api';
@@ -22,7 +23,7 @@ export function WritingRail({value,onChange}:{value:WritingRef[];onChange:(refs:
     <button className="icon-btn" aria-label={t('添加参考')} data-tip={t('素材库')} onClick={()=>{invalidate(q('assets'),q('files'));setSearch('');setOpen(true);}}><Icon name="plus"/></button>
     <div className="rail-items">{value.map(r=>
       <button key={r.id} className="writing-chip" title={r.title} aria-label={t('移除参考 {name}',{name:r.title})} onClick={()=>remove(r.id)}>
-        {r.image?<img src={fileUrl(r.image)} alt=""/>:<Icon name="text" size={16}/>}
+        {r.image?<Picture src={fileUrl(r.image)} alt=""/>:<Icon name="text" size={16}/>}
         <span>{r.title}</span><Icon name="close" size={14}/>
       </button>)}</div>
     <Sheet open={open} onClose={()=>setOpen(false)}>
@@ -37,7 +38,7 @@ export function WritingRail({value,onChange}:{value:WritingRef[];onChange:(refs:
             const selected=value.some(r=>r.id===a.id);
             return <button key={a.id} aria-pressed={selected} disabled={!selected && (value.length>=12 || (!ref.image&&!a.body?.trim()))}
               onClick={()=>selected?remove(a.id):onChange([...value,ref])}>
-              {ref.image?<img src={fileUrl(ref.image)} alt="" loading="lazy"/>:<Icon name="text"/>}
+              {ref.image?<Picture src={fileUrl(ref.image)} alt="" loading="lazy"/>:<Icon name="text"/>}
               <span><b>{a.title}</b><small>{ref.image?a.body:a.body?.trim()?t('仅文字')+' · '+a.body:t('素材缺少文字说明')}</small></span>
               <Icon name={selected?'check':'plus'} size={18}/>
             </button>;

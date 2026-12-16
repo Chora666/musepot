@@ -13,7 +13,32 @@ import { creationTemplate, templateCatalog, templatePath, readBuiltin, templateP
 import catalog from '../templates/index.json';
 import './templates.css';
 
-const files = import.meta.glob('../templates/*/*.json', { eager: true, import: 'default' });
+import template0 from '../templates/commercial/food.json';
+import template1 from '../templates/commercial/product.json';
+import template2 from '../templates/content/documentary.json';
+import template3 from '../templates/content/explainer.json';
+import template4 from '../templates/narrative/absurd-comedy.json';
+import template5 from '../templates/narrative/emotional.json';
+import template6 from '../templates/narrative/suspense.json';
+import template7 from '../templates/narrative/twist.json';
+import template8 from '../templates/visual/cinematic.json';
+import template9 from '../templates/visual/music-video.json';
+import template10 from '../templates/visual/one-take.json';
+import template11 from '../templates/visual/transformation.json';
+const files: Record<string,unknown> = {
+  '../templates/commercial/food.json': template0,
+  '../templates/commercial/product.json': template1,
+  '../templates/content/documentary.json': template2,
+  '../templates/content/explainer.json': template3,
+  '../templates/narrative/absurd-comedy.json': template4,
+  '../templates/narrative/emotional.json': template5,
+  '../templates/narrative/suspense.json': template6,
+  '../templates/narrative/twist.json': template7,
+  '../templates/visual/cinematic.json': template8,
+  '../templates/visual/music-video.json': template9,
+  '../templates/visual/one-take.json': template10,
+  '../templates/visual/transformation.json': template11,
+};
 const builtins = templateCatalog.parse(catalog).entries.filter(e => e.status === 'ready')
   .map(e => readBuiltin(e, files['../templates/' + templatePath(e)]));
 const categories = { narrative: '剧情', visual: '视觉', commercial: '商业', content: '内容' };

@@ -49,6 +49,38 @@ test('英文描述按正文选择景别及画幅标签，内置编号和中文�
   assert.equal(modelPrompt('@视频1 列车进站。'),'画面比例：16:9\n@视频1 列车进站。');
 });
 
+test('MP-090 关于在左栏、收起态及手机首页均可访问，关闭不丢草稿',async()=>{
+  for(const [width,locale,name] of [[1440,'zh-CN','关于'],[768,'en-US','About'],[375,'zh-CN','关于'],[320,'en-US','About']]){
+    const p=await browser.newPage({viewport:{width,height:812},locale,isMobile:width<768,hasTouch:width<768});
+    try{
+      p.setDefaultTimeout(5000);
+      await p.goto(root+'/#/');
+      const draft=p.locator('.home-deck textarea').first();
+      await draft.fill('Draft 090');
+      const entry=p.getByRole('button',{name,exact:true});
+      await entry.click();
+      const dialog=p.getByRole('dialog',{name,exact:true});
+      await dialog.waitFor();
+      assert.deepEqual((await dialog.innerText()).split('\n').filter(Boolean),['MusePot V1.0','Created by chora666','Open Source · MIT License','GitHub ↗']);
+      const link=dialog.getByRole('link');
+      assert.equal(await link.getAttribute('href'),'https://github.com/Chora666/musepot');
+      assert.equal(await link.getAttribute('target'),'_blank');
+      assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+      if(width>=768)await p.keyboard.press('Escape');
+      else await dialog.getByRole('button').click();
+      await dialog.waitFor({state:'hidden'});
+      assert.equal(await draft.inputValue(),'Draft 090');
+      if(width===1440){
+        await p.locator('.sidebar .brand button').click();
+        await entry.click();
+        await dialog.waitFor();
+        await p.mouse.click(15,15);
+        await dialog.waitFor({state:'hidden'});
+      }
+    }finally{await p.close();}
+  }
+});
+
 const auditScript=new URL('../../tools/pixel-audit.js',import.meta.url).pathname;
 // REFERENCE=1 时顺带拍英文参考截图（ACCEPTANCE「英文清单」）
 const shots=process.env.REFERENCE?async(p,width,name)=>{

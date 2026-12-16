@@ -1,4 +1,5 @@
 // Standalone handoff tools. No application dependencies or network access.
+import { sources, verifyFrontend } from './space-source.mjs';
 import {verifyPreparation} from './install-plan.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -12,7 +13,7 @@ const read = file => readFileSync(join(root, file), 'utf8').trim();
 const docs = ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md', 'docs/generation-api.md', 'docs/simulation.md','docs/project-package.md'];
 for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL-SPEC.md','MOTION-SPEC.md','COMPONENT-RECIPES.md','assets/musepot-logo-grid.json','assets/musepot-mascot-grid.json','assets/pixel-icons-grid.json','assets/ascii-ramps-and-luts.json'])
   docs.push('visual-spec/' + name);
-docs.push('IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
+docs.push('docs/space-install.md','IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 const editor='skills/musepot-editor/SKILL.md';
 docs.push('verification/README.md','verification/fixtures/input.json','verification/scenarios/cases.json',
   'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/scripts/transport.py','verification/host-adapter/ASK-MUSE.md','verification/reports/README.md',
@@ -211,6 +212,21 @@ function check(report, resume = false) {
   if (Array.isArray(report.progress)) for (const e of report.progress)
     if (e?.item === '阶段结论') conclusions.set(e.step,e.result);
   if (conclusions.has('4')) resume = false;
+  const ui=report.frontend;
+  if(ui?.digest!==sources().digest)problems.push('前端清单版本不符');
+  if(ui?.verified===true){
+    if(ui.received!==true||filled(ui.blocked))problems.push('未签收或受阻不能标已核对');
+    verifyFrontend(report,reportDir);
+  } else {
+    pending.push('前端原件及生效证据未完成');
+    if(ui?.received===true)verifyFrontend(report,reportDir,true);
+    else {
+      open.add('0');
+      if(conclusions.get('0')==='通过')problems.push('未核收前端原件不得通过第 0 轮');
+    }
+    if(!resume&&!filled(ui?.blocked))problems.push('缺少前端回执或受限原因');
+    if(conclusions.get('4')==='通过')problems.push('未验证前端不得通过交付');
+  }
   const backend=report.backend;
   if (backend?.plan && backend?.report) {
     if (filled(backend.blocked) || backend.plan?.build!==report.build) problems.push('后台验证记录冲突或构建不符');
@@ -228,6 +244,7 @@ function check(report, resume = false) {
   else if (filled(backend?.blocked)) pending.push('后台未验证');
   else if (!resume) problems.push('缺少后台验证计划、实测或受限原因');
   const receipts = new Map();
+  const implementations=new Set(), readbacks=new Set();
   for (const row of report.features ?? []) {
     const f = features.get(row?.id);
     if (!f || receipts.has(row.id) || row.step !== f.step || row.name !== f.name ||
@@ -236,6 +253,14 @@ function check(report, resume = false) {
       continue;
     }
     receipts.set(row.id,row);
+    if(!filled(row.blocked)){
+      for(const [key,seen] of [['implementation',implementations],['readback',readbacks]]){
+        if(!filled(row[key]))continue;
+        const value=row[key].trim().replace(/\s+/g,' ');
+        if(seen.has(value))problems.push('重复功能证据 '+row.id+' '+key);
+        seen.add(value);
+      }
+    }
     if (filled(row.blocked)) {
       pending.push(row.id);
       if (row.id === 'MP-001' || row.id === 'MP-002') open.add(f.step);
@@ -401,6 +426,7 @@ function check(report, resume = false) {
 
 const arg = process.argv[2];
 const template = { version, target: '', build: '', effective: false, private: false,
+  frontend:{digest:sources().digest,received:false,verified:false,blocked:''},
   backend:{plan:null,report:null,blocked:''}, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
 if (arg === '--bundle') {
   console.log(docs.map((file, i) => '--- ' + file + ' ---\n\n' + parts[i]).join('\n\n'));

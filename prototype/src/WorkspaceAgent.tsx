@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getLang, t } from './i18n';
-import { nav } from './router';
+import { getHash, nav } from './router';
 import { api, invalidate } from './api';
 import { flushAll, pendingFields } from './drafts';
 import { toast } from './ui-store';
@@ -107,7 +107,7 @@ export function AgentActions({message,context:c,locate,close}:{
       if(!await flushAll())return;
       await api('/api/chat/'+message.id+'/plan',{body:{decision:p.state==='applied'?'undo':'apply',token:p.token}});
       invalidate('/api/t/messages','/api/t/projects','/api/t/shots','/api/t/canvas','/api/trash');
-      if(p.state==='applied'&&p.plan.kind==='roughCut'&&location.hash.split('?')[0]==='#/canvas/'+p.result?.canvasId)nav('/projects/'+c.projectId);
+      if(p.state==='applied'&&p.plan.kind==='roughCut'&&getHash().split('?')[0]==='/canvas/'+p.result?.canvasId)nav('/projects/'+c.projectId);
     }catch(e){toast(t((e as Error).message),'err');}
     finally{setBusy(false);}
   }

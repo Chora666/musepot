@@ -1,9 +1,15 @@
 {
-  "version": "1.0.18",
+  "version": "1.0.19",
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
+  "frontend": {
+    "digest": "2799c70fe18266049d59e286146dd483721dded70695ccb2f72fd0e7e2db2541",
+    "received": false,
+    "verified": false,
+    "blocked": ""
+  },
   "backend": {
     "plan": null,
     "report": null,
@@ -198,6 +204,22 @@
         "mobile/home-agent.png",
         "en/desktop/home-agent.png",
         "en/mobile/home-agent.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-090",
+      "step": "1.2",
+      "name": "关于 MusePot",
+      "checks": [
+        "F1",
+        "T15",
+        "desktop/about.png",
+        "mobile/about.png",
+        "en/desktop/about.png",
+        "en/mobile/about.png"
       ],
       "implementation": "",
       "readback": "",
@@ -2512,6 +2534,14 @@
       "controlEvidence": ""
     },
     {
+      "id": "desktop/about.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "desktop/install.png",
       "status": "未测",
       "environment": "",
@@ -2964,6 +2994,14 @@
     },
     {
       "id": "desktop/editing.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/about.png",
       "status": "未测",
       "environment": "",
       "observed": "",
@@ -3454,6 +3492,14 @@
       "followUp": "待验证"
     },
     {
+      "id": "en/desktop/about.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "en/desktop/install.png",
       "status": "未测",
       "environment": "",
@@ -3543,6 +3589,14 @@
     },
     {
       "id": "en/desktop/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/about.png",
       "status": "未测",
       "environment": "",
       "observed": "",

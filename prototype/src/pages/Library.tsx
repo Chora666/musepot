@@ -1,3 +1,4 @@
+import { Picture, Movie, Sound } from '../Media';
 import { t, tn } from '../i18n';
 import { CaptureButton } from './QuickCapture';
 import { useRef, useState } from 'react';
@@ -73,7 +74,7 @@ export function Library() {
 
 function Thumb({ id }: { id: string }) {
   const { data: f } = useQuery<FileRow>(`/api/t/files/${id}`);
-  if (f?.mime.startsWith('image')) return <img src={fileUrl(id)} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 'var(--r)' }} />;
+  if (f?.mime.startsWith('image')) return <Picture src={fileUrl(id)} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 'var(--r)' }} />;
   return <Icon name={f?.mime.startsWith('audio') ? 'sound' : f?.mime.startsWith('video') ? 'video' : 'library'} />;
 }
 
@@ -111,9 +112,9 @@ function AssetFile({ id, onRemove }: { id: string; onRemove: () => void }) {
   if (!f) return null;
   return (
     <div className="stack" style={{ gap: 4 }}>
-      {f.mime.startsWith('image') && <img src={fileUrl(id)} alt="" style={{ maxWidth: '100%', borderRadius: 'var(--r)' }} />}
-      {f.mime.startsWith('audio') && <audio controls src={fileUrl(id)} style={{ width: '100%' }} />}
-      {f.mime.startsWith('video') && <video controls playsInline src={fileUrl(id)} style={{ width: '100%', borderRadius: 'var(--r)' }} />}
+      {f.mime.startsWith('image') && <Picture src={fileUrl(id)} alt="" style={{ maxWidth: '100%', borderRadius: 'var(--r)' }} />}
+      {f.mime.startsWith('audio') && <Sound controls src={fileUrl(id)} style={{ width: '100%' }} />}
+      {f.mime.startsWith('video') && <Movie controls playsInline src={fileUrl(id)} style={{ width: '100%', borderRadius: 'var(--r)' }} />}
       <div className="row"><span className="muted ellipsis grow">{f.name}</span><DownloadButton url={fileUrl(id)} name={f.name} /><button className="icon-btn" onClick={onRemove} aria-label={t('移除')}><Icon name="close" size={16} /></button></div>
     </div>
   );

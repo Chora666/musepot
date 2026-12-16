@@ -1,3 +1,4 @@
+import { Movie } from './Media';
 import { useEffect, useState } from 'react';
 import { t, tParts } from './i18n';
 import { api, ApiError, invalidate, useQuery, inputsSaved, fileUrl, run } from './api';
@@ -174,7 +175,7 @@ export function EditHistory({nodes,selected,locate,close}:{
             {item.file&&<a className="btn" href={fileUrl(item.file)+'?download=1'} download>{t('下载')}</a>}
             {item.state==='running'&&item.stage==='待核对'&&<CheckEdit id={n.id}/>}
           </header>
-          {item.file&&<video controls playsInline preload="none" src={fileUrl(item.file)}/>}
+          {item.file&&<Movie controls playsInline preload="none" src={fileUrl(item.file)}/>}
           {item.review&&<details><summary>{t('剪辑表与审片记录')}</summary>
             {item.review.cuts.map((c,i)=><p key={i}>{i+1} · {item.sources.find(s=>s.node===c.node)?.title} · {c.start}–{c.end} {t('帧')} · {t('叠化')} {c.overlap}<br/>{c.reason}</p>)}
             {item.review.revisions.map((r,i)=><p key={i}>V{i+1} · {r.action}<br/>{r.issues.join(' · ')} {!r.watched&&t('未完整实播')} {!r.listened&&t('未确认试听')}</p>)}

@@ -70,6 +70,6 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 上一条失败就停止。比对器从 observed.json 同级的 receipts/ 重新计算，禁止用 --template 或历史汇总代填。0 表示附件与标准一致、应用派发计数为零且正式动作检查一致。1 表示证据错误、实测不符或违规派发。2 表示场景受限、正式清单无法核对或应用计数未知。平台级计数始终为 null。检查 differences 和 details 的字段、类型与摘要，禁止回传敏感原文。摘要能识别文件变化，无法认证平台身份，须人工对照原始动作日志。
 
-完整仓库交付时将 plan.json 和 observed.json 分别嵌入工作副本 MUSE-REPORT.json 的 backend.plan 和 backend.report，报告与 receipts/ 同级。运行 `node tools/muse-check.mjs ../run/MUSE-REPORT.json`。缺少整套证据时两个字段保持 null，填 backend.blocked 写明原因、影响和下一步。B 项独立于 235 项交付检查。全局 Agent 的 GA1–GA8 与 MP-088 会话 T01–T05 由同版完整仓库 T17 另验，B05 的连线回执不能替代。按 MP 编号修复并复验，不能在同一报告拼接旧轮次。副本删除须单独授权。不要提交实际回执或私有材料。
+完整仓库交付时将 plan.json 和 observed.json 分别嵌入工作副本 MUSE-REPORT.json 的 backend.plan 和 backend.report，报告与 receipts/ 同级。运行 `node tools/muse-check.mjs ../run/MUSE-REPORT.json`。缺少整套证据时两个字段保持 null，填 backend.blocked 写明原因、影响和下一步。B 项独立于 239 项交付检查。全局 Agent 的 GA1–GA8 与 MP-088 会话 T01–T05 由同版完整仓库 T17 另验，B05 的连线回执不能替代。按 MP 编号修复并复验，不能在同一报告拼接旧轮次。副本删除须单独授权。不要提交实际回执或私有材料。
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。

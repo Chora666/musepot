@@ -1,0 +1,89 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {tsImport} from 'tsx/esm/api';
+import {stage,checkInventory,sources} from '../tools/space-source.mjs';
+
+const {createTransport}=await tsImport('../prototype/space/bridge.ts',import.meta.url);
+const sha=data=>createHash('sha256').update(data).digest('hex');
+const connect=fn=>createTransport(async ({payload})=>({result:JSON.stringify(await fn(JSON.parse(payload)))}));
+
+test('space staging preserves the source tree and rejects mixed or incomplete builds',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mp-stage-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const files=stage(dir);
+  checkInventory(files);
+  assert.throws(()=>stage(dir));
+  assert.equal(sources().digest,JSON.parse(readFileSync('MUSE-REPORT.json')).frontend.digest);
+  for(const name of ['src/Startup.tsx','src/pages/Canvas.tsx','src/Muse.tsx','src/App.tsx','shared/genres.ts','shared/direction.ts','templates/narrative/suspense.json']){
+    const item=files.find(f=>f.path==='client/src/musepot/'+name);
+    assert.equal(item.sha256,sha(readFileSync('prototype/'+name)));
+  }
+  assert.equal(files.filter(f=>f.path.includes('/templates/')).length,13);
+  assert.throws(()=>checkInventory([...files.slice(1),files[1]]));
+  assert.throws(()=>checkInventory(files.map(f=>({...f,bytes:0}))));
+});
+
+test('same-session writes serialize and stale or missing revisions cannot advance the client',async()=>{
+  let rev=4;
+  const seen=[];
+  const request=connect(m=>{
+    if(m.method==='GET')return {status:200,revision:rev,data:[]};
+    seen.push(m.expected);
+    if(m.expected!==rev)return {status:409,error:'stale'};
+    return {status:201,revision:++rev,data:m.body};
+  });
+  const write=()=>request('/api/t/projects',{method:'POST',body:'{"title":"Project"}'});
+  assert.equal((await write()).status,409);
+  await request('/api/t/projects');
+  for(const response of await Promise.all([write(),write()]))assert.equal((await response.json()).title,'Project');
+  rev++;
+  assert.equal((await write()).status,409);
+  assert.equal((await write()).status,409);
+  assert.deepEqual(seen,[4,5,6,6]);
+  await assert.rejects(connect(()=>({status:200}))('/api/t/projects'),/revision/);
+  await assert.rejects(request('https://invalid.example/'),/path/);
+  await assert.rejects(request('/api/status',{signal:AbortSignal.abort()}),{name:'AbortError'});
+});
+
+test('resume by verified index, preserve bytes on out-of-order reads, reject corrupt transfers',async()=>{
+  const size=128*1024;
+  const bytes=Buffer.alloc(size*5+17,42);
+  const chunks=[bytes.subarray(0,size)];
+  const file={id:'file',size:bytes.length,mime:'video/mp4',sha:sha(bytes)};
+  let broken='',active=0,peak=0;
+  const request=connect(async m=>{
+    if(m.op==='begin')return {status:200,data:{id:'file',received:[0]}};
+    if(m.op==='put'){
+      assert.equal(m.index,chunks.length);
+      const part=Buffer.from(m.base64,'base64');
+      assert.equal(m.sha,sha(part));chunks.push(part);
+      return {status:201,data:m};
+    }
+    if(m.op==='commit'){
+      assert.equal(m.sha,sha(Buffer.concat(chunks)));
+      return {status:201,data:{id:m.id},revision:1};
+    }
+    if(m.op==='get'){
+      peak=Math.max(peak,++active);
+      await new Promise(resolve=>setTimeout(resolve,6-m.index));
+      active--;
+      return {status:200,data:{id:m.id,index:m.index,base64:chunks[m.index].toString('base64'),
+        sha:broken==='part'?'bad':sha(chunks[m.index])}};
+    }
+    return {status:200,revision:chunks.length>1?1:0,file:m.path==='/api/status'?undefined:
+      {...file,sha:broken==='whole'?'bad':file.sha}};
+  });
+  await request('/api/status');
+  const response=await request('/api/files?name=test.mp4',{method:'POST',body:new Blob([bytes])});
+  assert.equal(response.status,201);
+  const read=()=>request('/api/files/file');
+  assert.deepEqual(Buffer.from(await (await read()).arrayBuffer()),bytes);
+  assert.equal(peak,4);
+  await assert.rejects(request('/api/files/other'),/Wrong file/);
+  broken='whole';await assert.rejects(read(),/digest/);
+  broken='part';await assert.rejects(read(),/chunk/);
+});

@@ -1,3 +1,4 @@
+import { Picture } from './Media';
 import { t, tn, tParts, tMention, displayPrompt, storedPrompt } from './i18n';
 import { LongSwitch, LongVideo, usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
@@ -55,7 +56,7 @@ export function ReferenceCounts({refs}:{refs:Ref[]}) {
 export function RefRow({item,remove}:{item:Ref;remove?:()=>void}) {
   const name=item.sourceId||item.shot?tParts(item.name):item.name;
   return <div className="v-ref">
-    {item.poster ? <img src={fileUrl(item.poster)} alt=""/> : <Icon name={item.media??(item.file?'video':'text')}/>}
+    {item.poster ? <Picture src={fileUrl(item.poster)} alt=""/> : <Icon name={item.media??(item.file?'video':'text')}/>}
     <div className="grow">{item.mention&&<b className="ref-tag">{tMention(item.mention)} </b>}<b>{name}</b> <span className="sub">{tParts(item.use)}</span>
       {item.text && <div className="sub">{item.text}</div>}</div>
     {remove && <button className="icon-btn" aria-label={t('移除 {name}', { name })} onClick={remove}><Icon name="close" size={16}/></button>}
@@ -254,23 +255,23 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
   return <Dialog title={context||tParts(take.spec.label)} close={close} wide>
     <section className="v-stack">
       {confirm && old ? <div className="v-compare">{[old,take].map((item,i)=><figure key={item.id}>
-          {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} src={fileUrl(item.file)} poster={src(item)}/>:<img src={src(item)}/>}
+          {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} src={fileUrl(item.file)} poster={src(item)}/>:<Picture src={src(item)}/>}
           <figcaption>{t(i?'新版本':'当前采用')}</figcaption>
         </figure>)}</div> :
         <div className="v-screen">{take.fileMissing?t('附件缺失'):broken===take.file?
           <button className="btn" onClick={()=>{setBroken(undefined);reload(n=>n+1);}}><Icon name="refresh"/>{t('重新加载')}</button>
           :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={fileUrl(take.file)+'?v='+attempt} autoPlay loop onError={()=>setBroken(take.file)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
-          :<img key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={tParts(take.spec.label)}/>}</div>}
+          :<Picture key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={tParts(take.spec.label)}/>}</div>}
       <div className="v-line version-actions"><span className="sub grow">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
         {!confirm&&take.file&&!take.fileMissing&&broken!==take.file&&<SaveReference key={take.file} file={take.file}
           title={(owner?.title||take.spec.label)+(items.length>1?' · V'+(items.indexOf(take)+1):'')}/>}
         {take.fileMissing?null:file?<DownloadButton url={fileUrl(take.file)} name={take.spec.label+(EXT[file.mime]??'')}/>:<a href={fileUrl(take.file)+'?download=1'} download className="btn"><Icon name="download" size={16}/>{t('下载')}</a>}</div>
       {!confirm && items.length>1 && <div className="v-versions">{items.map((v,i)=><button key={v.id} aria-pressed={take.id===v.id} onClick={()=>{choose(v.id);measured(0);setPick(undefined);fail('');}}>
-        <img src={src(v)}/>V{i+1} {v.id===s?.chosen&&'✓'}</button>)}</div>}
+        <Picture src={src(v)}/>V{i+1} {v.id===s?.chosen&&'✓'}</button>)}</div>}
       {!confirm&&!canvas&&!take.spec.whitebox&&take.canvas_id&&take.node_id&&<button className="btn line" onClick={locate}><Icon name="canvas" size={16}/>{t('画布来源')}</button>}
       <details><summary>{t('生成参数与参考')}</summary><div className="v-copy">{displayPrompt(take.spec.prompt,take.spec.refs)}</div><ReferenceCounts refs={take.spec.refs}/>{take.spec.refs.map((r,i)=><RefRow key={i} item={r}/>)}</details>
       {canvas && !owner && !confirm && <div className="v-line result-target">
-        {old&&<img src={src(old)} alt={t('当前成片')} width={48} height={34}/>}
+        {old&&<Picture src={src(old)} alt={t('当前成片')} width={48} height={34}/>}
         <Select label={t('回填镜头')} value={pick} options={[['','选择分镜'],...shots.map(x=>[x.id,shotNumbers.get(x.id)+' · '+x.visual] as [string,string])]} onChange={setPick}/>
       </div>}
       {error && <div role="alert">{t(error)}</div>}

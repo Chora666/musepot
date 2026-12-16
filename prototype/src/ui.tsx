@@ -92,10 +92,32 @@ export function useModal(open=true) {
   return ref;
 }
 
-export function Sheet({ open, onClose, children, wide }: { open: boolean; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function AboutButton({ compact = false }: { compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return <>
+    <button type="button" className="about-button" aria-label={t('关于')} aria-haspopup="dialog"
+      data-tip={t('关于')} onClick={() => setOpen(true)}>
+      {compact ? <span aria-hidden="true">ⓘ</span> : t('关于')}
+    </button>
+    <Sheet open={open} onClose={close} label={t('关于')}>
+      <div className="about-content">
+        <div className="between">
+          <h2 className="h2">MusePot V1.0</h2>
+          <button type="button" className="icon-btn" aria-label={t('关闭')} onClick={close}><Icon name="close" /></button>
+        </div>
+        <div>Created by chora666</div>
+        <div>Open Source · MIT License</div>
+        <a href="https://github.com/Chora666/musepot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </Sheet>
+  </>;
+}
+
+export function Sheet({ open, onClose, children, wide, label }: { open: boolean; onClose: () => void; children: ReactNode; wide?: boolean; label?: string }) {
   const ref=useModal(open);
   if (!open) return null;
-  return createPortal(<dialog className="sheet-root" ref={ref}
+  return createPortal(<dialog className="sheet-root" aria-label={label} ref={ref}
     onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className={'sheet' + (wide ? ' wide' : '')}>{children}</div>
   </dialog>,document.body);

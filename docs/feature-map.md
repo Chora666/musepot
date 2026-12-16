@@ -30,15 +30,16 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
-| MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md | server/production.ts#features | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
+| MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md docs/space-install.md prototype/space/entry.tsx | server/production.ts#features tools/space-source.mjs | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
 | MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html | prototype/install/progress.mjs | 工作台烹饪中，优先使用本次交流语言，双语等待提示随状态切换，只读展示十步账本，生效后撤下 | 缺语言按设备首选回退，断网隐藏等待提示且不加分，无法提前展示时在同一私人旁聊回报 | install | I1 L1 |
 | MP-089 | 0 | 安装加速与正常安装回退 | prototype/install/index.html | tools/install-plan.mjs verification/scripts/sidechat.py | 私人旁聊核实能力后分工准备，主代理验收回执，唯一构建者按原十步写入 | 缺能力直接正常安装，异常停用加速并按原账本续做，回读与验收不减项 | install | I1 L1 |
-| MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本 | 不同提交的材料不得拼用 | 无 | I2 |
+| MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本，核对构建器收件、原件摘要、实际入口及生效证据 | 不得混版、照摘要重写或用重复回执代替验收 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
 | MP-004 | 1.1 | 项目归属与共享文件 | shared/model.ts | server/db.ts server/files.ts | 按项目、画布、节点和文件 ID 读写 | 同名不混用，回收项目后共享原件仍可读 | 无 | S1 S3 F14 |
 | MP-005 | 1.1 | 自动保存与断点恢复 | src/drafts.tsx src/resume.ts | server/recovery.ts server/db.ts | 草稿和最后位置按对象保存，重开可接续 | 断网、拒写或冲突保留未确认稿 | 无 | T1 S2 P4 |
 | MP-006 | 1.2 | 冷启动、热启动与重试 | src/Startup.tsx | src/api.ts | 普通慢启动显示「烹饪中…」或「Cooking…」，画布恢复保留具体说明，分开记录宿主和工作台耗时，缓存命中后可操作 | 超时可重试，尊重减少动效 | startup | L1 L2 L3 |
-| MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts server/index.ts#previews | 按内容宽度重排，标题下先显示继续创作横幅，只用最后打开的项目，手机单图，平板与电脑按宽度拼图，恢复上次位置 | 缺图保留接续，不跨项目，不预载视频，旋转、后退不白屏 | home home-agent | F1 T8 V1 V2 P1 P2 F23 |
+| MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts src/transport.ts prototype/space/entry.tsx server/index.ts#previews | 按内容宽度重排，标题下先显示继续创作横幅，只用最后打开的项目，手机单图，平板与电脑按宽度拼图，恢复上次位置 | 缺图保留接续，不跨项目，不预载视频，旋转、后退不白屏 | home home-agent | F1 T8 V1 V2 P1 P2 F23 |
+| MP-090 | 1.2 | 关于 MusePot | src/App.tsx src/pages/Home.tsx | src/ui.tsx#Sheet LICENSE version.json | 左栏底部「关于」，收起为信息图标，手机工作台页尾进入。查看版本、作者、MIT 和 GitHub | 仅主动打开外链，关闭保留原页与草稿，无需联网查看署名 | about | F1 T15 |
 | MP-008 | 1.2 | 双主题和通用控件 | src/musepot.css src/MusePot.tsx | src/MusePotEngine.ts | 主题、焦点、下拉菜单、触控热区一致 | 不支持定制菜单时保留原生选择 | darkroom home library-detail | V4 F9 |
 | MP-009 | 1.2 | 界面语言与正式文案 | src/i18n.ts | shared/i18n-en.ts | 参考编号、用途和生成方式随界面语言显示，提交保留原编号，自动提示标签按描述语言生成 | 检查英文溢出、确认与重编、结果详情及旧内部标记 | home shots canvas composer confirm video-preview | V5 T15 |
 | MP-074 | 1.2 | 全局快捷键与搜索 | src/App.tsx | src/drafts.tsx src/ui-store.ts | 快捷键进入搜索、速记、侧栏或执行保存与撤销 | 输入中和模态框内不误触 | home ideas | F1 T8 S2 |
@@ -91,7 +92,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-038 | 2 | 指定关联 | src/Studio.tsx | server/associations.ts#currentReferences server/studio.ts#render | 手选分镜并分配用途，跟随或固定版本 | 切换模式和确认页临时移除不改原关联 | interactions/context confirm | F12 T9 |
 | MP-078 | 2 | 独立创作 | src/Studio.tsx | server/associations.ts | 只保留本镜与主动附件，不自动带入背景 | 切回指定关联时原选择还在 | interactions/context | F12 |
 | MP-039 | 2 | 素材列表与筛选 | src/pages/Library.tsx | server/index.ts | 按媒体形式、用途和检索词组合查询 | 空库不混入样本，项目范围可复核 | library-empty library | F9 F14 F25 |
-| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx | server/files.ts | 添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
+| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx src/Media.tsx | server/files.ts prototype/space/bridge.ts | 添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
 | MP-041 | 2 | 画布和分镜预览入库 | src/SaveReference.tsx src/Takes.tsx | server/files.ts#saveReference | 将选定版本原件存为参考，复用文件 | 并发点按不重复，不可读时不报成功 | library-saved video-preview | F13 |
 | MP-042 | 2 | 回收站与恢复 | src/pages/DataPanel.tsx | server/recovery.ts#recycle server/recovery.ts#recover | 保留删除状态及关联，按对象恢复 | 恢复不串项目，检查孤儿引用 | 无 | S3 |
 | MP-043 | 2 | 整库备份与导入 | src/pages/DataPanel.tsx | server/archive.ts server/io.ts | 在隔离库核对 JSON、ZIP、附件及合并 | 坏包或冲突不覆盖原数据 | 无 | S3 U2 |
@@ -110,7 +111,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-050 | 3.1 | 任务查询、失败与恢复 | src/Studio.tsx | server/gen.ts#handleCallback server/production.ts#checkInterrupted | 冻结唯一请求，重开只查原任务，重复回执只写一次 | 断网不重派，失败保留旧成品 | inspector | T6 S4 S5 |
 | MP-051 | 3.1 | 版本选择与采用成品 | src/Takes.tsx | server/studio.ts#adopt | 选定版本回到对应镜头和画布 | 旧版可读，不移动邻近镜头 | interactions/adopt inspector | T6 T11 |
 | MP-052 | 3.1 | 视频封面、播放与放大 | src/CanvasVideo.tsx | server/index.ts server/files.ts | 点封面编辑，中央播放，放大复用同一读取 | 退出不中断，核对时间、声音与热缓存 | video video-preview | T11 T12 V2 P6 |
-| MP-053 | 3.1 | 保存与下载 | src/DownloadButton.tsx src/CanvasVideo.tsx | src/download.ts | 网页、Mac、手机各保留一个视频保存入口 | 验证实际文件落点，打开系统菜单不算已保存 | video-preview | T12 |
+| MP-053 | 3.1 | 保存与下载 | src/DownloadButton.tsx src/CanvasVideo.tsx | src/download.ts prototype/space/bridge.ts | 网页、Mac、手机各保留一个视频保存入口 | 验证实际文件落点，打开系统菜单不算已保存 | video-preview | T12 |
 | MP-054 | 3.2 | 智能长视频开关 | src/LongVideo.tsx src/NodeComposer.tsx | shared/longVideo.ts | 输入卡与分镜按时长统一，自动或超过 10 秒可开 | 10 秒及以下禁用，切图后不残留 | long-video | F7 LV20 |
 | MP-055 | 3.2 | 确认时单选制作模式 | src/Takes.tsx src/LongVideo.tsx | shared/longVideo.ts skills/video-workflow.md | 只装配选中模式和共同规则 | 双选、缺选或提示词越权须拦截 | long-director long-video | F7 LV2 |
 | MP-056 | 3.2 | 自动规划成片时长 | src/LongVideo.tsx | skills/auto-duration.md server/longVideo.ts#planVideo | 仅自动时追加规划，先给依据再冻结 | 固定秒数不附自动规则，规划越界不制作 | long-auto | LV20 |

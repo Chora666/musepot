@@ -24,6 +24,8 @@ Write a scene, plan the shots and cut a film with Muse in your private workspace
 
 **[Keep creating](screenshots/en/desktop/home.png)** shows only the last project you opened. Phones show the latest still. Tablets and computers fit more stills as space allows. Select the banner to pick up where you left off.
 
+Select [About](screenshots/en/desktop/about.png) at the bottom of the sidebar to see the version, creator, MIT license and GitHub link. When the sidebar is collapsed, select ⓘ. On phones, find [About](screenshots/en/mobile/about.png) at the bottom of Home.
+
 ## Making The Late Train
 
 Xiaoyu has missed the last train. She unfolds a ticket with no date. Her phone rings. Across the tracks, she sees the caller.
@@ -108,6 +110,8 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. After handover, open the studio directly.
 
+**For v1.0.19 testing, send the matching full ZIP directly.** The public download below is still v1.0.18. The builder needs the [original frontend files](docs/space-install.md) and must return both JSON records. The Markdown guide supports preflight only.
+
 Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the repository, [install from an attachment](#install-from-an-attachment).
 
 ```text
@@ -124,8 +128,8 @@ publicly or enabling automatic updates.
 
 ### Install from an attachment
 
-1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.18, about 85 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip). If Muse has already pinned another version, use the ZIP or Markdown file from that version on the [Releases page](https://github.com/Chora666/musepot/releases).
-2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or Muse cannot extract it, send the [single-file Markdown guide for v1.0.18](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md). For text-only chats, paste one section at a time.
+1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.18, about 85 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.zip). If Muse has already pinned another version, use the matching ZIP on the [Releases page](https://github.com/Chora666/musepot/releases).
+2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or cannot be extracted, use this older guide for preflight only and get the matching source before installation. See the [single-file Markdown guide for v1.0.18](https://github.com/Chora666/musepot/releases/download/v1.0.18/MusePot-Muse-V1.0.md). For text-only chats, paste one section at a time.
 3. Send this follow-up message to Muse.
 
 > Please install MusePot using the materials I provided. Start with MUSE.md, check the version and follow my original instructions. If setup is underway, resume from the last verified step. List any missing files or sections by name.
