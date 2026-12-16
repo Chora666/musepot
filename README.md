@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.20</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.21</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
 
 Write a scene, plan the shots and cut a film with Muse in your private workspace. No external API keys or per-model setup required.
 
-**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Download the full handoff ZIP](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.zip)
+**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Download the full handoff ZIP](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.zip)
 
 - [Storyboard and canvas](#storyboard-and-canvas) · Carry the raincoat and lighting from one shot to the next.
 - [Agent on the canvas](#agent-on-the-canvas) · Pick a suggestion and Muse connects it to the source.
@@ -46,7 +46,7 @@ Choose **＋ → Upload files** in the message box to attach images, video, musi
 
 Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
 
-Ask Muse why a control is disabled on your current page, or ask it to arrange adopted video shots in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
+Ask Muse why a control is disabled on your current page, or ask it to arrange selected storyboard images and videos in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
 
 > Suggest two camera angles.
 
@@ -70,7 +70,7 @@ Muse proposes three segments for this shot. Check the timeline and estimated usa
 
 > Cut from the ticket to her face.
 
-Connect two existing clips to an **Edit node** and describe the cut. Once you confirm, Muse reviews the footage, selects the moments and sets the cut points. Turn on **Auto review & repair** for another pass. The new cut appears on the same card alongside earlier versions. Your originals stay intact.
+Connect images and videos to an **Edit node**. A linked note can supply the brief. Open **Creative templates → Editing & previsualization** in the canvas Agent or choose a single template on the node. Choose a narrative edit, trailer, rhythmic edit, mood montage or tight edit. Choose **Still rough cut** to preview pacing with images in order, hard cuts and no audio. Set a duration or leave it to Muse. Once you confirm, Muse reviews the footage, selects the moments and sets the cut points. Turn on **Auto review & repair** for another pass. The new cut appears on the same card alongside earlier versions. Your originals stay intact.
 
 ![Connect two clips, confirm the editing brief and play back the cut from the ticket to Xiaoyu looking up](docs/showcase/en-edit.gif)
 
@@ -108,9 +108,9 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 ## Set up MusePot in Muse
 
-Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. After handover, open the studio directly.
+Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. During the first installation, opening or refreshing the space shows progress. Choose **Reconnect** if updates stop. The studio opens automatically once handover is confirmed.
 
-**Start with the repository link for v1.0.20.** The builder needs the [original frontend files](docs/space-install.md) and must return both JSON records. First-time installation testers can copy the [test prompt in Chinese](docs/zero-history.txt), which includes the repository link and instructions for documenting permission requests.
+**Start with the repository link for v1.0.21.** The builder needs the [original frontend files](docs/space-install.md) and must return both JSON records. First-time installation testers can copy the [test prompt in Chinese](docs/zero-history.txt), which includes the repository link and instructions for documenting permission requests.
 
 Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the repository, [install from an attachment](#install-from-an-attachment).
 
@@ -118,18 +118,20 @@ Send this to Muse in your main chat. Muse opens a private side chat for installa
 https://github.com/chora666/musepot
 
 Open one private side chat to install MusePot. Reuse it for this task. If already in a private side chat, continue here.
-Pin tag v1.0.20. Start with MUSE.md and follow the feature map
+Pin tag v1.0.21. Start with MUSE.md and follow the feature map
 to build MusePot in my private space, visible only to me.
-Use samples only in an isolated copy. Report what passed,
-what remains untested and which services are unavailable.
+Use samples only in an isolated copy. Wire all available writing, Agent,
+image, video, transcription, editing and long-video services during setup.
+Stop verification before any real model or media call or credit use.
+Report binding evidence, missing connections and untested features separately.
 Ask separately before generating, spending credits, sharing
 publicly or enabling automatic updates.
 ```
 
 ### Install from an attachment
 
-1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.20, about 90 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.zip). If Muse has already pinned another version, use the matching ZIP on the [Releases page](https://github.com/Chora666/musepot/releases).
-2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or cannot be extracted, use the [single-file Markdown guide for v1.0.20](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.md) for preflight only. Installation still requires the matching source files.
+1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.21, about 90 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.zip). If Muse has already pinned another version, use the matching ZIP on the [Releases page](https://github.com/Chora666/musepot/releases).
+2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or cannot be extracted, use the [single-file Markdown guide for v1.0.21](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.md) for preflight only. Installation still requires the matching source files.
 3. Send this follow-up message to Muse.
 
 > Please install MusePot using the materials I provided. Start with MUSE.md, check the version and follow my original instructions. If setup is underway, resume from the last verified step. List any missing files or sections by name.

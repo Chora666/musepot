@@ -4,7 +4,7 @@ import { t } from './i18n';
 import type { WritingRef } from './WritingRail';
 
 const Library = lazy(() => import('./TemplateLibrary'));
-export type TemplateTarget = { projectId?: string; scene?: string; draft?: string | (()=>string); assets?: WritingRef[]; assetIds?: string[]; onApply?: () => void };
+export type TemplateTarget = { onEdit?: (template:import('../shared/editing').EditTemplate)=>void; canvasEdit?:boolean; projectId?: string; scene?: string; draft?: string | (()=>string); assets?: WritingRef[]; assetIds?: string[]; onApply?: () => void };
 
 export function TemplateButton({ compact, ...target }: TemplateTarget & { compact?: boolean }) {
   const [open, setOpen] = useState(false);

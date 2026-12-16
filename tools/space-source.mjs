@@ -10,13 +10,18 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const entry='client/src/App.tsx';
 const versionPath='client/src/version.json';
 const prefix='client/src/musepot/';
+// Only static, versioned markup goes into the shadow root. No report HTML.
+const page=readFileSync(join(root,'prototype/install/index.html'),'utf8');
+const markup=page.match(/<style>[^]*?<\/main>/)?.[0];
+if(!markup)throw Error('Missing installation view');
 const wrapper=`import { createMusePot } from './musepot/space/entry';
 import { api } from './api';
-export default createMusePot(input => api.musepot(input));
+import { bytesToBase64 } from '@hatch/space-sdk/client';
+export default createMusePot(input => api.musepot(input), bytesToBase64, ${JSON.stringify(markup)});
 `;
 const item=(path,bytes)=>({path,bytes:bytes.length,sha256:sha(bytes)});
 function paths(){
-  const files=[];
+  const files=['install/view.mjs'];
   for(const folder of ['src','shared','space','templates']){
     for(const file of readdirSync(join(root,'prototype',folder),{recursive:true})){
       const path=folder+'/'+file.replaceAll('\\','/');

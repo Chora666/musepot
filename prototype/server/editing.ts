@@ -5,7 +5,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { canvasMedia, editInputs } from '../shared/canvasInputs.ts';
-import { editStages, type EditRecord, type EditReview, type EditStage } from '../shared/editing.ts';
+import { editTemplates, type EditTemplate, editStages, type EditRecord, type EditReview, type EditStage } from '../shared/editing.ts';
 import { FILES_DIR, get, list, insert, tx, update, newId } from './db.ts';
 import { fileAvailable, activeNodes } from './inputs.ts';
 import { fileDigest } from './archive.ts';
@@ -23,7 +23,7 @@ export interface EditingHost {
 const key=z.string().min(1).max(128);
 const request=z.strictObject({
   id:z.uuid(),canvas:key,target:key,notes:z.array(z.strictObject({node:key,text:z.string().min(1)})),
-  prompt:z.string().trim().min(1).max(4000),optimize:z.boolean(),
+  template:z.enum(editTemplates).optional(),prompt:z.string().trim().max(4000),optimize:z.boolean(),
   seconds:z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable(),
   sources:z.array(z.strictObject({node:key,file:key})).min(1).max(12),previous:key.optional()
 });
@@ -37,13 +37,23 @@ const report=z.strictObject({sha256:hash,
 });
 const conflict=(message:string)=>Object.assign(Error(message),{status:409});
 const active=new Set<string>();
-function directive(){
+export function directive(template?:EditTemplate){
   const {editing}=JSON.parse(readFileSync(new URL('../../version.json',import.meta.url),'utf8'));
   const file='skills/musepot-editor/SKILL.md';
   const rules=readFileSync(new URL('../../'+file,import.meta.url),'utf8').trim();
-  if(editing?.file!==file||editing.delivery!=='workbench-inline'||editing.version!=='1.0.1'||
+  if(editing?.file!==file||editing.delivery!=='workbench-inline'||editing.version!=='1.2.0'||
     digest(Buffer.from(rules))!==editing.sha256)throw conflict('剪辑规则版本不一致');
-  return {rules,rulesVersion:editing.version,rulesHash:editing.sha256};
+  if(template===undefined)return {rules,rulesVersion:editing.version,rulesHash:editing.sha256};
+  if(!editTemplates.includes(template))throw conflict('剪辑规则版本不一致');
+  const path='skills/musepot-editor/strategies/'+template+'.md';
+  const strategy=editing.strategies?.[template];
+  if(strategy?.file!==path)throw conflict('剪辑规则版本不一致');
+  let extra:string;
+  try{extra=readFileSync(new URL('../../'+path,import.meta.url),'utf8').trim();}
+  catch{throw conflict('剪辑规则版本不一致');}
+  if(!extra||digest(Buffer.from(extra))!==strategy.sha256)throw conflict('剪辑规则版本不一致');
+  const combined=rules+'\n\n'+extra;
+  return {rules:combined,rulesVersion:editing.version,rulesHash:digest(Buffer.from(combined))};
 }
 
 function pending(id:string){
@@ -76,13 +86,13 @@ export function startEdit(raw:unknown){
   const {edit:previous,editDraft:draft,editHistory=[]}=card.data;
   const old=[previous,...editHistory].find(e=>e?.id===b.id);
   if(old){
-    if(old.prompt!==b.prompt||old.seconds!==b.seconds||old.optimize!==b.optimize||old.previous!==b.previous||
+    if(old.template!==b.template||old.prompt!==b.prompt||old.seconds!==b.seconds||old.optimize!==b.optimize||old.previous!==b.previous||
       JSON.stringify(old.notes)!==JSON.stringify(b.notes)||old.sources.length!==b.sources.length||
       old.sources.some((s,i)=>s.file!==b.sources[i].file||s.node!==b.sources[i].node))throw conflict('剪辑请求已变化');
     return {id};
   }
   if(previous?.state==='running'||previous?.id!==b.previous||draft?.prompt.trim()!==b.prompt||
-    draft.optimize!==b.optimize||(draft.duration===''?null:Number(draft.duration))!==b.seconds)
+    draft.template!==b.template||draft.optimize!==b.optimize||(draft.duration===''?null:Number(draft.duration))!==b.seconds)
     throw conflict('剪辑请求已变化');
   const host=getHost()?.editing;
   if(!host)throw conflict('当前工作台尚未连接剪辑服务');
@@ -92,17 +102,19 @@ export function startEdit(raw:unknown){
   if(nodes.some(n=>n.data.edit?.id===b.id||n.data.editHistory?.some(e=>e.id===b.id)))throw conflict('剪辑请求已变化');
   const edges=list('canvas_edges',{canvas_id});
   const media=canvasMedia(nodes,edges,list('takes'),list('shots'),fileAvailable);
-  const linked=editInputs(id,edges,new Map(nodes.map(n=>[n.id,n])),media);
+  const linked=editInputs(id,edges,new Map(nodes.map(n=>[n.id,n])),media,file=>get('files',file)?.sha256??undefined);
+  if(!b.prompt&&!linked.notes.length&&!b.template)throw conflict('填写剪辑要求或连接文本');
   if(linked.invalid||JSON.stringify(linked.sources)!==JSON.stringify(b.sources)||JSON.stringify(linked.notes)!==JSON.stringify(b.notes))
     throw conflict('素材已变化或不可读，请重新选择');
   const sources=b.sources.map(({node,file})=>{
     const n=nodes.find(x=>x.id===node),m=media.available.get(node),f=get('files',file);
-    if(!n||m?.type!=='video'||m.file!==file||!f?.mime.startsWith('video/')||!f.sha256||!fileAvailable(file))
+    if(!n||!m||m.file!==file||!f?.mime.startsWith(m.type+'/')||!f.sha256||!fileAvailable(file))
       throw conflict('素材已变化或不可读，请重新选择');
-    return {node,file,sha256:f.sha256,title:n.title};
+    if(b.template==='still'&&m.type!=='image')throw conflict('静态粗剪只用图片，请切换到普通剪辑');
+    return {node,file,media:m.type,sha256:f.sha256,title:n.title};
   });
-  if(new Set(sources.map(s=>s.sha256)).size!==sources.length)throw conflict('同一视频只需选择一次');
-  const {rules,rulesVersion,rulesHash}=directive();
+  if(b.template==='still'&&b.seconds!==null&&b.seconds*24<sources.length)throw conflict('每张图片至少需要一帧');
+  const {rules,rulesVersion,rulesHash}=directive(b.template);
   const snapshot:EditRecord={...b,sources,rulesVersion,rulesHash,stage:'读取素材',state:'running'};
   if(host.accept(structuredClone(snapshot))!==true)throw conflict('剪辑授权未确认');
   update('canvas_nodes',id,{data:{...card.data,edit:snapshot,
@@ -111,7 +123,7 @@ export function startEdit(raw:unknown){
   const progress=(stage:EditStage)=>{if(editStages.includes(stage))change(id,{stage});};
   void (async()=>{
     try{
-      const sameFiles=previous?.sources.length===sources.length&&previous.sources.every(s=>sources.some(x=>x.node===s.node&&x.sha256===s.sha256));
+      const sameFiles=previous?.sources.length===sources.length&&previous.template===b.template&&previous.sources.every((s,i)=>s.node===sources[i].node&&s.sha256===sources[i].sha256);
       const output=await host.run({snapshot:structuredClone(snapshot),rules,prior:sameFiles?previous?.review:undefined},progress);
       await finish(snapshot,output);
     }catch{change(id,{stage:'待核对'});}
@@ -146,9 +158,12 @@ async function probe(path:string){
 export function checkTimeline(edit:EditRecord,review:EditReview,lengths:Map<string,number>){
   let frames=0,previous=0;
   const seen=new Set<string>();
-  for(const cut of review.cuts){
+  const stills=new Set(edit.sources.filter(s=>s.media==='image').map(s=>s.node));
+  if(edit.template==='still'&&review.cuts.length!==edit.sources.length)throw Error();
+  for(const [i,cut] of review.cuts.entries()){
+    if(edit.template==='still'&&(!stills.has(cut.node)||cut.node!==edit.sources[i].node||cut.overlap))throw Error();
     const length=cut.end-cut.start;
-    if(cut.end>(lengths.get(cut.node)??0)||length<=previous+cut.overlap)throw Error();
+    if((stills.has(cut.node)?cut.start!==0:cut.end>(lengths.get(cut.node)??0))||length<=previous+cut.overlap)throw Error();
     frames+=length-cut.overlap;
     previous=cut.overlap;
     seen.add(cut.node);
@@ -170,6 +185,10 @@ async function finish(edit:EditRecord,{clip,review:raw}:Output){
     if(!f||f.deleted_at||f.sha256!==s.sha256||!fileAvailable(s.file))throw Error();
     const sourcePath=join(FILES_DIR,f.path);
     if(await fileDigest(sourcePath)!==s.sha256)throw Error();
+    if(s.media==='image'){
+      await run('ffmpeg',['-v','error','-xerror','-i',sourcePath,'-map','0:v:0','-frames:v','1','-f','null','-']);
+      continue;
+    }
     const {video,audio}=await probe(sourcePath);
     if(!(Number(video.duration)>0))throw Error();
     lengths.set(s.node,Math.round(Number(video.duration)*24));
@@ -181,14 +200,14 @@ async function finish(edit:EditRecord,{clip,review:raw}:Output){
     await writeFile(path,clip);
     const {video,audio}=await probe(path);
     if(video.avg_frame_rate!=='24/1'||Number(video.nb_frames)!==frames||!(Math.abs(video.duration*24-frames)<0.5)||
-      (sound&&!audio)||(audio&&!(Math.abs(audio.duration*24-frames)<=1&&Math.abs(audio.start_time-video.start_time)<=1/24)))throw Error();
+      sound!==!!audio||(audio&&!(Math.abs(audio.duration*24-frames)<=1&&Math.abs(audio.start_time-video.start_time)<=1/24)))throw Error();
     const decoded=await run('ffmpeg',['-v','error','-xerror','-i',path,'-progress','pipe:1','-fps_mode','passthrough','-f','null','-']);
     if(Number(decoded.stdout.match(/^frame=(\d+)$/gm)?.at(-1)?.slice(6))!==frames)throw Error();
   }finally{await unlink(path).catch(()=>{});}
   tx(()=>{
     const n=pending(target);
     if(!n||n.data.edit?.id!==edit.id)return;
-    const pass=last.watched&&(!sound||last.listened)&&!last.issues.length;
+    const pass=last.watched&&last.listened===sound&&!last.issues.length;
     const file=saveFile(clip,'剪辑.mp4','video/mp4');
     if(n.type==='edit'){
       update('canvas_nodes',target,{data:{...n.data,file:file.id,mime:file.mime,requestedDuration:edit.seconds??undefined,

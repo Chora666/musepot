@@ -1,7 +1,7 @@
 import { resolveDirection, validDirection } from '../shared/direction.ts';
 import { startEdit, checkEdit } from './editing.ts';
 import { canvasSources, syncNode } from './sources.ts';
-import { activeNodes, fileAvailable, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
+import { activeNodes, availableFile, connectInput, expandInput, retarget, reorderInputs, resolveInputs } from './inputs.ts';
 import { exportZip, importZip } from './archive.ts';
 import { inspectProject, finishProject } from './projectImport.ts';
 import { exportProject } from './projectPackage.ts';
@@ -112,14 +112,15 @@ route('GET', '/api/t/:table', ({ url, params }) => {
       ?list('canvases',{project_id:where.group_project}).flatMap(b=>activeNodes({canvas_id:b.id}))
       :params[0]==='canvas_nodes'?activeNodes(where):list('takes',where);
     if(params[0]==='takes')for(const row of rows)void checkInterrupted(row.id);
-    const missing=new Map<string,boolean>();
+    const files=new Map<string,{fileMissing?:boolean;fileHash?:string}>();
     return rows.map(row=>{
       const id='data' in row?row.data.file:row.file;
       if(!id)return row;
-      if(!missing.has(id)){
-        missing.set(id,!fileAvailable(id));
+      if(!files.has(id)){
+        const file=availableFile(id);
+        files.set(id,file?{fileHash:file.sha256??undefined}:{fileMissing:true});
       }
-      return missing.get(id)?{...row,fileMissing:true}:row;
+      return {...row,...files.get(id)};
     });
   }
   return list(table(params[0]), where);
@@ -339,9 +340,9 @@ route('POST', '/api/canvas/:id/extend', async ({ params, req }) => {
     if(to){
       if(!['text','image','video'].includes(type))throw bad('连线端点不可用',409);
       const ord=1+Math.max(-1,...list('canvas_edges',{to_id:to}).map(e=>e.ord));
-      // 只允许这次新建的空视频作为剪辑占位。editInputs 在它有文件前阻止提交。
+      // 只允许这次新建的空图片或视频作为剪辑占位。editInputs 在它有文件前阻止提交。
       const edge={canvas_id,from_id:created.id,to_id:to,kind:'ref' as const,ord};
-      if(source.type==='edit'&&type==='video'&&!data.file){
+      if(source.type==='edit'&&(type==='video'||type==='image')&&!data.file){
         insert('canvas_edges',edge);
       }else connectInput(edge);
     }else if(type==='edit'){

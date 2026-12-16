@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target":"ES2022", "module":"ESNext", "moduleResolution":"bundler", "lib":["ES2023","DOM","DOM.Iterable"],
-    "jsx":"react-jsx", "resolveJsonModule":true, "allowImportingTsExtensions":true, "types":["react","react-dom"],
+    "jsx":"react-jsx", "allowJs":true, "resolveJsonModule":true, "allowImportingTsExtensions":true, "types":["react","react-dom"],
     "strict":true, "skipLibCheck":true, "noEmit":true
   },
   "include":["entry.tsx","react18-ref.d.ts"]

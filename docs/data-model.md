@@ -2,6 +2,10 @@
 
 空间适配按 [私有动作约定](space-install.md) 保留原数据模型。工作台 revision 是动作层的并发令牌，独立于行版本、备份格式和交接版本。业务写入按 expected 原子比对，过期或失败不得改变业务数据。临时块按私有用户和目标隔离，校验通过才发布。
 
+MP-070 的 services 和 partialApproval 仅属于私有安装报告。服务接线和真实调用授权分列，受限交付确认只适用于当前目标与构建，不授予任何生产用量。报告不随作品、备份或版本升级迁移。
+
+MP-084 的[交付状态](space-install.md#首装入口mp-084)由宿主按用户、目标和构建隔离保存，不写入项目、草稿或用户备份，不改变工作台 revision。
+
 MP-089 的 preparation/ 只存放在执行电脑本次私有报告旁，主代理独写 plan.json。MUSE-REPORT.json 的 I1 记录策略，progress 保留十步实际证据，回退后沿用同一账本。子任务回执与传输临时文件不写入项目表、用户备份、正式工作台或发布包。见 [安装契约](../HANDOFF.md#安装加速与回退--mp-089)。
 
 结构 2 增加可空的 files.sha256 与 takes.checkpoint。旧行无摘要保持可读，备份时按原件计算。新文件按字节、类型和摘要核实后可引用已有物理文件，保留独立 ID 与名称。软删除不清理共享原件，后续物理回收前必须核对在用记录、历史和回收站。事务回滚只清理本次新建的文件。ZIP 流式计算摘要，JSON 与 ZIP 合并均检查同 ID 冲突。格式 1 继续兼容旧备份。导入结果不覆盖当前编辑，匹配历史失败任务时保留同源、同选项的实测秒数及交付记录。
@@ -100,13 +104,13 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 
 ## 智能剪辑节点（F10、F11）
 
-新建 canvas_nodes.type 为 edit，按「剪辑 1」独立编号。data.editDraft 保存 prompt、duration（空字符串表示自动）和 optimize。来源为指向此卡的显式 ref 边，ord 决定顺序。复制只带草稿与来源线，不复制任务或输出。点空白、刷新、取消确认仍保留草稿和输入。
+新建 canvas_nodes.type 为 edit，按「剪辑 1」独立编号。data.editDraft 保存可选 template（单值 still、narrative、trailer、rhythmic、montage、condensed，省略为普通剪辑。历史 still 保持原义。新任务 rulesHash 绑定公共规则与所选策略的实际组合，旧记录保留原摘要）、prompt、duration（空字符串表示自动）和 optimize。来源为指向此卡的显式 ref 边，ord 决定顺序。复制只带草稿与来源线，不复制任务或输出。点空白、刷新、取消确认仍保留草稿和输入。
 
-确认后 data.edit 保存当前任务，id 为委托 UUID，target 为原剪辑节点 id，previous 指向上版任务。保存 canvas、prompt、seconds 或 null、optimize、rulesVersion、rulesHash、sources（node/file/sha256/title）、notes（node/text）、state、stage、file 和 review。连线和文本后续变动不改任务快照。只有可信执行路径能写任务、结果和历史，普通操作只能改草稿、标题或布局。重剪时旧记录按新到旧压入 data.editHistory，data.file 和 mime 继续指向最后可播放的结果，直至新版通过文件校验。每版独立保留文件与审片记录。无文件时禁止将剪辑卡当作视频来源，严禁沿输入反向继承原片。重开只查原号，删除后不自动复活。
+确认后 data.edit 保存当前任务，id 为委托 UUID，target 为原剪辑节点 id，previous 指向上版任务。保存 canvas、prompt、seconds 或 null、optimize、rulesVersion、rulesHash、template、sources（node/file/sha256/title/media，media 为 image 或 video，旧记录默认 video）、notes（node/text）、state、stage、file 和 review。连线和文本后续变动不改任务快照。只有可信执行路径能写任务、结果和历史，普通操作只能改草稿、标题或布局。重剪时旧记录按新到旧压入 data.editHistory，data.file 和 mime 继续指向最后可播放的结果，直至新版通过文件校验。每版独立保留文件与审片记录。无文件时禁止将剪辑卡当作视频来源，严禁沿输入反向继承原片。重开只查原号，删除后不自动复活。
 
 兼容旧版 type=text 且 data.edit.id 等于节点 id 的只读记录，沿 output 定位原独立视频。旧版在途任务按原布局恢复，不要求迁移已有画布。
 
-review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end、overlap、reason，统一为 24 fps 时间线上的源帧号，左闭右开。每段长度须大于入叠和出叠总和，最后 overlap 为零。revisions 按顺序逐版记录 sha256、issues、action、watched、listened。最后一项须对应交付文件。宿主保留每版完整剪辑表、源时间基、各接点视觉和声音证据，节点只存必要摘要。状态为 running、failed、sample、done。旧备份无新字段仍可打开。
+review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end、overlap、reason，统一为 24 fps 时间线上的源帧号，左闭右开。静图 start=0，end 为展示帧数。静态粗剪须按来源顺序各出现一次，overlap 全为零。每段长度须大于入叠和出叠总和，最后 overlap 为零。revisions 按顺序逐版记录 sha256、issues、action、watched、listened。最后一项须对应交付文件。reason 简记证据、取舍和备选，action 简记核算、处理和实看实听范围，issues 列时码、问题、影响。无法实看或实听分别记 false，静音片 listened=false。宿主保留每版完整剪辑表、源时间基、各接点视觉和声音证据，节点只存必要摘要。状态为 running、failed、sample、done。旧备份无新字段仍可打开。
 
 ## 关联表
 

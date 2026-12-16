@@ -8,6 +8,7 @@ import { getLang, t, tn } from './i18n';
 import { Icon, Sheet, Select, readLocal } from './ui';
 import type { Asset, FileRow, Project, ScriptElement } from '../shared/model';
 import { WritingRail, writingRef, type WritingRef } from './WritingRail';
+import { editLabels, editTemplates, type EditTemplate } from '../shared/editing';
 import type { TemplateTarget } from './TemplateButton';
 import { creationTemplate, templateCatalog, templatePath, readBuiltin, templatePreview, templateGuidance, type CreationTemplate } from '../shared/creationTemplates';
 import catalog from '../templates/index.json';
@@ -54,7 +55,12 @@ function personal() {
   });
 }
 
-export default function TemplateLibrary({ projectId, scene, draft, assets, assetIds, close, onApply }: TemplateTarget & { close: () => void }) {
+const editHints:Record<EditTemplate,string>={
+  still:'按镜序看分镜节奏', narrative:'跟随动作和人物反应', trailer:'制造悬念，保留谜底',
+  rhythmic:'对齐动作和声音重拍', montage:'用画面呼应传递情绪', condensed:'删去重复，保留原意',
+};
+
+export default function TemplateLibrary({ onEdit, canvasEdit, projectId, scene, draft, assets, assetIds, close, onApply }: TemplateTarget & { close: () => void }) {
   const [mine, setMine] = useState(personal);
   const [selected, select] = useState<CreationTemplate>();
   const [pid, setPid] = useState(projectId ?? '');
@@ -78,6 +84,15 @@ export default function TemplateLibrary({ projectId, scene, draft, assets, asset
   const groups = [...Object.entries(categories).map(([key, title]) => ({
     title: t(title), templates: builtins.filter(x => x.category === key),
   })), { title: t('我的模板'), templates: mine }];
+
+  const edits = onEdit && <section className="ct-edits">
+    <div className="sub">{t('剪辑与预演')} · {t(canvasEdit?'新建剪辑节点':'填入对话')}</div>
+    <div className="ct-grid">{editTemplates.map(key=>
+      <button key={key} data-edit={key} onClick={()=>{ close(); onEdit(key); }}>
+        <b>{t(editLabels[key])}</b>
+        <span className="sub">{t(editHints[key])}</span>
+      </button>)}</div>
+  </section>;
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -126,6 +141,7 @@ export default function TemplateLibrary({ projectId, scene, draft, assets, asset
     </div>
     <fieldset className="ct-library" disabled={busy}>
       {(error || projects.error) && <div role="alert">{error || projects.error}</div>}
+      {!selected && canvasEdit && edits}
       {!projectId && <Select label={t('选择项目')} value={pid} options={[[ '', t('选择项目') ],
         ...(projects.data ?? []).map(p => [p.id, p.title] as [string,string])]}
         onChange={v => { if (pid) { setText(initial); setRefs([]); } setPid(v); setError(''); }} />}
@@ -171,7 +187,7 @@ export default function TemplateLibrary({ projectId, scene, draft, assets, asset
               <span className="sub">{item.example.aspect} · {tn('{n} 镜', shots.length)} · {shots.reduce((s,x) => s+x.duration,0)}s</span>
             </button>;
           })}</div>
-        </section>)}</div>
+        </section>)}{!canvasEdit&&edits}</div>
         <label className="btn ct-file">{t('导入模板')}
           <input type="file" accept=".json,application/json" aria-label={t('导入模板')} onChange={e => {
             const file = e.target.files?.[0]; e.target.value = '';

@@ -12,18 +12,18 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
-test('交接文档、编号、145 张图与离线报告逐项一致', () => {
+test('交接文档、编号、153 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
-  for (const name of ['MUSE.md','tools/install-plan.mjs','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
+  for (const name of ['MUSE.md','tools/install-plan.mjs','prototype/templates/content/documentary.json','prototype/shared/agentDirection.ts','prototype/shared/creationTemplates.ts','prototype/server/ai.ts','docs/agent/direction.md','version.json','skills/musepot-editor/SKILL.md','skills/musepot-editor/strategies/trailer.md','IMPLEMENTATION-PRINCIPLES.md','UPGRADE.md','CHANGELOG.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md','visual-spec/VISUAL-SPEC.md','visual-spec/assets/musepot-logo-grid.json','visual-spec/assets/musepot-mascot-grid.json','visual-spec/assets/pixel-icons-grid.json'])
     assert.ok(bundle.stdout.includes(readFileSync(join(root, name), 'utf8').trim()));
   const production = readFileSync(join(root, 'docs/generation-api.md'), 'utf8').split('## 本机 Webhook 接口')[0].trim();
   assert.ok(bundle.stdout.includes(production));
   assert.match(bundle.stdout, /交互与后台对照/);
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
-  assert.equal(report.checks.length, 239);
+  assert.equal(report.checks.length, 247);
   assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
   assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
@@ -44,7 +44,7 @@ test('交接文档、编号、145 张图与离线报告逐项一致', () => {
   assert.ok(report.checks.some(row => row.id === 'T15'));
   assert.ok(report.checks.some(row => row.id === 'T17'));
   assert.ok(report.checks.some(row => row.id === 'T18'));
-  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 145);
+  assert.equal(report.checks.filter(row => row.id.endsWith('.png')).length, 153);
   assert.ok(report.checks.every(row => row.status === '未测'));
   assert.ok(bundle.stdout.includes(report.checks.map(row => row.id).join('\n')));
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
@@ -53,7 +53,24 @@ test('交接文档、编号、145 张图与离线报告逐项一致', () => {
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
-  assert.equal(byId.size,90);
+  const wiring=readFileSync(join(root,'docs/generation-api.md'),'utf8').split('### 宿主能力')[0];
+  const prompt=readFileSync(join(root,'docs/zero-history.txt'),'utf8');
+  assert.match(prompt,/必须|安装要接通/);
+  assert.match(prompt,/真实调用前截停/);
+  assert.match(prompt,/--installation MUSE-REPORT.json/);
+  assert.equal(Object.keys(report.services).length,13);
+  for(const [id,service] of Object.entries(report.services)){
+    assert.ok(wiring.includes('`'+id+'`'),id);
+    assert.ok(byId.has(service.feature),id);
+    assert.equal(service.status,'待核对');
+    assert.equal(service.production,'未测');
+    assert.equal(service.dispatchCount,null);
+  }
+  assert.equal(byId.size,92);
+  assert.deepEqual(JSON.parse(run('--feature','MP-091').stdout).backendCases,['B10']);
+  assert.deepEqual(JSON.parse(run('--feature','MP-092').stdout).backendCases,['B10']);
+  assert.ok(byId.get('MP-092').checks.includes('en/mobile/edit-templates.png'));
+  assert.ok(byId.get('MP-091').checks.includes('en/mobile/still-cut.png'));
   assert.equal(byId.size,report.features.length);
   assert.deepEqual(new Set(report.features.flatMap(f => f.checks)),new Set(report.checks.map(r => r.id)));
   const link = JSON.parse(run('--feature','MP-019').stdout);
@@ -65,7 +82,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(byId.get('MP-090').checks,['F1','T15','desktop/about.png','mobile/about.png','en/desktop/about.png','en/mobile/about.png']);
   assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
   assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
-  assert.deepEqual([...byId.keys()].sort(),Array.from({length:90},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:92},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
   assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
   assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
   assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
@@ -98,7 +115,11 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   writeFileSync(proof,JSON.stringify(frontend));
   fixture.frontend.received=true;
   fixture.frontend.verified=true;
-  for (const row of fixture.features) Object.assign(row,{implementation:'fixture/'+row.id,readback:'result/'+row.id});
+  for(const [id,row] of Object.entries(fixture.services))Object.assign(row,{
+    status:'已接通',build:fixture.build,handler:'route/'+id,binding:'sdk.'+id,evidence:'trace/'+id,
+    beforeDispatch:true,dispatchCount:0,production:'通过',approval:'approval/'+id,liveEvidence:'live/'+id
+  });
+  fixture.features.forEach((row,i)=>Object.assign(row,{implementation:'fixture/route-'+i,readback:'result/run-'+i}));
   for (const r of fixture.rounds) Object.assign(r, { build: 'fixture', records: '0 → 0', evidence: 'round/' + r.round, next: 'fixture', repoSync: '按原规格' });
   fixture.progress = ['0', '1.1', '1.2', '1.3', '2', '3.1', '3.2', '3.3', '3.4', '4'].map((step, i) => ({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
     step, item: '阶段结论', result: '通过', evidence: 'progress/' + step, counts: '0 → 0', next: '继续' }));
@@ -124,7 +145,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (row.id === 'T18') Object.assign(row, { confirmCount: 2, dispatchCount: 2, rulesVerified: true, cancelVerified: true, repeatVerified: true, filmApplyVerified: true });
     if ('phoneVerified' in row) row.phoneVerified = true;
     if (row.samplesMs) row.samplesMs = Array(20).fill(row.id === 'P1' ? 50 : 100);
-    if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,nodeFirstVerified:true,inPlaceVerified:true,originalsPreserved:true,generations:0});
+    if(row.id==='F10')Object.assign(row,{canvasVerified:true,agentVerified:true,nodeFirstVerified:true,strategiesVerified:true,stillCutVerified:true,mixedMediaVerified:true,inPlaceVerified:true,originalsPreserved:true,generations:0});
     if(row.id==='F14')Object.assign(row,{quickCreateVerified:true,renameVerified:true,scopeVerified:true,libraryVerified:true,dispatchCount:0});
     if(row.id==='F18')Object.assign(row,{formatVerified:true,reportVerified:true,restoreVerified:true,isolationVerified:true,dispatchCount:0});
     if(row.id==='F17')Object.assign(row,{defaultsVerified:true,trackingVerified:true,controlsVerified:true,isolationVerified:true,dispatchCount:0});
@@ -156,6 +177,56 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     assert.equal(result.status, expected, result.stdout + result.stderr);
   }
   verify(0);
+  const install=structuredClone(fixture);
+  for(const service of Object.values(install.services))
+    Object.assign(service,{production:'未测',approval:'',liveEvidence:''});
+  const realChecks=['T10-image','T10-video','T16','T17','T18','F10','F11','F12'];
+  install.checks=JSON.parse(template).checks.map((blank,i)=>realChecks.includes(blank.id)
+    ? {...blank,environment:'隔离副本',observed:'调用前截停 '+blank.id,evidence:'dry/'+blank.id,followUp:'未获真实试用授权'} : install.checks[i]);
+  writeFileSync(file,JSON.stringify(install));
+  assert.equal(run(file).status,2);
+  const setup=run('--installation',file);
+  assert.equal(setup.status,0,setup.stderr);
+  assert.match(setup.stdout,/生产未测/);
+  for(const [change,code] of [
+    [r=>{r.services.write.production='通过';},1],
+    [r=>{r.checks.find(c=>c.id==='F10').evidence='';},2],
+    [r=>{r.checks.find(c=>c.id==='T17').observed='';},2],
+    [r=>{r.checks.find(c=>c.id==='T16').environment='';},2],
+    [r=>{r.checks.find(c=>c.id==='T18').followUp='待验证';},1],
+    [r=>{r.checks.find(c=>c.id==='T10-image').dispatchCount=1;},1],
+    [r=>{r.checks.find(c=>c.id==='T1').status='未测';r.checks.find(c=>c.id==='T1').followUp='无证据';},2],
+    [r=>{r.services.editing.binding='501';},1]
+  ]){
+    const copy=structuredClone(install);
+    change(copy);
+    writeFileSync(file,JSON.stringify(copy));
+    assert.equal(run('--installation',file).status,code);
+  }
+  verify(1,r=>{delete r.services;});
+  verify(1,r=>{delete r.services.dictation;});
+  verify(1,r=>{r.services.fake=r.services.image;});
+  for(const delta of [{status:'待核对'},{status:'未实现'},{build:'old'},{handler:''},{binding:'501'},
+    {binding:'mock'},{beforeDispatch:false},{dispatchCount:null},{dispatchCount:1},{blocked:'固定 501'},
+    {evidence:'trace/video'},{liveEvidence:'trace/image'},{approval:''},{production:'未测',approval:'',liveEvidence:''}])
+    verify(1,r=>Object.assign(r.services.image,delta));
+  verify(2,r=>Object.assign(r.services.write,{production:'未测',approval:'',liveEvidence:''}));
+  function limited(r,status){
+    Object.assign(r.services.dictation,{status,binding:'',handler:'',beforeDispatch:false,blocked:'无流式接口',
+      next:'核实流式支持',production:'未测',approval:'',liveEvidence:''});
+    r.features.find(f=>f.id==='MP-026').blocked='流式语音不可用';
+    r.progress.find(e=>e.step==='2').result='平台受限';
+    r.progress.at(-1).result='平台受限';
+  }
+  for(const status of ['未实现','缺少权限','平台受限'])verify(2,r=>limited(r,status));
+  verify(1,r=>{limited(r,'平台受限');r.services.dictation.evidence='';});
+  verify(1,r=>{limited(r,'平台受限');r.progress.at(-1).result='通过';});
+  verify(2,r=>{limited(r,'平台受限');r.progress.at(-1).result='通过';
+    r.partialApproval={build:r.build,target:r.target,evidence:'private/decision'};});
+  verify(1,r=>{limited(r,'平台受限');r.progress.at(-1).result='通过';
+    r.partialApproval={build:'old',target:r.target,evidence:'private/decision'};});
+  verify(1,r=>{limited(r,'未实现');r.features.find(f=>f.id==='MP-026').blocked='';});
+  verify(1,r=>{for(const f of r.features.slice(0,2))f.implementation=f.id+' '+f.name+' original frontend mounted';});
   verify(1,r=>{delete r.frontend;});
   verify(1,r=>{r.frontend.received=false;});
   verify(2,r=>{r.frontend.verified=false;r.frontend.blocked='生效版待核对';r.progress.at(-1).result='未测';});
@@ -229,7 +300,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     ['F15','fieldsVerified',false],['F15','layoutVerified',false],['F15','dispatchCount',1],
     ['F13','previewVerified',false],['F13','originalVerified',false],['F13','dedupVerified',false],['F13','dispatchCount',1],
     ['F12','nativeAnalysisVerified',false],['F12','modesVerified',false],['F12','isolationVerified',false],['F12','snapshotVerified',false],['F12','dispatchCount',1],
-    ['F10','nodeFirstVerified',false],['F10','inPlaceVerified',false],['F10','generations',1],['F10','agentVerified',false],['F11','recutVerified',false],['F11','revisionEvidence',''],
+    ['F10','strategiesVerified',false],['F10','stillCutVerified',false],['F10','mixedMediaVerified',false],['F10','nodeFirstVerified',false],['F10','inPlaceVerified',false],['F10','generations',1],['F10','agentVerified',false],['F11','recutVerified',false],['F11','revisionEvidence',''],
     ['F9','catalogVerified',false],['F9','coverVerified',false],['F9','sharedFilesIntact',false],['F9','controlsVerified',false],
     ['P7','nodeCount',49],['P7','originalRequests',1],['P8','phoneVerified',false],['U2','rollbackVerified',false]])
     verify(1,(_,row)=>{row(id)[key]=value;});

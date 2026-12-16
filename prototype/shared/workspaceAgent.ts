@@ -1,3 +1,4 @@
+import { editTemplates } from './editing.ts';
 import { z } from 'zod';
 import { validDirection } from './direction.ts';
 
@@ -34,8 +35,8 @@ export const Plan = z.discriminatedUnion('kind',[
   })).min(1).max(12)}),
   z.strictObject({kind:z.literal('connect'), from:id, to:id}),
   z.strictObject({kind:z.literal('disconnect'), edge:id}),
-  z.strictObject({kind:z.literal('roughCut'), title, prompt:brief,
-    seconds:z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable()})
+  z.strictObject({kind:z.literal('roughCut'), title, prompt:z.string().trim().max(2000), template:z.enum(editTemplates).optional(),
+    seconds:z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable()}).refine(p=>!!p.template||!!p.prompt)
 ]);
 export type AgentPlan = z.infer<typeof Plan>;
 export type Preview = {plan:AgentPlan; labels:Record<string,string>; skipped?:number; order?:string[]; sourceVersion?:string; token:string;

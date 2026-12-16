@@ -3,7 +3,8 @@ import type { Ref, Spec } from './studio.ts';
 import { GEN_MODES } from './labels.ts';
 
 // 剪辑逐条保留显式连线，缺失或重复的素材也必须能在输入栏移除。
-export function editInputs(id:string,edges:CanvasEdge[],byId:Map<string,CanvasNode>,media:MediaIndex){
+export function editInputs(id:string,edges:CanvasEdge[],byId:Map<string,CanvasNode>,media:MediaIndex,hash?:(file:string)=>string|undefined){
+  const seen=new Set<string>();
   const incoming=edges.filter(e=>e.to_id===id&&byId.has(e.from_id)).sort((a,b)=>a.ord-b.ord);
   const sources:{node:string;file:string}[]=[],notes:{node:string;text:string}[]=[];
   const refs:Ref[]=incoming.map(e=>{
@@ -11,20 +12,24 @@ export function editInputs(id:string,edges:CanvasEdge[],byId:Map<string,CanvasNo
     const base={name:n.title,sourceId:n.id};
     if(n.type==='text'&&!n.data.edit){
       const text=n.data.text??'';
-      notes.push({node:n.id,text});
-      return {...base,text,use:'文字参考',missing:!text.trim()};
+      if(text.trim())notes.push({node:n.id,text});
+      return {...base,text,use:'文字参考'};
     }
     const m=media.available.get(n.id);
-    const missing=m?.type!=='video'||m.missing;
-    if(!missing)sources.push({node:n.id,file:m!.file});
-    return {...base,file:m?.file,poster:m?.poster,media:'video',use:'视频参考',missing};
+    const missing=!m||m.missing;
+    if(m&&!missing){
+      const key=hash?.(m.file)??m.fileHash??m.file;
+      if(!seen.has(key))sources.push({node:n.id,file:m.file});
+      seen.add(key);
+    }
+    const type=m?.type??(n.type==='image'?'image':'video');
+    return {...base,file:m?.file,poster:m?.poster,media:type,use:type==='image'?'图片参考':'视频参考',missing};
   });
-  const invalid=refs.some(r=>r.missing)||new Set(sources.map(s=>s.file)).size!==sources.length;
-  return {incoming,refs,sources,notes,invalid};
+  return {incoming,refs,sources,notes,invalid:refs.some(r=>r.missing)};
 }
 
 export type Media = {
-  type:'image'|'video'; file:string; poster?:string; take?:string;
+  type:'image'|'video'; file:string; fileHash?:string; poster?:string; take?:string;
   seconds?:number; aspect?:string; frame?:number; missing?:boolean;
 };
 
@@ -42,7 +47,7 @@ export function canvasMedia(nodes:CanvasNode[],edges:CanvasEdge[],takes:Take[],s
   const results=new Map<string,Media>();
   for(const t of takes) {
     if(t.status!=='done'||!t.file)continue;
-    const value:Media={type:t.spec.video?'video':'image',file:t.file,poster:t.poster,take:t.id,missing:t.fileMissing,
+    const value:Media={type:t.spec.video?'video':'image',file:t.file,fileHash:t.fileHash,poster:t.poster,take:t.id,missing:t.fileMissing,
       seconds:t.spec.seconds,aspect:t.spec.aspect,frame:t.spec.frame};
     files.set(t.file,value);
     if(chosen.has(t.id))results.set('shot:'+t.shot_id,value);
@@ -51,7 +56,7 @@ export function canvasMedia(nodes:CanvasNode[],edges:CanvasEdge[],takes:Take[],s
   for(const n of nodes) {
     const file=n.data.file;
     const type=n.data.mime?.startsWith('video/')||(!n.data.mime&&n.type==='video')?'video':'image';
-    const original:Media|undefined=file?(files.get(file)??{type,file,missing:n.fileMissing,poster:type==='image'?file:n.data.reference?.poster}):undefined;
+    const original:Media|undefined=file?(files.get(file)??{type,file,fileHash:n.fileHash,missing:n.fileMissing,poster:type==='image'?file:n.data.reference?.poster}):undefined;
     const output=results.get(n.id)??original??results.get(n.origin_key||'');
     if(output&&n.type!=='text')available.set(n.id,output);
   }
@@ -208,7 +213,7 @@ export function connectionKind(from:string,to:string,edges:CanvasEdge[],byId:Map
   if(target.type==='edit'){
     if(source.type==='text'){
       if(source.data.edit)return;
-    }else if(item?.type!=='video'||item.missing)return;
+    }else if(!item||item.missing)return;
   }
   const inputs=edges.filter(e=>e.to_id===to);
   if(inputs.some(e=>e.from_id===from))return;

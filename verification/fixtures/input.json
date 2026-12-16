@@ -28,7 +28,12 @@
         "overlap": 0
       }
     ],
-    "targetFrames": 44
+    "targetFrames": 44,
+    "templates": ["still", "narrative", "trailer", "rhythmic", "montage", "condensed", "unknown", ["still", "trailer"]],
+    "stillCuts": [
+      {"node":"A","start":0,"end":18,"overlap":0},
+      {"node":"B","start":0,"end":30,"overlap":0}
+    ]
   },
   "seconds": [
     null,

@@ -22,6 +22,7 @@ const {exportProject}=await from('projectPackage');
 const {handleCallback}=await from('gen');
 const {installHost,markInterrupted,checkInterrupted}=await from('production');
 const {checkTimeline}=await from('editing');
+const {isEditTemplate}=await import('../../prototype/shared/editing.ts');
 const {longFor}=await import('../../prototype/shared/longVideo.ts');
 const read=id=>readFileSync(join(FILES_DIR,get('files',id).path));
 const hash=id=>digest(read(id));
@@ -154,10 +155,12 @@ const actions={
     return {afterDisconnect,queries:queries.length,sameTask:queries.every(id=>id===take.id),
       versionsAdded:count('takes')-before,status:saved.status,original:hash(saved.file)};
   },
-  B10({edit:{cuts,frames,targetFrames,fps}}){
+  B10({edit:{cuts,frames,targetFrames,fps,stillCuts,templates}}){
     const lengths=new Map(Object.entries(frames));
     const verify=(items,target=targetFrames)=>checkTimeline({seconds:target/fps,sources:[...lengths.keys()].map(node=>({node}))},{cuts:items},lengths);
-    return {frames:verify(cuts),rejected:[rejected(()=>verify([{...cuts[0],end:25},cuts[1]])),
+    const still=items=>checkTimeline({template:'still',seconds:2,sources:stillCuts.map(({node})=>({node,media:'image'}))},{cuts:items},new Map());
+    return {templateAccepted:templates.map(isEditTemplate),stillFrames:still(stillCuts),stillRejected:[rejected(()=>still(stillCuts.toReversed())),rejected(()=>still([{...stillCuts[0],overlap:1},{...stillCuts[1],end:31}]))],
+      frames:verify(cuts),rejected:[rejected(()=>verify([{...cuts[0],end:25},cuts[1]])),
       rejected(()=>verify([cuts[1]],24)),rejected(()=>verify(cuts,targetFrames+1))]};
   },
   B11({seconds}){return {eligible:seconds.map(s=>longFor(s))};},

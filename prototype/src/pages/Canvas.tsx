@@ -286,7 +286,10 @@ export function CanvasPage({ id }: { id: string }) {
 
   // 侧栏 Muse 对话：选中的卡自动进输入盒；点卡名定位；上画布后播放现成的 ripple / wirePulse / spark。
   useEffect(()=>{
-    window.dispatchEvent(new CustomEvent('musepot:selection',{detail:{canvasId:id,ids:[...sel]}}));
+    const publish=()=>window.dispatchEvent(new CustomEvent('musepot:selection',{detail:{canvasId:id,ids:[...sel]}}));
+    publish();
+    window.addEventListener('musepot:read-selection',publish);
+    return ()=>window.removeEventListener('musepot:read-selection',publish);
   },[id,sel]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent('musepot:selection',{detail:{canvasId:null,ids:[]}}));},[id]);
   const museFx=useRef<{node:string;from?:string}>();
@@ -865,9 +868,9 @@ export function CanvasPage({ id }: { id: string }) {
 
   const [history,setHistory]=useState<string>();
   useEdits(nodes,id,openEdit);
-  async function openEdit({inputs,prompt='',seconds}:EditSeed,at?:{x:number;y:number}){
+  async function openEdit({inputs,prompt='',seconds,template}:EditSeed,at?:{x:number;y:number}){
     if(!await inputsSaved()||!await flushAll())return;
-    const editDraft={prompt,duration:String(seconds??''),optimize:true};
+    const editDraft={prompt,template,duration:String(seconds??''),optimize:true};
     const made=await run(addNode('edit',at,{editDraft},undefined,inputs[0]?.id,inputs));
     if(made)setEditing(true);
   }
@@ -901,8 +904,8 @@ export function CanvasPage({ id }: { id: string }) {
     return task?.status==='failed'?task:undefined;
   };
   const nodeMenu = (n: CanvasNode): MenuItem[] => [
-    ...(media.available.get(n.id)?.type==='video'?[{label:'新建剪辑节点',icon:'cut',fn:()=>openEdit({inputs:(sel.has(n.id)?[...sel]:[n.id]).filter(key=>
-      byId.get(key)?.type==='text'&&!byId.get(key)?.data.edit||media.available.get(key)?.type==='video').map(id=>({id}))})}]:[]),
+    ...(media.available.has(n.id)?[{label:'新建剪辑节点',icon:'cut',fn:()=>openEdit({inputs:(sel.has(n.id)?[...sel]:[n.id]).filter(key=>
+      byId.get(key)?.type==='text'&&!byId.get(key)?.data.edit||media.available.has(key)).map(id=>({id}))})}]:[]),
     ...(isMediaCard(n) && !n.data.sourceTaskId && !activeTask(n.id) && !generationUnavailable(n.data.mode, status?.generation) ? [{ label: '生成', icon: 'play', fn: () => runGen(n.id) }] : []),
     { label: '复制节点', icon: 'copy', fn: () => duplicate(n) },
     { label: '删除', icon: 'trash', danger: true, fn: () => removeSelected(n.id) },
@@ -1083,7 +1086,7 @@ export function CanvasPage({ id }: { id: string }) {
   }
   const linkFrom = preview ? byId.get(preview.from) : undefined;
   const dropTypes:('text'|'image'|'video')[]=!drop||!linkFrom?[]:upstream?
-    (linkFrom.type==='edit'?['text','video']:cardType(linkFrom)==='image'?['text','image']:['text','image','video']):
+    (linkFrom.type==='edit'?['text','image','video']:cardType(linkFrom)==='image'?['text','image']:['text','image','video']):
     (media.available.get(drop.from)?.type==='video'||(!media.available.has(drop.from)&&cardType(linkFrom)==='video')?['video']:['image','video']);
   const runningIdList = nodes.filter(n => activeTask(n.id)).map(n => n.id);
   const runningKey = runningIdList.join(',');
@@ -1313,7 +1316,7 @@ export function CanvasPage({ id }: { id: string }) {
             <button key={type} onClick={() => { setDrop(undefined); void run(addNode(type, drop, {}, undefined, drop.from,undefined,upstream)); }}>
               <Icon name={NODE_TYPES[type].icon} size={17} />{t(NODE_TYPES[type].label)}
             </button>)}
-          {!upstream&&(media.available.get(drop.from)?.type==='video'||byId.get(drop.from)?.type==='text'&&!byId.get(drop.from)?.data.edit)&&
+          {!upstream&&(media.available.has(drop.from)||byId.get(drop.from)?.type==='text'&&!byId.get(drop.from)?.data.edit)&&
             <button onClick={()=>openEdit({inputs:[{id:drop.from}]},drop)}><Icon name="cut"/>{t('剪辑')}</button>}
           <hr /><button onClick={() => beginLink(drop.from,true,upstream)}>{t('连接已有节点')}</button>
         </div>

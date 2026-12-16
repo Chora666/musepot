@@ -7,17 +7,13 @@ const hash = async (buffer: ArrayBuffer) => Array.from(
   new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),
   n => n.toString(16).padStart(2,'0')
 ).join('');
-function encode(bytes:Uint8Array) {
-  let data='';
-  for(let i=0;i<bytes.length;i+=8192) data+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return btoa(data);
-}
+export type Encode = (bytes: Uint8Array) => string;
 function reject(status:number, error:string) {
   return Response.json({error},{status});
 }
 const valid = (value:unknown):value is number => Number.isSafeInteger(value) && Number(value)>=0;
 
-export function createTransport(invoke:Invoke) {
+export function createTransport(invoke:Invoke, encode:Encode) {
   if(typeof invoke!=='function') throw Error('Missing private workspace action');
   let revision:number|undefined;
   let queue=Promise.resolve();
@@ -68,7 +64,7 @@ export function createTransport(invoke:Invoke) {
     if(write&&expected===undefined)return reject(409,'Reopen the workspace before saving');
     const input={method,path,expected:write?expected:undefined};
     let message:object;
-    if(body!=null&&typeof body!=='string'){
+    if(body!=null&&(typeof body!=='string'||path==='/api/import/markdown')){
       const raw=await new Response(body).blob();
       const mime=new Headers(init.headers).get('content-type')||raw.type||'application/octet-stream';
       const size=raw.size, sha=await hash(await raw.arrayBuffer());

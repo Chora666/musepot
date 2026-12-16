@@ -62,7 +62,7 @@ export function ReferencePicker({target,byId,media,refs,connect,attach,snapshot}
   const groups=new Map<string,CanvasNode[]>();
   for(const [key,item] of media.available){
     const source=byId.get(key);
-    if(!source||item.missing||key===target||(editing&&item.type!=='video'))continue;
+    if(!source||item.missing||key===target)continue;
     const group=groups.get(item.file)??[];
     group.push(source);
     groups.set(item.file,group);

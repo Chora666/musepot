@@ -23,16 +23,21 @@ export function checkTarget(c:Context,t:Target){
   }else if(t.nodeId||(!['home','projects','ideas','library'].includes(t.page)&&!c.projectId))stale();
   return t;
 }
-function sources(project_id:string){
+function sources(project_id:string,template?:import('../shared/editing.ts').EditTemplate){
   const shots=list('shots',{project_id}).sort((a,b)=>a.sort-b.sort);
+  const seen=new Set<string>();
   const items=shots.flatMap((s,i)=>{
     const take=s.chosen?get('takes',s.chosen):null;
-    if(!take||take.deleted_at||take.status!=='done'||take.shot_id!==s.id||!take.spec?.video||!fileAvailable(take.file))return [];
+    if(!take||take.deleted_at||take.status!=='done'||take.shot_id!==s.id||!fileAvailable(take.file))return [];
     const file=live(get('files',take.file));
-    if(!file.mime.startsWith('video/'))return [];
-    return [{id:s.id,title:s.title||String(i+1),file:file.id,mime:file.mime,take:take.id,version:take.updated_at}];
+    if(!file.mime.startsWith('image/')&&(template==='still'||!file.mime.startsWith('video/')))return [];
+    const key=file.sha256??file.id;
+    if(seen.has(key))return [];
+    seen.add(key);
+    return [{id:s.id,title:s.title||String(i+1),file:file.id,mime:file.mime,take:take.id,version:take.updated_at,
+      timing:template==='still'&&s.duration&&s.duration>0?s.duration:undefined}];
   });
-  if(!items.length||items.length>12||new Set(items.map(i=>i.file)).size!==items.length)stale();
+  if(!items.length||items.length>12)stale();
   return {items,skipped:shots.length-items.length};
 }
 function endpoints(c:Context,p:Extract<AgentPlan,{kind:'connect'|'disconnect'}>){
@@ -55,7 +60,11 @@ export function previewPlan(message:string,task:string|null,c:Context,plan:Agent
     if(from===to||card(c,to).type==='text'||card(c,to).data.edit)stale();
   }else if(!c.projectId)stale();
   else if(plan.kind==='roughCut'){
-    const {items,skipped}=sources(c.projectId);
+    const {items,skipped}=sources(c.projectId,plan.template);
+    if(plan.template==='still'){
+      const timings=items.filter(s=>s.timing).map(s=>s.title.slice(0,60)+' · '+s.timing+' s');
+      if(timings.length)preview.plan={...plan,prompt:plan.prompt+'\n'+(c.lang==='en'?'Storyboard timing guide':'分镜参考时长')+'\n'+timings.join('\n')};
+    }
     preview.sourceVersion=fingerprint(items);
     preview.order=items.map(s=>s.take);
     for(const s of items)labels[s.take]=s.title;
@@ -107,10 +116,10 @@ function apply(c:Context,p:Preview){
       type==='text'?{text}:type==='edit'?{editDraft:{prompt:text,duration:'',optimize:true}}:
         {prompt:text,mode:type==='image'?'t2i':'t2v'},i,inputs));
     else{
-      const {items}=sources(project_id);
+      const {items}=sources(project_id,plan.template);
       if(fingerprint(items)!==p.sourceVersion)stale();
-      const inputs=items.map(({title,file,mime},i)=>add('video',title,{file,mime,mode:'t2v'},i,[]));
-      add('edit',plan.title,{editDraft:{prompt:plan.prompt,duration:String(plan.seconds??''),optimize:true}},0,inputs,460);
+      const inputs=items.map(({title,file,mime},i)=>add(mime.startsWith('image/')?'image':'video',title,{file,mime,mode:mime.startsWith('image/')?'t2i':'t2v'},i,[]));
+      add('edit',plan.title,{editDraft:{template:plan.template,prompt:plan.prompt,duration:String(plan.seconds??''),optimize:true}},0,inputs,460);
     }
   }
   p.state='applied';

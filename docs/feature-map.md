@@ -6,6 +6,8 @@
 - **图**列写 screenshots/ 内文件名，省略扩展名。普通名称覆盖 desktop、mobile 和已有英文同名图。interactions/ 为单张过程图。无独立画面的功能标为「无」，用实测记录验证。看图步骤见 [操作剧本](simulation.md)。
 - **验收**列对应 [操作用例](../HANDOFF.md)、[自检表](../ACCEPTANCE.md) 和 [长视频规则](../skills/README.md)。按编号记录当前版本的操作、结果和证据。复用检查时分别说明关联功能，不能用一张截图证明数据已保存或任务已执行。数据归属查 [数据模型](data-model.md)，委托与返回查 [生产服务](generation-api.md)。
 
+安装必须接通可用服务，验收止于真实调用之前。第 0 轮把 [服务接线表](generation-api.md#安装接线与零派发验收) 交给构建器。第 2 轮核对 MP-026、035、037，第 3 轮核对 MP-048、049、057、063、068、085、088，第 4 轮按 MP-070 对照同一生效构建的 services、功能回读和生产检查。只挂载界面、固定返回 501 或本地匹配均不证明模型已接通。
+
 ## 创作与交接核查
 
 原「Muse 交接待核清单」已并入本版功能行。下表从原型检查定位到宿主复验。界面截图、隔离后台回执和目标空间结果分别记录。空白报告不预填通过。
@@ -31,7 +33,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
 | MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md docs/space-install.md prototype/space/entry.tsx | server/production.ts#features tools/space-source.mjs | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
-| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html | prototype/install/progress.mjs | 工作台烹饪中，优先使用本次交流语言，双语等待提示随状态切换，只读展示十步账本，生效后撤下 | 缺语言按设备首选回退，断网隐藏等待提示且不加分，无法提前展示时在同一私人旁聊回报 | install | I1 L1 |
+| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html prototype/space/entry.tsx | prototype/install/progress.mjs prototype/install/view.mjs | 首装各入口只读展示同一十步进度及烹饪动画，按交流语言显示，宿主核验交付后才加载工作台 | 返工、断线、状态缺失或版本不符不放行，无法提前展示时在同一私人旁聊回报 | install | I1 L1 |
 | MP-089 | 0 | 安装加速与正常安装回退 | prototype/install/index.html | tools/install-plan.mjs verification/scripts/sidechat.py | 私人旁聊核实能力后分工准备，主代理验收回执，唯一构建者按原十步写入 | 缺能力直接正常安装，异常停用加速并按原账本续做，回读与验收不减项 | install | I1 L1 |
 | MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本，核对构建器收件、原件摘要、实际入口及生效证据 | 不得混版、照摘要重写或用重复回执代替验收 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
@@ -39,7 +41,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-005 | 1.1 | 自动保存与断点恢复 | src/drafts.tsx src/resume.ts | server/recovery.ts server/db.ts | 草稿和最后位置按对象保存，重开可接续 | 断网、拒写或冲突保留未确认稿 | 无 | T1 S2 P4 |
 | MP-006 | 1.2 | 冷启动、热启动与重试 | src/Startup.tsx | src/api.ts | 普通慢启动显示「烹饪中…」或「Cooking…」，画布恢复保留具体说明，分开记录宿主和工作台耗时，缓存命中后可操作 | 超时可重试，尊重减少动效 | startup | L1 L2 L3 |
 | MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts src/transport.ts prototype/space/entry.tsx server/index.ts#previews | 按内容宽度重排，标题下先显示继续创作横幅，只用最后打开的项目，手机单图，平板与电脑按宽度拼图，恢复上次位置 | 缺图保留接续，不跨项目，不预载视频，旋转、后退不白屏 | home home-agent | F1 T8 V1 V2 P1 P2 F23 |
-| MP-090 | 1.2 | 关于 MusePot | src/App.tsx src/pages/Home.tsx | src/ui.tsx#Sheet LICENSE version.json | 左栏底部「关于」，收起为信息图标，手机工作台页尾进入。版本号与 Git 标签一致，查看作者、MIT 和 GitHub | 仅主动打开外链，关闭保留原页与草稿，无需联网查看署名 | about | F1 T15 |
+| MP-090 | 1.2 | 关于 MusePot | src/App.tsx src/pages/Home.tsx | src/ui.tsx#Sheet LICENSE version.json | 左栏底部「关于」，收起为信息图标，手机工作台页尾进入。版本号与 Git 标签、交接包文件名一致，查看作者、MIT 和 GitHub | 仅主动打开外链，关闭保留原页与草稿，无需联网查看署名 | about | F1 T15 |
 | MP-008 | 1.2 | 双主题和通用控件 | src/musepot.css src/MusePot.tsx | src/MusePotEngine.ts | 主题、焦点、下拉菜单、触控热区一致 | 不支持定制菜单时保留原生选择 | darkroom home library-detail | V4 F9 |
 | MP-009 | 1.2 | 界面语言与正式文案 | src/i18n.ts | shared/i18n-en.ts | 参考编号、用途和生成方式随界面语言显示，提交保留原编号，自动提示标签按描述语言生成 | 检查英文溢出、确认与重编、结果详情及旧内部标记 | home shots canvas composer confirm video-preview | V5 T15 |
 | MP-074 | 1.2 | 全局快捷键与搜索 | src/App.tsx | src/drafts.tsx src/ui-store.ts | 快捷键进入搜索、速记、侧栏或执行保存与撤销 | 输入中和模态框内不误触 | home ideas | F1 T8 S2 |
@@ -92,11 +94,11 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-038 | 2 | 指定关联 | src/Studio.tsx | server/associations.ts#currentReferences server/studio.ts#render | 手选分镜并分配用途，跟随或固定版本 | 切换模式和确认页临时移除不改原关联 | interactions/context confirm | F12 T9 |
 | MP-078 | 2 | 独立创作 | src/Studio.tsx | server/associations.ts | 只保留本镜与主动附件，不自动带入背景 | 切回指定关联时原选择还在 | interactions/context | F12 |
 | MP-039 | 2 | 素材列表与筛选 | src/pages/Library.tsx | server/index.ts | 按媒体形式、用途和检索词组合查询 | 空库不混入样本，项目范围可复核 | library-empty library | F9 F14 F25 |
-| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx src/Media.tsx | server/files.ts prototype/space/bridge.ts | 添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
+| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx src/Media.tsx | server/files.ts prototype/space/bridge.ts | 空间上传按块用宿主 SDK 编码，添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
 | MP-041 | 2 | 画布和分镜预览入库 | src/SaveReference.tsx src/Takes.tsx | server/files.ts#saveReference | 将选定版本原件存为参考，复用文件 | 并发点按不重复，不可读时不报成功 | library-saved video-preview | F13 |
 | MP-042 | 2 | 回收站与恢复 | src/pages/DataPanel.tsx | server/recovery.ts#recycle server/recovery.ts#recover | 保留删除状态及关联，按对象恢复 | 恢复不串项目，检查孤儿引用 | 无 | S3 |
 | MP-043 | 2 | 整库备份与导入 | src/pages/DataPanel.tsx | server/archive.ts server/io.ts | 在隔离库核对 JSON、ZIP、附件及合并 | 坏包或冲突不覆盖原数据 | 无 | S3 U2 |
-| MP-044 | 2 | Markdown 导入与导出 | src/pages/DataPanel.tsx src/pages/Project.tsx | server/io.ts#importMarkdownIdeas server/io.ts#projectMarkdown | 导入灵感，导出含最新修改的原稿 | 核对中文与空字段，原内容保留 | story | S3 |
+| MP-044 | 2 | Markdown 导入与导出 | src/pages/DataPanel.tsx src/pages/Project.tsx | server/io.ts#importMarkdownIdeas server/io.ts#projectMarkdown prototype/space/bridge.ts | 按 UTF-8 原文导入灵感，导出含最新修改的原稿 | 核对中文与空字段，原内容保留 | story | S3 |
 | MP-045 | 2 | 单片工作流交接 ZIP | src/pages/Projects.tsx src/pages/Project.tsx | server/projectPackage.ts#exportProject | 项目菜单导出快照、图关系、历史、原件及校验清单 | 缺件明示，另目录解压，不含其他项目 | project-export | F16 |
 | MP-082 | 2 | 导入项目交接包 | src/pages/Projects.tsx src/pages/ProjectImport.tsx | server/projectImport.ts docs/project-package.md | 新项目中选择 ZIP，核对 v2 全包，确认后另建项目 | 旧包、损坏、越界引用拒绝，展示并下载校验报告，取消无写入 | project-import project-import-error | F18 |
 
@@ -132,11 +134,13 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-088 | 3.4 | Agent 会话列表、记忆与原文检索 | src/Muse.tsx | server/chatMemory.ts server/chat.ts server/workspaceAgent.ts | 会话内按项目隔离，摘要版本与覆盖点随消息保存，关键词按需查原文 | T17 内另跑 Agent T01–T05，摘要失败保留旧版，跨会话不串写 | agent-history | T17 |
 | MP-064 | 3.4 | 侧栏采用到画布 | src/Muse.tsx | server/chat.ts#apply server/chat.ts#unapply | 采用一次添加对应节点和有向边 | 重复采用不复制，一步撤销 | muse | T17 T14 |
 | MP-065 | 3.4 | 侧栏生成与成片采用 | src/MuseGen.tsx | server/chat.ts#confirm server/chat.ts#cancel server/chat.ts#applyTake | 确认模式、时长和参考后委托，结果回到原对话 | 取消不派发，重复确认查原任务 | muse-gen | T18 LV2 LV20 |
-| MP-066 | 3.4 | 新建剪辑节点并连接素材 | src/Editing.tsx src/pages/Canvas.tsx | server/inputs.ts server/editing.ts#startEdit | 先建卡，接视频和文字，卡下编辑要求、排序 | 断开可撤销，原片不可读时不执行 | editing | F10 T14 |
-| MP-067 | 3.4 | 侧栏提出剪辑草稿 | src/Muse.tsx src/Editing.tsx | server/chat.ts server/editing.ts | 要求和输入连线落到同一张剪辑卡 | 确认前只建草稿，不派发生成 | editing muse | F10 |
+| MP-066 | 3.4 | 新建剪辑节点并连接素材 | src/Editing.tsx src/pages/Canvas.tsx | server/inputs.ts server/editing.ts#startEdit | 接图片、视频和文字，排序，正文可代替卡下要求 | 断开可撤销，原片不可读时不执行 | editing | F10 T14 |
+| MP-067 | 3.4 | 侧栏提出剪辑草稿 | src/Muse.tsx src/Editing.tsx | server/chat.ts server/editing.ts | 图文、视频与模板落到同一张剪辑卡 | 确认前只建草稿，不派发生成 | editing muse | F10 |
 | MP-068 | 3.4 | 智能剪辑、审看与返剪 | src/Editing.tsx | skills/musepot-editor/SKILL.md server/editing.ts#checkEdit server/editing.ts#checkTimeline | 根据获准画面执行，输出同卡新版本，记录来源和剪辑过程 | 关页可追溯，失败保留旧版，不调用生成 | editing | F10 F11 |
+| MP-091 | 3.4 | 静态粗剪模板 | src/Editing.tsx src/Muse.tsx | shared/editing.ts server/editing.ts#checkTimeline skills/musepot-editor/SKILL.md | 纯图片按序静帧硬切，可按文字安排节奏，核对净帧后原卡回写 | 混合视频时提示切换普通剪辑，不自动生成 | still-cut | F10 F11 T17 |
+| MP-092 | 3.4 | 剪辑与预演 | src/TemplateLibrary.tsx src/Muse.tsx src/Editing.tsx | shared/editing.ts server/editing.ts#directive skills/musepot-editor/SKILL.md | Agent 模板库与剪辑卡共用六种策略，按交付目标选主策略，区分纪实和剧情，确认仅附一份策略，实播不足只交样片 | 未知策略或摘要不符停止，普通剪辑不附策略，不生成 | edit-templates still-cut | F10 F11 F24 T17 |
 | MP-069 | 4 | 画布性能与压力复测 | src/pages/Canvas.tsx | PERFORMANCE.md | 记录真机 50 和 100 节点下帧率、读取与写入 | 超标记录降级及数据完整性，不以桌面代测 | canvas | P7 P8 |
-| MP-070 | 4 | 私有入口与上手指引 | UPGRADE.md | ACCEPTANCE.md | 重开生效入口，交付已核范围和限制 | 不用构建器预览代替实际入口 | home | I3 S5 |
+| MP-070 | 4 | 私有入口与上手指引 | UPGRADE.md | ACCEPTANCE.md | 重开生效入口，分别交付服务接线、零派发证据、生产验证范围和限制 | 生产未测仍需附调用前检查证据，不用构建器预览代替实际入口 | home | I3 S5 |
 | MP-071 | 4 | 手动检查更新与可选提醒 | UPGRADE.md | tools/check-update.mjs | 仅比较可信版本，自动检查需明确同意和可撤回回执 | 未授权关闭，损坏版本不覆盖 | 无 | I4 U1 |
 | MP-072 | 4 | 可选一次回访 | UPGRADE.md | ACCEPTANCE.md | 获准后核对一次回执和取消方式 | 未同意不调度，不重复追问 | 无 | I5 |
 | MP-073 | 4 | 原地升级与恢复 | UPGRADE.md | server/archive.ts server/recovery.ts | 隔离恢复后核对旧数据、附件、未结任务与引用 | 失败回退，界面回退不能代替数据恢复 | 无 | U2 S3 |

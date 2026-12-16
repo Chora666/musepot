@@ -55,7 +55,7 @@ id 为 B01 或 B07。按解码字节计算摘要，片长与导入相同，末�
 | B06 | assets、files 全库可见数，references 引用这份原件的参考素材数，sameAsset 两次返回同一 ID，original 入库后文件原件 SHA-256 |
 | B08 | beforeSuccess 迟到回执后的结果数，results 该任务的结果节点数，edges 对应输出边数，status 规范为 succeeded 或 failed，original 最终结果原件 SHA-256 |
 | B09 | afterDisconnect 首次查询断网后版本状态，queries 实际原任务查询次数，sameTask 是否始终查询同一 ID，versionsAdded 相对放入预置任务前的版本增量，status 最终版本状态，original 原件 SHA-256。使用 running、done、failed |
-| B10 | frames 为半开区间 end 减 start 再扣与下一段重叠的总帧数，按整数帧核算。rejected 依次为首段 end 改为 25、只留第二段而仍要求两源且目标改为 24 帧、原单目标改为 45 帧的拒绝结果 |
+| B10 | templateAccepted 按 edit.templates 逐项读回单选校验，六个有效字符串通过，未知值、数组拒绝。只核对输入，完整规则组合另验 F10。frames 为半开区间 end 减 start 再扣与下一段重叠的总帧数，按整数帧核算。rejected 依次为首段 end 改为 25、只留第二段而仍要求两源且目标改为 24 帧、原单目标改为 45 帧的拒绝结果。stillFrames 用 stillCuts 的两张图按序静态粗剪 2 秒，stillRejected 依次测试倒序、首图 overlap 改为 1 且次图 end 改为 31，净帧仍为 48 也要拒绝 |
 | B11 | eligible 为 seconds 数组每项能否开启智能长视频的布尔值。本项只核时长门槛，自动规划与固定时长委托另验 LV20 |
 | B12 | ready 为有效双语模板总数，revision 为选中版本。previewOnly 表示预览和取消后均无写入。added 依次为剧本行、镜头、节点增量。matched 核对采纳的原文和画面，seconds 回读镜头时长 |
 | B13 | imageMatches 比对读出的图片与 A 原始文件。rejected 依次为旧版本、无读图能力、引用镜 01 错件的拒绝结果 |

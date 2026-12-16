@@ -15,6 +15,7 @@ import { voiceParts, keepPart, removeParts } from './dictation';
 import type { Asset, Canvas, CanvasNode, ChatMessage, ChatMode, ChatRef, Conversation, Project } from '../shared/model';
 import { askEdit } from './Editing';
 import { GenCards, ModeChip } from './MuseGen';
+import { editLabels } from '../shared/editing';
 import { TemplateButton } from './TemplateButton';
 import { DraftAssistant } from './ai';
 import { AgentActions, captureLocation } from './WorkspaceAgent';
@@ -186,7 +187,10 @@ export function MusePanel() {
   const choiceKey=JSON.stringify([projectId??sel.canvasId,suggestion]);
   const choice=draft.choice?.key===choiceKey?draft.choice:undefined;
   const enabled=choice?.enabled===true;
-  const canvasNodes = useQuery<CanvasNode[]>(sel.canvasId ? q('canvas_nodes', { canvas_id: sel.canvasId }) : null).data ?? [];
+  const activeCanvas=path[0]==='canvas'?path[1]:undefined;
+  const canvasQuery = useQuery<CanvasNode[]>(activeCanvas ? q('canvas_nodes', { canvas_id: activeCanvas }) : null);
+  const canvasNodes = canvasQuery.data ?? [];
+  const waitingForCanvas=!!activeCanvas&&(sel.canvasId!==activeCanvas||!canvasQuery.data&&!canvasQuery.error);
   const assets = useQuery<Asset[]>(q('assets')).data ?? [];
   const nodeById = useMemo(() => new Map(canvasNodes.map(n => [n.id, n])), [canvasNodes]);
 
@@ -200,7 +204,11 @@ export function MusePanel() {
     window.addEventListener('musepot:selection', on);
     return () => window.removeEventListener('musepot:selection', on);
   }, [key]);
-  useEffect(() => { if (path[0] !== 'canvas' || !path[1]) setSel({ canvasId: null, ids: [] }); }, [path[0], path[1]]);
+  useEffect(() => {
+    // 直接打开画布时，首个选中事件可能早于侧栏订阅。
+    if(activeCanvas)window.dispatchEvent(new Event('musepot:read-selection'));
+    else setSel({canvasId:null,ids:[]});
+  },[activeCanvas]);
 
   // 等待中：只读轮询任务状态；回来后照样接着显示，不重复派发
   const wasRunning = useRef(new Set<string>());
@@ -503,8 +511,8 @@ export function MusePanel() {
 
   const editRefs=draftRefs.filter(r=>{
     const n=r.kind==='node'?nodeById.get(r.id):undefined;
-    return n&&(n.type==='text'&&!n.data.edit||n.type==='video'||n.type==='edit'&&n.data.file&&!n.fileMissing||
-      n.type==='generate'&&n.data.mime?.startsWith('video/'));
+    return n&&(n.type==='text'&&!n.data.edit||n.type==='image'||n.type==='video'||n.type==='edit'&&n.data.file&&!n.fileMissing||
+      n.type==='generate'&&n.data.file&&!n.fileMissing);
   });
 
   const chipFor = (r: RefIn, auto: boolean) => {
@@ -591,13 +599,13 @@ export function MusePanel() {
             return <div key={m.id} id={'chat-'+m.id} className="muse-m"><Pot /><div className="muse-col">
               {m.text && <div className="muse-tx">{linkNames(m.text, refs, locateRef)}</div>}
               {user?.context&&<AgentActions message={m} context={user.context} locate={locate} close={()=>{if(mobile)setMuseOpen(false);}}/>}
-              {m.reply?.edit && <button className="btn" onClick={()=>{
+              {m.reply?.edit && <button className="btn" disabled={waitingForCanvas} onClick={()=>{
                 const edit=m.reply!.edit!;
                 const selected=edit.refs.map(i=>refs[i]);
                 if(!sel.canvasId||selected.some(r=>!r||r.canvas_id!==sel.canvasId||nodeById.get(r.id)?.updated_at!==r.version)){
                   toast(t('请回到原画布，核对素材版本'));return;
                 }
-                askEdit(sel.canvasId,{inputs:selected.map(({id,version})=>({id,version})),prompt:edit.prompt,seconds:edit.seconds});
+                askEdit(sel.canvasId,{inputs:selected.map(({id,version})=>({id,version})),prompt:edit.prompt,seconds:edit.seconds,template:edit.template});
                 if(mobile)setMuseOpen(false);
               }}>{t('创建剪辑节点')}</button>}
               {(m.reply?.candidates ?? []).map((k, i) => {
@@ -666,7 +674,20 @@ export function MusePanel() {
             }} />}
       <div className="muse-tools">
         <DraftAssistant text={draft.text} projectId={projectId} disabled={voice !== 'idle'} update={text => setDraft({text})} />
-        <TemplateButton compact projectId={projectId}
+        <TemplateButton compact projectId={projectId} canvasEdit={!!activeCanvas}
+          onEdit={template=>{
+            if(waitingForCanvas||canvasQuery.error){toast(t('请回到原画布，核对素材版本'));return;}
+            if(activeCanvas&&sel.canvasId){
+              askEdit(sel.canvasId,{inputs:editRefs.map(({id})=>({id})),prompt:draft.text,template});
+              if(mobile)setMuseOpen(false);
+            }else{
+              const intro=t('用已采用的素材创建剪辑草稿');
+              const lines=draft.text.split('\n');
+              if(lines[0]===intro&&Object.values(editLabels).some(label=>t(label)===lines[1]))lines.splice(0,2);
+              setDraft({text:[intro,t(editLabels[template]),lines.join('\n')].filter(Boolean).join('\n')});
+              ta.current?.focus();
+            }
+          }}
           assetIds={draftRefs.filter(r=>r.kind==='resource').map(r=>r.id)}
           scene={path[0] === 'projects' && query.get('mode') === 'shots' ? query.get('scene') || undefined : undefined}
           draft={draft.text} onApply={() => { if (mobile) setMuseOpen(false); }} />

@@ -24,7 +24,7 @@ docs.splice(-1,0,...['README.md','direction.md','sources.md','index.json','index
   ...catalog.entries.filter(e=>e.status==='ready').map(e=>templates+e.category+'/'+e.slug+'.json'),
   'prototype/shared/creationTemplates.ts','prototype/server/ai.ts',
   'prototype/shared/genres.ts','prototype/shared/direction.ts','prototype/shared/agentDirection.ts',
-  'prototype/install/index.html','prototype/install/progress.mjs','tools/install-plan.mjs');
+  'prototype/install/index.html','prototype/install/view.mjs','prototype/install/progress.mjs','tools/install-plan.mjs');
 const agent = JSON.parse(read('docs/agent-skill-index.json')).workspace;
 const agentCases = [...Array.from({length:8},(_,i)=>'GA'+(i+1)), 'T01','T02','T03','T04','T05'];
 for(const {id,digest} of agent.modules){
@@ -50,9 +50,19 @@ for(const doc of [parts[0],parts[1],parts[3],parts[5],read('docs/architecture.md
 }
 const release=JSON.parse(read('version.json'));
 if(release.editing?.file!==editor||release.editing.delivery!=='workbench-inline'||
-   release.editing.version!=='1.0.1'||!read(editor).includes('name: musepot-editor')||
+   release.editing.version!=='1.2.0'||!read(editor).includes('name: musepot-editor')||
    createHash('sha256').update(read(editor)).digest('hex')!==release.editing.sha256)
   throw Error('智能剪辑内置规则不匹配');
+const editKeys=['still','narrative','trailer','rhythmic','montage','condensed'];
+if(Object.keys(release.editing.strategies??{}).length!==editKeys.length)throw Error('剪辑策略数量不符');
+for(const key of editKeys){
+  const file='skills/musepot-editor/strategies/'+key+'.md';
+  const entry=release.editing.strategies[key];
+  if(entry?.file!==file||!read(file)||createHash('sha256').update(read(file)).digest('hex')!==entry.sha256)
+    throw Error('剪辑策略不匹配 '+key);
+  docs.push(file);
+  parts.push(read(file));
+}
 if(release.product!=='MusePot'||release.revision!==version||!parts[1].includes('**MusePot v'+version+'**')||
    release.skillVersion!==manifest.version||release.author!=='chora666'||!read('CHANGELOG.md').includes('## '+version+' ·')||
    !['package.json','prototype/package.json'].every(f=>JSON.parse(read(f)).author===release.author))
@@ -117,6 +127,21 @@ if (missing.length || steps.some(step => ![...features.values()].some(f => f.ste
   throw Error('功能对照表未覆盖所有步骤或验收项 '+missing.join(' '));
 const featureRows = [...features.values()].map(({id,step,name,checks}) =>
   ({id,step,name,checks,implementation:'',readback:'',blocked:''}));
+// Keep capabilities with different host requirements separate, even on the same route.
+const serviceFeatures = {
+  write:'MP-035', writeImages:'MP-035', associate:'MP-037',
+  transcribe:'MP-026', dictation:'MP-026',
+  image:'MP-048', referenceImage:'MP-048', video:'MP-049',
+  longVideo:'MP-057', answer:'MP-063', chat:'MP-085', summarize:'MP-088', editing:'MP-068'
+};
+const services = Object.fromEntries(Object.entries(serviceFeatures).map(([id,feature])=>[id,{
+  feature,status:'待核对',build:'',handler:'',binding:'',evidence:'',beforeDispatch:false,
+  dispatchCount:null,blocked:'',next:'',production:'未测',approval:'',liveEvidence:''
+}]));
+const productionChecks = {
+  'T10-image':['image'], 'T10-video':['video'], T16:['longVideo'], T17:['answer','chat','summarize'], T18:['longVideo','chat'],
+  F10:['editing'], F11:['editing'], F12:['associate']
+};
 const backendCases=JSON.parse(read('verification/scenarios/cases.json'));
 for(const c of backendCases) for(const id of c.features) {
   if(!features.has(id)) throw Error(c.id+' 未知后台功能 '+id);
@@ -148,7 +173,7 @@ function blank(id) {
   if (phoneChecks.has(id)) item.phoneVerified = false;
   if (id === 'P6') Object.assign(item, { fileBytes: null, coldReadyMs: null, coldRequests: null, warmRequests: null });
   if (['P1', 'P2'].includes(id)) item.samplesMs = [];
-  if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,nodeFirstVerified:false,inPlaceVerified:false,originalsPreserved:false,generations:null});
+  if(id==='F10')Object.assign(item,{canvasVerified:false,agentVerified:false,nodeFirstVerified:false,strategiesVerified:false,stillCutVerified:false,mixedMediaVerified:false,inPlaceVerified:false,originalsPreserved:false,generations:null});
   if(id==='F14')Object.assign(item,{quickCreateVerified:false,renameVerified:false,scopeVerified:false,libraryVerified:false,dispatchCount:null});
   if(id==='F18')Object.assign(item,{formatVerified:false,reportVerified:false,restoreVerified:false,isolationVerified:false,dispatchCount:null});
   if(id==='F17')Object.assign(item,{defaultsVerified:false,trackingVerified:false,controlsVerified:false,isolationVerified:false,dispatchCount:null});
@@ -201,8 +226,55 @@ function performanceOK(row) {
   return samples(xs, 20) && xs.toSorted((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1] <= (row.id === 'P1' ? 50 : 100);
 }
 
-function check(report, resume = false) {
-  const reportDir=dirname(process.argv[resume?3:2]);
+function checkServices(report, {resume, installation, receipts, conclusions, open, pending, problems}) {
+  const rows=report.services;
+  if (!rows || typeof rows!=='object' || Array.isArray(rows)) {
+    problems.push('缺少服务接线表 services');
+    return;
+  }
+  for(const id of Object.keys(rows)) if(!Object.hasOwn(services,id)) problems.push('未知服务 '+id);
+  const proofs=new Set();
+  const approval=report.partialApproval;
+  const limited=approval?.build===report.build && approval?.target===report.target && filled(approval?.evidence);
+  for(const [id,feature] of Object.entries(serviceFeatures)){
+    const row=rows[id];
+    if(row?.feature!==feature){problems.push('服务缺失或功能不符 '+id);continue;}
+    const step=features.get(feature).step;
+    if(resume && row.status==='待核对'){
+      open.add(step);
+      if(conclusions.get(step)==='通过'||row.production!=='未测'||(row.dispatchCount!==null&&row.dispatchCount!==0))
+        problems.push('服务尚未核对 '+id);
+      continue;
+    }
+    if(!filled(row.build)||row.build!==report.build||row.dispatchCount!==0||!filled(row.evidence))
+      problems.push('服务缺少同构建零派发证据 '+id);
+    if(installation && row.production!=='未测')problems.push('安装期间不得试用服务 '+id);
+    if(row.status==='已接通'){
+      if(row.beforeDispatch!==true || row.blocked!=='' || ![row.handler,row.binding].every(filled) ||
+        /\b(501|stub|mock|unimplemented|unavailable|placeholder)\b|未接通|占位|模拟/i.test(row.handler+' '+row.binding))
+        problems.push('服务未证明真实绑定或调用前截停 '+id);
+    }else{
+      if(!['未实现','缺少权限','平台受限'].includes(row.status)||![row.blocked,row.next,receipts.get(feature)?.blocked].every(filled)
+        ||row.production!=='未测'||conclusions.get(step)==='通过'||
+        (conclusions.get('4')==='通过'&&(!limited||conclusions.get(step)!=='平台受限')))
+        problems.push('服务受限记录与功能或阶段结论不符 '+id);
+      pending.push(id+' '+row.status);
+      open.add(step);
+    }
+    if(row.production==='未测'){
+      if(row.approval!==''||row.liveEvidence!=='')problems.push('未测服务混入生产回执 '+id);
+      if(!installation && row.status==='已接通')pending.push(id+' 生产未测');
+    }else if(row.production!=='通过'||![row.approval,row.liveEvidence].every(filled)){
+      problems.push('服务生产失败或缺少单独授权与实测证据 '+id);
+    }
+    for(const ref of [row.evidence,row.liveEvidence].filter(filled)){
+      if(proofs.has(ref.trim()))problems.push('重复服务证据 '+id);
+      proofs.add(ref.trim());
+    }
+  }
+}
+
+function check(report, reportDir, resume, installation) {
   const problems = [];
   const pending = [];
   const counts = { 通过: 0, 失败: 0, 未测: 0, 平台受限: 0 };
@@ -256,7 +328,12 @@ function check(report, resume = false) {
     if(!filled(row.blocked)){
       for(const [key,seen] of [['implementation',implementations],['readback',readbacks]]){
         if(!filled(row[key]))continue;
-        const value=row[key].trim().replace(/\s+/g,' ');
+        // A feature label and copied expectations do not make a new observation.
+        let value=row[key];
+        for(const label of [f.id,f.name,f.expected,f.failure,...f.paths])
+          value=value.replaceAll(label,'').replaceAll(label.replace(/^prototype\//,''),'');
+        value=value.trim().replace(/\s+/g,' ');
+        if(!filled(value))problems.push('仅复述功能清单 '+row.id+' '+key);
         if(seen.has(value))problems.push('重复功能证据 '+row.id+' '+key);
         seen.add(value);
       }
@@ -270,6 +347,7 @@ function check(report, resume = false) {
     }
   }
   for (const id of features.keys()) if (!receipts.has(id)) problems.push('缺少功能 '+id);
+  checkServices(report,{resume,installation,receipts,conclusions,open,pending,problems});
   if (!Array.isArray(report.rounds) || report.rounds.length !== rounds.length) problems.push('轮次缺失');
   else for (const { round, name } of rounds) {
     const r = report.rounds[round];
@@ -293,6 +371,12 @@ function check(report, resume = false) {
     seen.add(id);
     if (!Object.hasOwn(counts, status) || typeof status !== 'string') { problems.push('状态错误 ' + id); continue; }
     counts[status]++;
+    if(installation && (row.dispatchCount>0 || row.generations>0 || row.authorized===true ||
+      (Object.hasOwn(productionChecks,id)&&status==='通过')))
+      problems.push('安装报告包含生产调用或授权 '+id);
+    if(installation && status==='未测' && Object.hasOwn(productionChecks,id) &&
+      ![environment,observed,evidence].every(filled))
+      pending.push(id+' 缺少调用前检查证据');
     if (resume && (status === '失败' || ['I1','I2','S1'].includes(id) && status !== '通过')) {
       for (const feature of features.values()) if (feature.checks.includes(id)) open.add(feature.step);
     }
@@ -305,10 +389,12 @@ function check(report, resume = false) {
        !/(Z|[+-]\d\d:\d\d)$/.test(row.nextAt)||!Number.isFinite(Date.parse(row.nextAt))||row.cancellable!==true||
        (id==='I5'&&row.once!==true)))problems.push('缺少提醒授权或有效回执 '+id);
     if(status==='通过'){
+      for(const service of productionChecks[id]??[])
+        if(report.services?.[service]?.production!=='通过')problems.push('缺少生产接通证据 '+id+' '+service);
       if(id==='F10'&&row.generations!==0)problems.push('已有素材剪辑须零生成');
       if(id==='F11'&&!filled(row.revisionEvidence))problems.push('缺少返剪前后版本证据');
       const required={F18:['formatVerified','reportVerified','restoreVerified','isolationVerified'],F17:['defaultsVerified','trackingVerified','controlsVerified','isolationVerified'],F16:['alignmentVerified','packageVerified','isolationVerified'],F14:['quickCreateVerified','renameVerified','scopeVerified','libraryVerified'],F15:['fieldsVerified','layoutVerified'],
-        F13:['previewVerified','originalVerified','dedupVerified'],F12:['nativeAnalysisVerified','modesVerified','isolationVerified','snapshotVerified'],F10:['canvasVerified','agentVerified','nodeFirstVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
+        F13:['previewVerified','originalVerified','dedupVerified'],F12:['nativeAnalysisVerified','modesVerified','isolationVerified','snapshotVerified'],F10:['canvasVerified','agentVerified','nodeFirstVerified','strategiesVerified','stillCutVerified','mixedMediaVerified','inPlaceVerified','originalsPreserved'],F11:['backgroundVerified','recutVerified','replayVerified'],F9:['catalogVerified','coverVerified','sharedFilesIntact','controlsVerified'],F8:['dependenciesVerified','preserved'],I3:['guideReady'],L3:['retryVerified','reducedMotionVerified'],
         U1:['compareVerified','consentVerified'],U2:['backupVerified','rollbackVerified','dataIntact']};
       if(required[id]?.some(key=>row[key]!==true)||(['F8','F12','F13','F14','F15','F16','F17','F18'].includes(id)&&row.dispatchCount!==0))problems.push('缺少核验 '+id);
       if(id==='I1'){
@@ -418,8 +504,10 @@ function check(report, resume = false) {
       console.log(f.id,f.name,receipts.get(f.id)?.blocked || f.checks.join(' '));
   }
   if (pending.length) console.log('待入库轮次、受限功能或未核实步骤', pending.join(', '));
-  const code = problems.length || counts.失败 ? 1 : resume || counts.未测 || counts.平台受限 || pending.length ? 2 : 0;
-  console.log(['记录齐全，仍需人工核实证据', '未通过', counts.通过 ? '部分验证' : '尚无通过项'][code], counts);
+  const untested=report.checks.some(r=>r.status==='未测'&&(!installation||!Object.hasOwn(productionChecks,r.id)));
+  const code = problems.length || counts.失败 ? 1 : resume || untested || counts.平台受限 || pending.length ? 2 : 0;
+  const complete=installation?'安装记录齐全，生产未测，仍需人工核实证据':'记录齐全，仍需人工核实证据';
+  console.log([complete, '未通过', counts.通过 ? '部分验证' : '尚无通过项'][code], counts);
   if (problems.length) console.error(problems.join('\n'));
   return code;
 }
@@ -427,7 +515,7 @@ function check(report, resume = false) {
 const arg = process.argv[2];
 const template = { version, target: '', build: '', effective: false, private: false,
   frontend:{digest:sources().digest,received:false,verified:false,blocked:''},
-  backend:{plan:null,report:null,blocked:''}, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
+  backend:{plan:null,report:null,blocked:''}, services, partialApproval:null, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
 if (arg === '--bundle') {
   console.log(docs.map((file, i) => '--- ' + file + ' ---\n\n' + parts[i]).join('\n\n'));
   console.log('\n--- MUSE-REPORT.json ---\n\n'+JSON.stringify(template,null,2));
@@ -438,10 +526,11 @@ if (arg === '--bundle') {
   const f = features.get(process.argv[3]);
   if (f) console.log(JSON.stringify(f,null,2));
   else { console.error('未知功能编号'); process.exitCode = 1; }
-} else if (arg === '--resume' || (arg && !arg.startsWith('-'))) {
-  try { process.exitCode = check(JSON.parse(readFileSync(arg === '--resume' ? process.argv[3] : arg, 'utf8')),arg === '--resume'); }
+} else if (arg === '--resume' || arg === '--installation' || (arg && !arg.startsWith('-'))) {
+  const path=arg.startsWith('--')?process.argv[3]:arg;
+  try { process.exitCode = check(JSON.parse(readFileSync(path,'utf8')),dirname(path),arg==='--resume',arg==='--installation'); }
   catch (error) { console.error('报告无法核验', error.message); process.exitCode = 1; }
 } else {
-  console.error('用法 node tools/muse-check.mjs --bundle | --template | --feature MP-019 | --resume 报告.json | 报告.json');
+  console.error('用法 node tools/muse-check.mjs --bundle | --template | --feature MP-019 | --resume 报告.json | --installation 报告.json | 报告.json');
   process.exitCode = 1;
 }

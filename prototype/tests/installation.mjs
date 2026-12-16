@@ -123,7 +123,7 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
   await p.reload();
   await wait('40%');
   assert.ok(await p.locator('#notice').isVisible());
-  assert.deepEqual([...urls],[root,root+'progress.json']);
+  assert.deepEqual([...urls],[root,root+'view.mjs',root+'progress.json']);
 });
 
 test('MP-084 无交流语言时仅取设备首选，受限和未核实不提示等待',async t=>{
@@ -152,8 +152,9 @@ test('MP-084 宿主切换入口后才替换安装页，满格本身不跳转',as
   let entryReady=false;
   await p.route('**/*',route=>{
     const url=route.request().url();
+    if(url===root+'view.mjs')return route.fulfill({path:'install/view.mjs',contentType:'text/javascript'});
     if(url===root+'install.html')return route.fulfill({path:'install/index.html',contentType:'text/html; charset=utf-8'});
-    if(url===root+'progress.json')return route.fulfill({json:{current:-1,entryReady,
+    if(url===root+'progress.json')return route.fulfill({json:{current:-1,phase:'ready',entryReady,
       rows:Array.from({length:10},()=>({state:'done',at:Date.now(),total:1,passed:1}))}});
     if(url===root)return route.fulfill({contentType:'text/html',body:'<main>Studio</main>'});
     return route.abort();
@@ -171,3 +172,114 @@ test('MP-084 宿主切换入口后才替换安装页，满格本身不跳转',as
   await p.reload();
   assert.equal(p.url(),root);
 });
+
+for(const engine of [chromium,webkit]){
+test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重开与错误不放行 '+engine.name(),async t=>{
+  const {stage}=await import('../../tools/space-source.mjs');
+  const {build}=await import('esbuild');
+  const dir=mkdtempSync(join(tmpdir(),'mp-install-entry-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  stage(dir);
+  const version=JSON.parse(readFileSync(join(dir,'client/src/version.json'))).revision;
+  writeFileSync(join(dir,'client/src/api.ts'),`export const api={musepot:({payload})=>window.host(JSON.parse(payload))};`);
+  const sdk=join(dir,'sdk-test.ts');
+  writeFileSync(sdk,"export function bytesToBase64(){throw Error('Unexpected upload during installation')}");
+  const {outputFiles}=await build({
+    alias:{'@hatch/space-sdk/client':sdk},
+    stdin:{contents:`import App from './App';import {createRoot} from 'react-dom/client';
+      createRoot(document.querySelector('#root')).render(<App/>);`,loader:'tsx',resolveDir:join(dir,'client/src')},
+    bundle:true,format:'esm',jsx:'automatic',write:false,outdir:dir,nodePaths:[join(process.cwd(),'../node_modules')]
+  });
+  const browser=await engine.launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage({locale:'zh-CN',viewport:engine===webkit?{width:320,height:568}:{width:1440,height:900}});
+  p.setDefaultTimeout(4500);
+  const calls=[];
+  const rows=Array.from({length:10},(_,i)=>({state:i<4?'done':'waiting',at:null,total:0,passed:0}));
+  const status={version,current:4,rows,phase:'installing',entryReady:false};
+  let offline=false,delay=false;
+  const late=Promise.withResolvers();
+  await p.exposeFunction('host',message=>{
+    calls.push(message);
+    if(delay)return late.promise;
+    if(offline)return {result:'{"status":501}'};
+    return {result:JSON.stringify(message.op==='installation'?{status:200,data:status}:{status:200,data:[],revision:1})};
+  });
+  await p.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">'+
+    outputFiles.find(f=>f.path.endsWith('.js')).text.replaceAll('</script','<\\/script')+'</script>'}));
+  await p.clock.install();
+  await p.addInitScript(()=>{ if(!sessionStorage.started){ localStorage['onset:test']='draft';sessionStorage.started='1'; } });
+  await p.goto('http://127.0.0.1:5188/#/canvas/test');
+  await p.getByText('40%',{exact:true}).waitFor();
+  const locked=async()=>{
+    assert.equal(await p.locator('#mp-space').count(),0);
+    assert.equal(await p.evaluate(()=>localStorage['onset:test']),'draft');
+    assert.ok(calls.length>0&&calls.every(m=>m.op==='installation'&&m.version===version),JSON.stringify(calls));
+  };
+  await locked();
+  assert.ok(await p.locator('.lid').evaluate(el=>el.getAnimations().length>0));
+  assert.ok(await p.locator('main').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  delay=true;
+  await p.clock.fastForward(5000);
+  await p.clock.fastForward(8500);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  delay=false;
+  late.resolve({result:JSON.stringify({status:200,data:{version,phase:'ready',entryReady:true,current:-1,
+    rows:rows.map(r=>({...r,state:'done'}))}})});
+  await p.getByText('重新连接',{exact:true}).click();
+  await p.locator('main.busy').waitFor();
+  await locked();
+  offline=true;
+  await p.clock.fastForward(5000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  assert.equal(await p.locator('#percent').textContent(),'40%');
+  assert.equal(await p.locator('.lid').evaluate(el=>el.getAnimations().length),0);
+  await locked();
+  offline=false;
+  rows[2].state='failed';
+  Object.assign(status,{current:2,phase:'repairing',entryReady:true});
+  await p.getByText('重新连接',{exact:true}).click();
+  await p.getByText('30%',{exact:true}).waitFor();
+  await p.reload();
+  await p.getByText('正在修复工作台…',{exact:true}).waitFor();
+  await locked();
+  rows.forEach(r=>r.state='done');
+  Object.assign(status,{current:-1,phase:'verifying',entryReady:false});
+  await p.clock.fastForward(11000);
+  await p.getByText('100%',{exact:true}).waitFor();
+  await locked();
+  Object.assign(status,{phase:'ready',entryReady:true,version:'old'});
+  await p.clock.fastForward(11000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  await locked();
+  Object.assign(status,{version,sample:true});
+  await p.reload();
+  await p.getByText('100%',{exact:true}).waitFor();
+  await locked();
+  Object.assign(status,{sample:false,phase:'blocked',entryReady:true});
+  await p.clock.fastForward(11000);
+  await p.getByText('请在私人旁聊查看下一步',{exact:true}).waitFor();
+  await locked();
+  rows[2].state='limited';
+  Object.assign(status,{phase:'ready',current:2});
+  await p.clock.fastForward(11000);
+  await p.getByText('90%',{exact:true}).waitFor();
+  await locked();
+  rows[2].state='done';
+  status.current=-1;
+  await p.clock.fastForward(11000);
+  await p.locator('#mp-space .app').waitFor();
+  assert.equal(await p.evaluate(()=>localStorage['musepot:test']),'draft');
+  assert.ok(calls.some(m=>m.path==='/api/t/projects'));
+  const count=calls.filter(m=>m.op==='installation').length;
+  await p.clock.fastForward(21000);
+  assert.equal(calls.filter(m=>m.op==='installation').length,count);
+  await p.reload();
+  await p.locator('#mp-space .app').waitFor();
+  assert.equal(calls.filter(m=>m.op==='installation').length,count+1);
+  rows[2].state='limited';
+  Object.assign(status,{current:2,partialApproved:true});
+  await p.reload();
+  await p.locator('#mp-space .app').waitFor();
+});
+}

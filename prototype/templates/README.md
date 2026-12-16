@@ -1,5 +1,7 @@
 # 创作模板文件规范 v1
 
+本格式用于写作模板。Agent 另列的「剪辑与预演」使用[工作台内置剪辑规则](../../skills/musepot-editor/SKILL.md)和 version.json 的 editing.strategies。它们共享一个入口，分别单选，剪辑策略不参与 CT 编号、个人 JSON 导入或剧本生成。
+
 [影视题材与导演风格](direction.md)是独立的项目选项，能与下列 12 套模板组合，不改变个人模板文件格式。
 
 [功能索引 MP-083](../../docs/feature-map.md#创作与交接核查) · [机器索引](index.json) · [目录 Schema](index.schema.json) · [单文件 Schema](template.schema.json) · [双语测试样例](../../tests/fixtures/creation-template.json)

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { isEditTemplate } from '../shared/editing.ts';
 import { TABLES, type TableName, type RowMap, type ColType } from '../shared/model.ts';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data');
@@ -111,7 +112,7 @@ function checkCanvas(table: TableName, data: Record<string, unknown>, id?: strin
           const {editDraft,...rest}=next??{};
           const {editDraft:prior,...locked}=node?.data??{};
           if(!editDraft||typeof editDraft.prompt!=='string'||typeof editDraft.duration!=='string'||
-            typeof editDraft.optimize!=='boolean'||JSON.stringify(rest)!==JSON.stringify(locked)||
+            typeof editDraft.optimize!=='boolean'||editDraft.template!==undefined&&!isEditTemplate(editDraft.template)||JSON.stringify(rest)!==JSON.stringify(locked)||
             node?.data.edit?.state==='running')throw conflict('剪辑记录只读');
         }
       }else if(next?.edit!==undefined||next?.editHistory!==undefined||

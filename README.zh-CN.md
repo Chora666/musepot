@@ -6,14 +6,14 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.20</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.21</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
 
 在 Muse 私人空间里，和 AI 一起写剧本、排分镜、拍镜头、剪成片。无需自备 API 密钥或逐个配置模型。
 
-**[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)　·　[下载完整交接包](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.zip)
+**[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)　·　[下载完整交接包](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.zip)
 
 - [分镜与画布联动](#分镜与画布联动)　让下一镜沿用上一镜的雨衣和光线。
 - [Agent 辅助建图](#agent-辅助建图)　选中素材问 Muse，采用方案时自动建卡、连线。
@@ -46,7 +46,7 @@
 
 点击侧栏标题打开[对话列表](screenshots/desktop/agent-history.png)。可以搜索全部标题和当前对话的消息，点结果回到原文。切换对话会保留各自的草稿。空间支持摘要时，Muse 可在同一对话、同一项目里接续之前的创作决定。
 
-在分镜、写作、项目页或画布里问 Muse「这个按钮为什么不能点？」。助手会结合发送时的页面和当前编辑内容回答。点「带我去看」可定位相关入口。也可以让它把已采用的视频按镜序接到剪辑节点。先核对[改动清单](screenshots/desktop/workspace-agent.png)，再确认应用。操作卡支持整组撤销，开始剪辑另行确认。可用操作取决于当前 Muse 空间的接入情况。
+在分镜、写作、项目页或画布里问 Muse「这个按钮为什么不能点？」。助手会结合发送时的页面和当前编辑内容回答。点「带我去看」可定位相关入口。也可以让它把已采用的图片和视频按镜序接到剪辑节点。先核对[改动清单](screenshots/desktop/workspace-agent.png)，再确认应用。操作卡支持整组撤销，开始剪辑另行确认。可用操作取决于当前 Muse 空间的接入情况。
 
 > 给我两个拍摄方案。
 
@@ -70,7 +70,7 @@
 
 > 从车票切到小雨抬头。
 
-把两段已有视频连到「剪辑节点」，写下剪辑要求。确认后，Muse 根据画面选段、排顺序、定切点。开启「自动审片优化」可让它复查并返剪。新版回到原卡，原片和旧版都保留。
+把图片和视频连到「剪辑节点」，接上文本就能直接用作剪辑要求。在画布侧栏「创作模板 → 剪辑与预演」或节点标题栏单选剪辑方式。可选叙事剪辑、预告片剪辑、节奏混剪、氛围蒙太奇或精简剪辑。想先看全片节奏，选择「静态粗剪」，只接分镜图即可按序硬切。时长可指定或交给 Muse。确认后，Muse 根据画面选段、排顺序、定切点。开启「自动审片优化」可让它复查并返剪。新版回到原卡，原片和旧版都保留。
 
 ![两个视频节点连到剪辑卡，输入剪辑要求并确认，回放从车票切到小雨抬头的成片](docs/showcase/zh-edit.gif)
 
@@ -108,9 +108,9 @@
 
 ## 交给 Muse 搭建
 
-**v1.0.20 优先使用仓库链接安装。** 构建器需要接收[完整前端原件](docs/space-install.md)，并回传两份 JSON 供核对。参与首次安装测试时，请直接复制[零历史测试提示词](docs/zero-history.txt)，其中已包含仓库链接和授权记录要求。
+**v1.0.21 优先使用仓库链接安装。** 构建器需要接收[完整前端原件](docs/space-install.md)，并回传两份 JSON 供核对。参与首次安装测试时，请直接复制[零历史测试提示词](docs/zero-history.txt)，其中已包含仓库链接和授权记录要求。
 
-完整安装可能需要几小时。Muse 会先检查进度页的显示和同步。页面优先使用本次交流的中文或英文，无法判断时跟随设备首选语言。支持提前显示私有页面的 Muse 可提供[安装进度](screenshots/desktop/install.png)，展开查看[逐步报告](screenshots/mobile/install.png)。其他情况在原私人旁聊查看。支持并行时，Muse 会同时准备界面、数据和验收材料。条件不足或加速中断时会按正常流程继续，保留已核实的进度。百分比按通过的搭建步骤计算。交付后直接进入工作台。
+完整安装可能需要几小时。Muse 会先检查进度页的显示和同步。页面优先使用本次交流的中文或英文，无法判断时跟随设备首选语言。支持提前显示私有页面的 Muse 可提供[安装进度](screenshots/desktop/install.png)，展开查看[逐步报告](screenshots/mobile/install.png)。其他情况在原私人旁聊查看。支持并行时，Muse 会同时准备界面、数据和验收材料。条件不足或加速中断时会按正常流程继续，保留已核实的进度。百分比按通过的搭建步骤计算。首次安装时，提前打开空间或刷新会显示当前进度。同步中断时点「重新连接」。交付确认后自动进入工作台。
 
 把下面这段话发给 Muse 主聊。Muse 会自动新建私人旁聊负责安装和验收。同一任务续用原旁聊，已在私人旁聊时直接开始。若 Muse 无法读取仓库，请用[附件安装](#用附件安装)。
 
@@ -118,16 +118,18 @@
 https://github.com/chora666/musepot
 
 请自动新建一个私人旁聊安装 MusePot。已有本次任务的旁聊就续用，已在私人旁聊则直接执行。
-固定标签 v1.0.20，从 MUSE.md 开始，按功能索引在我的私人空间
+固定标签 v1.0.21，从 MUSE.md 开始，按功能索引在我的私人空间
 搭建仅我可见的 MusePot。样本只在隔离副本使用。
-完成后请告诉我验证结果、未测项和未接通的功能。
+安装时请接通所有可用的写作、Agent、图片、视频、转写、剪辑及长视频服务。
+验收在真实调用前截停，不调用模型或媒体服务，不扣额度。请分别报告接线证据、
+未接通原因和未实测的功能。
 生成、消耗额度、公开分享或自动更新前，请分别征得我的同意。
 ```
 
 ### 用附件安装
 
-1. Muse 读不了仓库链接时，下载[完整交接 ZIP（v1.0.20，约 90 MB）](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.zip)。如果 Muse 已经选定其他版本，请从[版本列表](https://github.com/Chora666/musepot/releases)下载对应版本的 ZIP，避免混用。
-2. 把 ZIP 原样上传到刚才发过安装指令的对话里。若 Muse 无法解压或文件过大，可用[单文件交接稿（v1.0.20，Markdown）](https://github.com/Chora666/musepot/releases/download/v1.0.20/MusePot-v1.0.20.md)做预检。安装仍需同版原件。
+1. Muse 读不了仓库链接时，下载[完整交接 ZIP（v1.0.21，约 90 MB）](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.zip)。如果 Muse 已经选定其他版本，请从[版本列表](https://github.com/Chora666/musepot/releases)下载对应版本的 ZIP，避免混用。
+2. 把 ZIP 原样上传到刚才发过安装指令的对话里。若 Muse 无法解压或文件过大，可用[单文件交接稿（v1.0.21，Markdown）](https://github.com/Chora666/musepot/releases/download/v1.0.21/MusePot-v1.0.21.md)做预检。安装仍需同版原件。
 3. 把这句话发给 Muse。
 
 > 请用我提供的交接材料安装 MusePot。先读 MUSE.md，核对版本，再按原要求搭建。已有进度就从上次核验通过的步骤接着做。缺少文件或章节时，请列出具体名称。

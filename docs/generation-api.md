@@ -1,5 +1,23 @@
 # 生成任务接口
 
+## 安装接线与零派发验收
+
+接线是安装工作。先读同版 `prototype/server/production.ts`、`chat.ts`、`editing.ts` 和 `index.ts`，核实当前宿主的类型声明、可用动作、访问范围和计费边界。下表的 SDK 名称仅是已有空间的调查线索，须在目标账号重新核实。按 [验收字段](../ACCEPTANCE.md#服务接线验收) 交回 13 条独立记录。不能因为某一分支受限就关闭整类服务。
+
+| 能力 | services 键 | 要接通的实际路径与失败边界 |
+|---|---|---|
+| AI 写作 | `write`、`writeImages` | `/api/ai` 将动作、选区和素材版本交给 write。可用时接 `ctx.inference.complete` 和结构化 schema，校验候选，用户采纳才写入。读图另核格式、归属与修订，遇到不支持的格式明确拒绝，不丢图改发纯文。 |
+| Agent | `associate`、`answer`、`chat`、`summarize` | 分镜智能关联、侧栏问答、工作台多步任务和会话摘要分别绑定。结构化推理须校验关联来源和候选，规则匹配仅作本地降级。多步任务绑定受限 read、附件、回调和原任务查询。回复按会话事务落库，计划待确认，摘要失败不推进覆盖点。 |
+| 图片 | `image`、`referenceImage` | `/api/takes/render` 图片分支可核对 `ctx.tool.generate_media` 的方向、产物归属及格式。先核对用量和 accept，再复核原件、封面和摘要。单独确认参考图输入能力，不能忽略参考直接文生图。 |
+| 普通视频 | `video` | 同一路由的视频分支核实原生或受限委托执行者、参考帧、实际提交秒数、原任务回查、MP4 与封面复核。时长偏差单列，失败不自动重拍。 |
+| 语音 | `transcribe`、`dictation` | `/api/files/:id/transcribe` 仅处理本空间获准的录音。实时 `/api/dictation/:id/:index` 另需有序 PCM 分段、会话隔离与结束清理。文件转写不能证明实时听写可用。 |
+| 剪辑 | `editing` | `/api/edits` 对接 accept、run 和 lookup，冻结输入及同版剪辑规则，核实执行环境能取原件、处理音画、审片、返剪、校验和回写。只校验时间线不能代替渲染。 |
+| 长视频 | `longVideo` | 独立核实两种模式、自动规划、分段预算、原任务恢复、剪辑审片和成片回写。只有普通视频或只有聊天生成入口时不得宣称长视频已接通。 |
+
+**委托边界**　宿主若提供 `ctx.agent.spawnTask`，先证明可以隔离用户、项目、会话、允许读取的文件和回写动作。无法限制额外记忆或其他聊天读取时不得委托。服务端持久化请求号、任务号与授权范围，按请求号去重，核验回调来源、目标、版本和结果后幂等写回。生命周期状态不能代替结果，重开只查原号。任务、计费或回写能力无法核实则披露限制。不得把聊天里可生成推断为空间内可委托。
+
+**验证边界**　同一构建的隔离验收副本使用合成输入，通过实际动作和参数组装，在首次真实推理、委托、预扣、生产或收费动作之前截停。不得调用真实 SDK 试探是否可用。核对绑定位置、拒绝分支、调用计数及无扣费，回调校验可用隔离固定回执检查。测试拦截由验收环境控制，不能让客户端切换授权或在正式路径保留替身。宿主缺少直连接口时先核对合规替代路径，未经证实的方案保留未实现或受限。后续真实操作仍遵循各自的用户确认和用量限制。
+
 ### 宿主能力、原任务和中间素材（I1、S4）
 
 接收方按实际能力映射，不强求同名 API。原型 GET /api/status 返回可选 features，包含 image、video、long-take、director、autoDuration、taskLookup。明确不支持的生成方式在确认界面及服务端同时阻止，旧宿主未声明不等于验证通过。能力变化时重新核实。具体续拍方法由 Muse 按素材逐段判断。
@@ -72,10 +90,10 @@ POST /api/projects/import 只接收原始 ZIP。在当前用户的私有空间�
 
 参考 prototype/server/editing.ts、shared/editing.ts 和 tests/editing.mjs。方法名只是原型接口，Muse 用当前空间的实际能力完成同一行为。禁止要求用户另装运行库、提交云端路径或提供模型密钥。
 
-1. **安装**。在真实执行环境分别核实可读视频引用、抽帧和时间戳、图像理解、原声、可写临时区、持久传递、渲染、任务查询、回写与播放。若不能跨任务直读文件，由空间内有权限的视觉工具读取实际帧并给同一执行者带时码的观察。验证输出也能独立看图。缺能力逐项标明。安装时按 version.json 的 editing 条目独立核对 workbench-inline、版本 1.0.1 和 skills/musepot-editor/SKILL.md 去首尾空白后的 SHA-256。运行时只在确认剪辑后加载该文件全文，版本及摘要随快照保存。导演审片方法已完整转写到剪辑 Skill，禁止再附拍摄、补拍或续拍规则。
-2. **提议与建卡**。用户明确要求剪已有视频时，Agent 可返回 edit = {prompt,seconds,refs}，与生成 proposal 互斥。refs 只取本消息内同画布节点的唯一零基下标，至少一条带帧视频，可带文本。拒绝越界、跨画布、纯文字、过期来源。秒数正数且乘 24 为整数，null 自主安排。采用提议时从消息回读来源版本，侧栏快捷操作带入选卡和输入要求。与画布拖出新建共用 /api/canvas/:id/extend，把 edit 节点和 inputs（id、提议时带 version）按顺序在一次事务内写入。任一来源失效整次回滚。Agent 默认放在全部输入右侧。右端建下游传 from、node 和可选 inputs，左端建上游传 to、node，from 与 to 必须二选一。后者将新卡输出追加到旧卡输入，剪辑接入新建空视频时只保留占位，缺文件不能提交。空卡可直接创建。卡下按普通连线增删排序。提议、建卡、连线与保存草稿不触发剪辑。
-3. **提交**。仅确认后 POST /api/edits，严格接收 id（UUID）、target（原剪辑节点）、canvas、prompt、seconds、optimize、sources 数组（node 和 file）、notes 数组（node 和 text）和可选 previous。服务端按边顺序重新解析来源，核实视频、文本、卡下要求和上版任务均未改变，核实最多 12 个不同文件及所属画布、可读性、摘要。由宿主 editing.accept 核实当前用户、空间、版本、授权及零生成范围，缺授权拒绝。受理后在 target 保存冻结任务并保留上版，重复同号同内容只返回原任务，变更请求拒绝。editing.run 接收 snapshot、rules、可复用的 prior（上版剪辑表与审片记录）。同一后台执行者完成分析、渲染、审片、必要的返剪和复验。用户关页不得中断。重新打开时只用 editing.lookup 查询原任务，不能重发。
-4. **输出**。按 docs/data-model.md 交付 MP4 与 review。核实 target 与当前任务 id 一致后仅更新原卡，同卡保留历史。POST /api/edits/:节点号/check 从记录取原委托号查询。实际回读源文件摘要、成片摘要和最后一次审片版本必须匹配，逐段检查越界、重叠、遗漏和净帧。校验容器、实际帧率、帧数、音画起止和严格解码。校验失败保留待核对，禁止发布。未完整实播、音轨未试听或末版仍有疑点只写样片。正式安装时另须核实逐帧 PTS 和逐接点证据，不能仅凭宿主布尔值通过 F11。原型支持关页后完成，同一服务进程内可查进度，进程重启依赖宿主原任务查询。
+1. **安装**。在真实执行环境分别核实可读图片和视频引用、抽帧和时间戳、图像理解、原声、可写临时区、持久传递、渲染、任务查询、回写与播放。若不能跨任务直读文件，由空间内有权限的视觉工具读取实际帧并给同一执行者带时码的观察。验证输出也能独立看图。缺能力逐项标明。安装时按 version.json 的 editing 条目独立核对 workbench-inline、版本 1.2.0、skills/musepot-editor/SKILL.md 和 editing.strategies 六份文件的 UTF-8 trim 后 SHA-256。确认后按固定白名单解析，文件统一为 skills/musepot-editor/strategies/ 下与键同名的 .md。普通剪辑只发公共全文，选模板时用两个 LF 拼接唯一对应策略。合并后的实际 UTF-8 内容计算 rulesHash，版本、模板及摘要随快照保存，文件缺损或不符禁止派发。导演审片方法已完整转写到剪辑 Skill，禁止再附拍摄、补拍或续拍规则。
+2. **提议与建卡**。用户明确要求剪已有图片或视频时，Agent 可返回 edit = {prompt,seconds,refs,template?}，与生成 proposal 互斥。refs 只取本消息内同画布节点的唯一零基下标，至少一张可读图片或一条带帧视频，可带文本。拒绝越界、跨画布、纯文字、过期来源。秒数正数且乘 24 为整数，null 自主安排。采用提议时从消息回读来源版本，侧栏快捷操作带入选卡和输入要求。与画布拖出新建共用 /api/canvas/:id/extend，把 edit 节点和 inputs（id、提议时带 version）按顺序在一次事务内写入。任一来源失效整次回滚。Agent 默认放在全部输入右侧。右端建下游传 from、node 和可选 inputs，左端建上游传 to、node，from 与 to 必须二选一。后者将新卡输出追加到旧卡输入，剪辑接入新建空图片或空视频时只保留占位，缺文件不能提交。空卡可直接创建。卡下按普通连线增删排序。提议、建卡、连线与保存草稿不触发剪辑。
+3. **提交**。仅确认后 POST /api/edits，严格接收 id（UUID）、target（原剪辑节点）、canvas、prompt、seconds、optimize、sources 数组（node 和 file）、notes 数组（node 和 text）和可选 previous、template。template 可省略或单选 still、narrative、trailer、rhythmic、montage、condensed。侧栏 edit、项目 roughCut 和卡下共用白名单。普通剪辑允许 prompt 为空且有效 notes 非空，六种模板允许两者均空。空白正文不入 notes，按内容摘要去重并保留首项。服务端按边顺序重新解析来源，核实图片、视频、文本、模板、卡下要求和上版任务均未改变，核实最多 12 个不同文件及所属画布、可读性、摘要。由宿主 editing.accept 核实当前用户、空间、版本、授权及零生成范围，缺授权拒绝。受理后在 target 保存冻结任务并保留上版，重复同号同内容只返回原任务，变更请求拒绝。editing.run 接收 snapshot、rules、可复用的 prior（上版剪辑表与审片记录）。同一后台执行者完成分析、渲染、审片、必要的返剪和复验。用户关页不得中断。重新打开时只用 editing.lookup 查询原任务，不能重发。
+4. **输出**。按 docs/data-model.md 交付 MP4 与 review。核实 target 与当前任务 id 一致后仅更新原卡，同卡保留历史。POST /api/edits/:节点号/check 从记录取原委托号查询。实际回读源文件摘要、成片摘要和最后一次审片版本必须匹配，逐段检查越界、重叠、遗漏和净帧。图片验证摘要及解码，以展示时长核算。静态粗剪只收图片，按序硬切，纯图无音轨。校验容器、实际帧率、帧数、音画起止和严格解码。校验失败保留待核对，禁止发布。来源与输出有无音轨必须一致。无声片 listened=false。未完整实播、音轨未试听、静音片声称试听或末版仍有疑点只写样片。宿主按最终文件摘要留存回看范围及能力缺口，无法出示实看或实听证据不得勾选对应标志。程序解码只验证文件，不能证明审美通过。当前时间线不支持变速映射。正式安装时另须核实逐帧 PTS 和逐接点证据，不能仅凭宿主布尔值通过 F11。原型支持关页后完成，同一服务进程内可查进度，进程重启依赖宿主原任务查询。
 5. **故障与权限**。工作目录只读时优先使用可写临时区配合私有持久文件 API。授权不含媒体生成、购买或公开分享。若剪辑服务本身需要费用，须由宿主先取得单独授权。缺少文件、额度或无法传回成片时保留记录并说明。自动优化仅限当前任务内既有素材，关闭时不得重剪。要求补拍时另发独立生成确认。
 
 ### 创作与写作引用
@@ -95,8 +113,8 @@ MP-035、MP-083、MP-086、MP-087 对应 F19、F21、F22、F24–F27 和 B12–B
 - 发送附 context，具体字段及六种计划的约束以 [共享契约](../prototype/shared/workspaceAgent.ts) 为准。项目由后台按画布归属解析，校验行、场景和引用，记录版本、选中相关边和进行中任务的有限摘要。无上下文的老消息仍可聊天，不新增操作权限。
 - 普通产品指导且宿主支持时调用 `answer(input)`，只回文字、候选和可选定位。其他请求用 `chat(input,progress,read)`。只支持后者时走同一受控委托，不因失败自动换通道重发。agent 附 CORE、version、modules、path、read、plans，data.context 是数据。宿主将 read 映射为声明的只读动作，不能传入数据库名、项目范围、自由路径、脚本或 URL。
 - read 收 {kind,id?,offset?}。index 返回模块编号与名称，knowledge 按 id 读取单个模块，schema 按计划名返回允许的参数结构。project 返回当前项目摘要，shots、writing、nodes、edges、tasks、assets 分页返回，默认从 0 开始，每次至多 12 行，故事按字符偏移读 1600 字。detail 仅按当前范围内的单个节点、分镜、剧本行、场景或已授权素材 ID 分块读正文，每块最多 1600 字。素材限制为所选或明确引用。数据变更后拒绝旧查询，任务结束或删除即撤回读取权。查询不启动媒体任务。
-- target 只接受内部 page、可选当前画布 nodeId 及 highlight（add、links、submit、longVideo、projectMenu、shotGenerate）。前端点击后定位，禁止后台模拟点击。plan 与 edit、proposal、非空 candidates 互斥。rename 带 title，shots 带 visuals，cards 带 cards 数组，每卡含 type、title、text、inputs（现有节点 ID），connect 用 from/to，disconnect 用 edge，roughCut 用 title、prompt、seconds（正整帧或 null）。计划中不得指定另一个项目、画布或文件路径。
-- POST /api/chat/:id/plan 接受卡片 token 和 decision（apply 或 undo）。只有登录用户明确操作才发此请求，后台执行者只提交计划。工作台校验原任务、计划摘要、归属与版本，按原 ID 原子执行并记录结果。重复提交读原回执，撤销后旧确认失效。部分写入不能对外可见。宿主缺事务时采用隔离暂存再一次发布，做不到则保持只读。剪辑草稿只接 1–12 个不同的可用视频，超限、无可用视频或重复文件请用户调整。真实剪辑与生成必须另行确认。
+- target 只接受内部 page、可选当前画布 nodeId 及 highlight（add、links、submit、longVideo、projectMenu、shotGenerate）。前端点击后定位，禁止后台模拟点击。plan 与 edit、proposal、非空 candidates 互斥。rename 带 title，shots 带 visuals，cards 带 cards 数组，每卡含 type、title、text、inputs（现有节点 ID），connect 用 from/to，disconnect 用 edge，roughCut 可带 template=still，只纳入采用的图片。两模式用 title、prompt、seconds（正整帧或 null）。计划中不得指定另一个项目、画布或文件路径。
+- POST /api/chat/:id/plan 接受卡片 token 和 decision（apply 或 undo）。只有登录用户明确操作才发此请求，后台执行者只提交计划。工作台校验原任务、计划摘要、归属与版本，按原 ID 原子执行并记录结果。重复提交读原回执，撤销后旧确认失效。部分写入不能对外可见。宿主缺事务时采用隔离暂存再一次发布，做不到则保持只读。项目粗剪草稿接 1–12 个不同的可用图片或视频，超限或无匹配素材时请用户调整。真实剪辑与生成必须另行确认。
 - 本地原型为单用户，依赖生产宿主提供鉴权和模型。私有原件留在空间，受限执行者仅看空间侧模型的观察结果。无观察、跨页续查或多轮能力时写明降级与缺证据，不能从文件名推断画面。退回文字指导时保留原始作品。
 
 ### 会话记忆与宿主映射

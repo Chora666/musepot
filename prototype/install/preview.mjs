@@ -27,8 +27,10 @@ function readProgress() {
   const report = JSON.parse(raw);
   if(report.version !== version) throw Error('Wrong revision');
   const end = report.progress.at(-1);
+  const installation = Object.values(report.services??{}).every(row=>row.production==='未测');
+  const args=installation?[checker,'--installation',resolve(file)]:[checker,resolve(file)];
   const verified = end?.step === '4' && end.item === '阶段结论' && end.result === '通过' &&
-    spawnSync(process.execPath,[checker,resolve(file)],{stdio:'ignore',timeout:8000}).status === 0 &&
+    spawnSync(process.execPath,args,{stdio:'ignore',timeout:8000}).status === 0 &&
     readFileSync(file,'utf8') === raw;
   cached = snapshot(report,verified);
   previous = raw;
@@ -40,6 +42,8 @@ const server = createServer((req,res)=>{
   if (req.headers.host !== '127.0.0.1:'+server.address().port || req.method !== 'GET') return res.writeHead(403).end();
   if (req.url === '/') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(
     readFileSync(html,'utf8').replace('name="musepot-language" content=""',`name="musepot-language" content="${language}"`));
+  if (req.url === '/view.mjs') return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(
+    readFileSync(new URL('view.mjs',html)));
   if (req.url !== '/progress.json') return res.writeHead(404).end();
   try {
     const data = readProgress();

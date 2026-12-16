@@ -1,15 +1,41 @@
 {
   "product": "MusePot",
   "author": "chora666",
-  "revision": "1.0.20",
+  "revision": "1.0.21",
   "backupFormat": 1,
   "schema": 2,
   "skillVersion": "1.12.0",
   "editing": {
-    "version": "1.0.1",
+    "version": "1.2.0",
     "delivery": "workbench-inline",
     "file": "skills/musepot-editor/SKILL.md",
-    "sha256": "1f1a209dbf499ad56aa7a6fa165264d9376183a092b32ef80c96298dbded194a"
+    "sha256": "931b862dfad2d587acfda76a7637e2fb72002cbc2629f609910dc59f950b6f89",
+    "strategies": {
+      "still": {
+        "file": "skills/musepot-editor/strategies/still.md",
+        "sha256": "c28686126e2fd55df3d4a86eeba57fd758a45340ab25784c5c131d1f4dafa7ee"
+      },
+      "narrative": {
+        "file": "skills/musepot-editor/strategies/narrative.md",
+        "sha256": "5ae4e8418966e0b369c7c436ae91fa68932dfc5d2095248827f9ca8dcc9ef229"
+      },
+      "trailer": {
+        "file": "skills/musepot-editor/strategies/trailer.md",
+        "sha256": "aa3f067cf90a03ab31dbdee370cd8456632354088c71ca59f19e7db03a07c299"
+      },
+      "rhythmic": {
+        "file": "skills/musepot-editor/strategies/rhythmic.md",
+        "sha256": "b57eac78adfdd006620c076ca6f3025310e567125e0f4a16c23943f1e80b4cd5"
+      },
+      "montage": {
+        "file": "skills/musepot-editor/strategies/montage.md",
+        "sha256": "f3eb8bf3cebcc03413a85f33e4c24641c30c496ff597f8daf78a56e3c917e982"
+      },
+      "condensed": {
+        "file": "skills/musepot-editor/strategies/condensed.md",
+        "sha256": "37be43b4487bc2cf61f6e141bba0ed697d152c9bc6e80e4d0a92c498cd5b24c2"
+      }
+    }
   },
   "repository": "https://github.com/chora666/musepot",
   "channel": "main",

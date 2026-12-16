@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MusePot</title>
 <style>
-:root{color-scheme:light;--paper:#f3eee3;--ink:#16161a;--sub:#4d4a44;--line:#d2cab8;--blue:#006ff0;--label:#0050b0;--red:#c53924;--heat:#e03c21;--steam:var(--heat)}
+:root,:host{color-scheme:light;--paper:#f3eee3;--ink:#16161a;--sub:#4d4a44;--line:#d2cab8;--blue:#006ff0;--label:#0050b0;--red:#c53924;--heat:#e03c21;--steam:var(--heat)}
 @media(prefers-color-scheme:dark){
- :root{color-scheme:dark;--paper:#0f0f12;--ink:#ede8de;--sub:#b5afa4;--line:#39393f;--blue:#3b8bff;--label:#8cb8ff;--red:#f0553a;--heat:var(--red);--steam:var(--ink)}
+ :root,:host{color-scheme:dark;--paper:#0f0f12;--ink:#ede8de;--sub:#b5afa4;--line:#39393f;--blue:#3b8bff;--label:#8cb8ff;--red:#f0553a;--heat:var(--red);--steam:var(--ink)}
 }
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(var(--line) 1px,transparent 1.3px) center/28px 28px;opacity:.5;z-index:-1}
+body,:host{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body:before,:host:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(var(--line) 1px,transparent 1.3px) center/28px 28px;opacity:.5;z-index:-1}
+:host{overflow:auto;isolation:isolate}
 main{width:min(480px,100% - 40px);margin:clamp(28px,calc(50svh - 212px),200px) auto 48px;text-align:center}
 svg{display:block;margin:auto;fill:currentColor;shape-rendering:crispEdges}
 .logo{width:160px}.pot{width:93px;margin:48px auto 24px}
@@ -80,100 +81,12 @@ b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(-
 <div id="error" hidden><span></span> <button type="button"></button></div>
 <details><summary></summary><div id="prep" hidden></div><ol></ol></details>
 </main>
-<script>
-const language=document.querySelector('meta[name="musepot-language"]')?.content.trim()||'';
-const preferred=/^(zh|en)(-|$)/i.test(language)?language:navigator.languages?.[0]||navigator.language;
-const zh=/^zh(-|$)/i.test(preferred);
-const t=(cn,en)=>zh?cn:en;
-document.documentElement.lang=t('zh-CN','en');
-const names=t(['核对安装环境','建立项目存储','设置工作台与素材库','搭建分镜与画布','配置写作与项目交接','接入图片与视频生成','设置智能长视频','配置一镜到底与智能导演','连接创作助手与剪辑','复核工作台并交付'],
- ['Check installation environment','Set up project storage','Set up the workspace and library','Build storyboards and canvas','Set up writing and handoff','Connect image and video generation','Set up long videos','Set up single takes and smart direction','Connect the assistant and editor','Verify and hand over the studio']);
-const labels={waiting:t('待开始','Queued'),running:t('进行中','In progress'),done:t('已通过','Passed'),limited:t('受限','Limited'),failed:t('需修复','Needs work'),pending:t('未核实','Unverified')};
-const $=s=>document.querySelector(s);
-const time=at=>new Date(at).toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit',hour12:false});
-$('summary').textContent=t('查看进度报告','Progress report');
-$('#notice').textContent=t('完整安装可能需要几小时。\n你可以先忙别的，稍后回到这里查看进度。','Setup may take several hours.\nYou can work on other things and check back here later.');
-$('#error span').textContent=t('暂时无法同步进度。','Unable to sync progress.');
-$('button').textContent=t('重新连接','Reconnect');
-$('#task').textContent=t('正在读取安装进度…','Checking installation status…');
-
-let last,timer,request;
-function render(data){
- const {rows,current,sample}=data;
- if(rows.length!==10||!rows.every(r=>Object.hasOwn(labels,r.state))||!Number.isInteger(current)||
-    current< -1||current>=10||(current===-1)!==rows.every(r=>r.state==='done'))throw Error();
- const updated=Math.max(...rows.map(r=>r.at||0));
- last=data;
- const passed=rows.filter(r=>r.state==='done').length;
- const active=rows[current];
- const finished=passed===10;
- const waiting=active?.state==='waiting';
- const busy=waiting||active?.state==='running';
- document.body.classList.toggle('busy',busy);
- $('#notice').hidden=!busy;
- $('#heading').textContent=finished?t('工作台已搭建','Studio set up'):busy?t('工作台烹饪中…','Cooking up your studio…'):t('安装需要关注','Installation needs attention');
- $('#task').textContent=finished?t('请在私人旁聊查看交付结果','See your private chat for delivery details'):names[current];
- $('#percent').textContent=passed*10+'%';
- $('#bar').setAttribute('aria-valuenow',passed*10);
- $('#bar').replaceChildren(...rows.map(r=>{const el=document.createElement('i');el.className=r.state;return el}));
- $('#count').textContent=(sample?t('本地示例 · ','Sample · '):'')+t('已通过 '+passed+' / 10 步',passed+' of 10 steps passed');
- $('#time').textContent=updated?t('更新于 ','Updated ')+time(updated):t('等待首条记录','Awaiting first update');
- const prep=$('#prep'),mode=data.preparation?.mode;
- prep.hidden=!mode;
- prep.textContent=mode==='parallel'?t('并行准备','Parallel preparation'):
-   mode==='fallback'?t('已切回正常安装','Switched to standard setup'):t('正常安装','Standard setup');
- if(mode==='parallel'){
-   const titles=t(['界面与交互','数据与服务','验收材料'],['Interface and interactions','Data and services','Verification materials']);
-   data.preparation.tasks.forEach((state,i)=>{
-     const line=document.createElement('div'),status=document.createElement('b');
-     line.className=state;line.textContent=titles[i];
-     status.textContent=state==='done'?t('已就绪','Ready'):labels[state];
-     line.append(status);prep.append(line);
-   });
- }
- $('ol').replaceChildren(...rows.map(({state,at,passed,total},i)=>{
-   const li=document.createElement('li'),text=document.createElement('span'),status=document.createElement('b');
-   li.dataset.no=String(i+1).padStart(2,'0');li.className=state;
-   text.textContent=names[i];status.textContent=labels[state];
-   if(at){
-     const note=document.createElement('small');
-     note.textContent=time(at)+(total?' · '+t('检查通过 ','Checks passed ')+passed+'/'+total:'');
-     text.append(note);
-   }
-   li.append(text,status);return li;
- }));
-}
-async function refresh(){
- clearTimeout(timer);
- request?.abort();
- if(document.hidden)return;
- const controller=request=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),8000);
- try{
-   const res=await fetch('./progress.json',{cache:'no-store',signal:controller.signal});
-   if(!res.ok)throw Error();
-   const data=await res.json();
-   if(request!==controller)return;
-   if(!$('#error').hidden||JSON.stringify(last)!==JSON.stringify(data))render(data);
-   $('#error').hidden=true;
-   // The host switches the destination first. No URL from the report is trusted.
-   if(data.entryReady===true&&!data.sample&&location.pathname.endsWith('/install.html')){
-     request=null;
-     location.replace('./');
-   }
- }catch{
-   if(request!==controller||document.hidden)return;
-   document.body.classList.remove('busy');
-   $('#heading').textContent=t('进度同步中断','Progress updates paused');
-   $('#notice').hidden=true;
-   $('#error').hidden=false;
- }finally{
-   clearTimeout(timeout);
-   if(request===controller&&!document.hidden)timer=setTimeout(refresh,$('#error').hidden&&last?.current!==-1?4000:10000);
- }
-}
-$('button').onclick=refresh;
-document.addEventListener('visibilitychange',refresh);
-refresh();
+<script type="module">
+import {mountProgress} from './view.mjs';
+mountProgress(document,async signal=>{
+  const res=await fetch('./progress.json',{cache:'no-store',signal});
+  if(!res.ok)throw Error();
+  return res.json();
+},location.pathname.endsWith('/install.html')?()=>location.replace('./'):null);
 </script>
 </html>

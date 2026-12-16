@@ -1,7 +1,7 @@
 // GA1–GA8. Local host contract, real HTTP / SQLite and browser actions. No external service.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -180,6 +180,36 @@ test('GA6 chosen videos → ordered inputs → edit draft, no dispatch, undo pro
   await undo(changed,409);
   assert.equal(list('takes').length,8);
 });
+test('GA6 静态粗剪只纳入已采用图片，按镜序建草稿并保留模板',async()=>{
+  const p=insert('projects',{title:'静态试片'});
+  for(const [i,index] of [1,0,0].entries()){
+    const data=readFileSync('tests/media/'+index+'.jpg');
+    const f=saveFile(data,i+'.jpg','image/jpeg');
+    const s=insert('shots',{project_id:p.id,sort:3-i,title:'图'+i,duration:i+1});
+    const take=insert('takes',{shot_id:s.id,spec:{video:false},status:'done',file:f.id});
+    update('shots',s.id,{chosen:take.id});
+  }
+  const shot=insert('shots',{project_id:p.id,sort:4,title:'视频'});
+  const file=saveFile(execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','color=red:s=64x64:d=0.25','-movflags','frag_keyframe+empty_moov','-f','mp4','-']),'source.mp4','video/mp4');
+  const video=insert('takes',{shot_id:shot.id,spec:{video:true},status:'done',file:file.id});
+  update('shots',shot.id,{chosen:video.id});
+  const m=await propose({kind:'roughCut',template:'still',title:'静态剪辑',prompt:'按分镜顺序硬切',seconds:null},{...project,projectId:p.id});
+  assert.equal(m.reply.preview.skipped,2);
+  const {result}=await apply(m);
+  const sources=list('canvas_edges',{to_id:result.nodeId}).sort((a,b)=>a.ord-b.ord).map(e=>get('canvas_nodes',e.from_id));
+  assert.deepEqual(sources.map(n=>[n.type,n.title]),[['image','图2'],['image','图0']]);
+  assert.equal(get('canvas_nodes',result.nodeId).data.editDraft.template,'still');
+  assert.match(m.reply.preview.plan.prompt,/图2 · 3 s\n图0 · 1 s/);
+  assert.equal(get('canvas_nodes',result.nodeId).data.editDraft.prompt,m.reply.preview.plan.prompt);
+  assert.equal(get('canvas_nodes',result.nodeId).data.edit,undefined);
+  await undo(m);
+  const trailer=await propose({kind:'roughCut',template:'trailer',title:'预告',prompt:'',seconds:null},{...project,projectId:p.id});
+  const {result:next}=await apply(trailer);
+  assert.equal(get('canvas_nodes',next.nodeId).data.editDraft.template,'trailer');
+  assert.equal(list('canvas_edges',{to_id:next.nodeId}).length,3);
+  assert.equal(get('canvas_nodes',next.nodeId).data.edit,undefined);
+  await undo(trailer);
+});
 const box=p=>p.locator('.muse-panel textarea,.muse-sheet textarea').last();
 const say=async(p,text)=>{await box(p).fill(text);await box(p).press('Enter');};
 async function open(t,mobile,path,en=false){
@@ -221,7 +251,7 @@ test('GA1 live button reasons from the editor, omit removed references',async t=
   await say(p,'为什么不能剪辑？');
   await p.locator('.muse-tx').waitFor();
   const c=seen.at(-1).data.context;
-  assert.equal(c.buttons.find(b=>b.key==='edit').reason,'no_video');
+  assert.equal(c.buttons.find(b=>b.key==='edit').reason,'no_media');
   assert.equal(c.selected[0],n.id);
   await p.locator('.selref .muse-chip-x').click();
   await say(p,'这次呢？');
@@ -283,6 +313,7 @@ test('GA8 server retains the original task after page close',async t=>{
   assert.equal(calls,1);
 });
 test('GA8 jump and highlight, actual draft, queue retains the send-time project after navigation',async t=>{
+  const before=list('takes').length;
   const p=await open(t,false,'/projects/train/story');
   const field=p.locator('[data-field=story]');
   let release;
@@ -300,7 +331,7 @@ test('GA8 jump and highlight, actual draft, queue retains the send-time project 
   release();
   await p.getByText('带我去看').click();
   await p.locator('.agent-highlight').waitFor();
-  assert.equal(list('takes').length,8);
+  assert.equal(list('takes').length,before);
   let finish;
   installHost({...fixture,chat:async input=>{
     seen.push(input);

@@ -102,6 +102,14 @@ for (const [width,locale] of [[1280,'zh-CN'],[390,'en-US'],[1440,'en-US'],[320,'
     await btn(p.locator('.muse-tools'),en?'Add reference':'添加参考').click();
     await p.locator('.menu').getByText(asset.title,{exact:true}).click();
     await btn(p.locator('.muse-tools'),target).click();
+    const agentText=p.locator('.muse-ta');
+    for(const template of ['trailer','narrative']){
+      await p.locator('[data-edit="'+template+'"]').click();
+      assert.equal(await agentText.inputValue(),[en?'Create an edit draft from the chosen takes':'用已采用的素材创建剪辑草稿',
+        template==='trailer'?(en?'Trailer edit':'预告片剪辑'):(en?'Narrative edit':'叙事剪辑'),story].join('\n'));
+      if(template==='narrative')await agentText.fill(story);
+      await btn(p.locator('.muse-tools'),target).click();
+    }
     await cards.nth(2).click();
     assert.equal(await brief.inputValue(),story);
     await p.locator('.ct-library .writing-chip').waitFor();

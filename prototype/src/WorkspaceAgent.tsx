@@ -4,6 +4,7 @@ import { getHash, nav } from './router';
 import { api, invalidate } from './api';
 import { flushAll, pendingFields } from './drafts';
 import { toast } from './ui-store';
+import { editLabels } from '../shared/editing';
 import type { ChatMessage } from '../shared/model';
 import type { LocationInfo, Context, Target, Preview } from '../shared/workspaceAgent';
 
@@ -90,8 +91,8 @@ function changes({plan:p,labels,skipped,order}:Preview){
     ...n.inputs.map(id=>labels[id]),t(({text:'文本',image:'图片',video:'视频',edit:'剪辑'})[n.type])+' · '+n.title
   ].join(' → ')+'\n'+n.text);
   if(p.kind==='roughCut')return [t('新建画布')+' · '+p.title,...names,
-    ...(skipped?[t('跳过 {n} 镜（无可用视频）',{n:skipped})]:[]),
-    t('剪辑草稿')+' · '+(p.seconds===null?t('自动'):p.seconds+' s')+'\n'+p.prompt];
+    ...(skipped?[t('跳过 {n} 镜（无匹配素材）',{n:skipped})]:[]),
+    t(p.template?editLabels[p.template]:'剪辑草稿')+' · '+(p.seconds===null?t('自动'):p.seconds+' s')+'\n'+p.prompt];
   return [(p.kind==='connect'?t('连接'):t('断开连线'))+' · '+names.join(' → ')];
 }
 

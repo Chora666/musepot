@@ -1,27 +1,31 @@
-import '../src/migrate';
-import '../src/styles.css';
-import '../src/studio.css';
-import '../src/musepot.css';
-import './space.css';
-import { saveFrom } from '../src/download';
-import { Startup } from '../src/Startup';
-import { MusePotProvider } from '../src/MusePot';
-import { bindSpace } from '../src/transport';
-import { createTransport, type Invoke } from './bridge';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { revision } from '../../version.json';
+import { mountProgress } from '../install/view.mjs';
+import type { Encode, Invoke } from './bridge';
 
-// The host imports this factory once, outside React's render cycle.
-export function createMusePot(invoke: Invoke) {
-  bindSpace(createTransport(invoke));
-  // Existing attachment links are also used inside dialogs rendered via portals.
-  document.addEventListener('click', event => {
-    const link=event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[download]');
-    if (!link || event.defaultPrevented) return;
-    const url=link.getAttribute('href');
-    if (!url?.startsWith('/api/files/')) return;
-    event.preventDefault();
-    saveFrom(url,link.download || '',null);
+export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
+  // Loading the workspace also migrates drafts. Defer the whole module until delivery.
+  const Workspace = lazy(async () => {
+    const { createWorkspace } = await import('./workspace');
+    return { default: createWorkspace(invoke, encode) };
   });
+  async function read() {
+    const { result } = await invoke({payload:JSON.stringify({op:'installation',version:revision})});
+    const { status, data } = JSON.parse(result);
+    if (status !== 200 || data?.version !== revision) throw Error('Installation status unavailable');
+    return data;
+  }
   return function MusePotSpace() {
-    return <div id="mp-space"><MusePotProvider><Startup /></MusePotProvider></div>;
+    const host = useRef<HTMLDivElement>(null);
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+      if (ready) return;
+      const element = host.current!;
+      const root = element.shadowRoot ?? element.attachShadow({mode:'open'});
+      root.innerHTML = markup;
+      return mountProgress(root, read, () => setReady(true));
+    }, [ready]);
+    return ready ? <Suspense fallback={null}><Workspace /></Suspense> :
+      <div hidden ref={host} style={{height:'100%'}} />;
   };
 }

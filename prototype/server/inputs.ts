@@ -6,9 +6,13 @@ import type { Ref } from '../shared/studio.ts';
 import type { CanvasNode, CanvasEdge } from '../shared/model.ts';
 import { isMediaCard, canvasInputs, inputOrder, canvasMedia, remapMentions, connectionKind } from '../shared/canvasInputs.ts';
 
-export function fileAvailable(id:string) {
+export function availableFile(id:string) {
   const file=get('files',id);
-  return !!file&&!file.deleted_at&&existsSync(join(FILES_DIR,file.path));
+  return file&&!file.deleted_at&&existsSync(join(FILES_DIR,file.path))?file:undefined;
+}
+
+export function fileAvailable(id:string) {
+  return !!availableFile(id);
 }
 
 export function checkFiles(refs:Ref[]) {

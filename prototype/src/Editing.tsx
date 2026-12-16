@@ -8,10 +8,10 @@ import { useDraft, flushAll } from './drafts';
 import { NodeComposer } from './NodeComposer';
 import { ReferenceRail, ReferencePicker, useInputOrder } from './CanvasInputs';
 import { editInputs, type MediaIndex } from '../shared/canvasInputs';
-import type { EditRequest, EditRecord } from '../shared/editing';
+import { editLabels, editTemplates, isEditTemplate, type EditTemplate, type EditRequest, type EditRecord } from '../shared/editing';
 import './editing.css';
 
-export type EditSeed={inputs:{id:string;version?:number}[];prompt?:string;seconds?:number|null};
+export type EditSeed={template?:EditTemplate;inputs:{id:string;version?:number}[];prompt?:string;seconds?:number|null};
 export function askEdit(canvas:string,seed:EditSeed){
   window.dispatchEvent(new CustomEvent('musepot:edit',{detail:{canvas,seed}}));
 }
@@ -53,8 +53,8 @@ export function EditCard({node,open,count}:{node:CanvasNode;open:()=>void;count:
   </div>;
   return <div className="cut-empty">
     <Icon name="cut" size={32}/>
-    <strong>{t('剪辑')}</strong>
-    <span>{v.data.editDraft?.prompt||(!count?t('连接视频或文本'):t('填写剪辑要求'))}</span>
+    <strong>{t(v.data.editDraft?.template?editLabels[v.data.editDraft.template]:'剪辑')}</strong>
+    <span>{v.data.editDraft?.prompt||(!count?t('连接图片、视频或文本'):t('已连接 {n} 项',{n:count}))}</span>
   </div>;
 }
 
@@ -65,19 +65,25 @@ export function EditComposer({node,edges,byId,media,close,heading,history,connec
 }){
   const [v,set]=useDraft('canvas_nodes',node);
   const draft=v.data.editDraft!;
-  const {prompt,duration,optimize}=draft;
+  const {prompt,duration,optimize,template}=draft;
+  const still=template==='still';
   const change=(patch:Partial<typeof draft>)=>set({data:{...v.data,editDraft:{...draft,...patch}}});
   const {incoming,refs,sources,notes,invalid}=editInputs(node.id,edges,byId,media);
   const actions=useInputOrder(node,incoming,byId,media,refs,()=>{},false);
   const [confirm,setConfirm]=useState<EditRequest>();
   const edit=node.data.edit;
   const seconds=duration===''?null:Number(duration);
-  const warning=invalid?t('请检查空白文本、缺失或重复的视频'):sources.length>12?t('最多选择 12 个视频'):
-    seconds!==null&&(!(seconds>0)||!Number.isSafeInteger(seconds*24))?t('请按每秒 24 帧填写整帧时长'):'';
+  const hint=invalid?t('请补齐或移除不可用素材'):
+    !sources.length?t('请连接图片或视频'):
+    sources.length>12?t('最多选择 12 份素材'):
+    still&&sources.some(s=>media.available.get(s.node)?.type!=='image')?t('静态粗剪只用图片，请切换到普通剪辑'):
+    seconds!==null&&(!(seconds>0)||!Number.isSafeInteger(seconds*24))?t('请按每秒 24 帧填写整帧时长'):
+    still&&seconds!==null&&seconds*24<sources.length?t('每张图片至少需要一帧'):
+    !template&&!prompt.trim()&&!notes.length?t('填写剪辑要求或连接文本'):'';
   async function review(){
     if(!await inputsSaved()||!await flushAll())return;
     setConfirm({id:crypto.randomUUID(),target:node.id,canvas:node.canvas_id,previous:edit?.id,
-      sources,notes,prompt:prompt.trim(),seconds,optimize});
+      sources,notes,template,prompt:prompt.trim(),seconds,optimize});
   }
   if(edit?.state==='running')return <div className="stack cut-working">
     <div className="between"><strong>{editStatus(edit)}</strong><button className="icon-btn" onClick={close} aria-label={t('关闭')}><Icon name="close"/></button></div>
@@ -87,13 +93,18 @@ export function EditComposer({node,edges,byId,media,close,heading,history,connec
   </div>;
   return <>
     <NodeComposer heading={heading(<>
-      <strong className="cut-title"><Icon name="cut" size={18}/>{t('剪辑')}</strong>
-      {edit&&<button className="btn ghost" onClick={history}>{t('剪辑记录')}</button>}
+      <label className="cut-title"><Icon name="cut" size={18}/>
+        <select className="select bare" aria-label={t('剪辑模板')} value={template??''} onChange={e=>change({template:isEditTemplate(e.target.value)?e.target.value:undefined})}>
+          <option value="">{t('普通剪辑')}</option>
+          {editTemplates.map(key=><option key={key} value={key}>{t(editLabels[key])}</option>)}
+        </select>
+      </label>
+      {edit&&<button className="icon-btn" aria-label={t('剪辑记录')} title={t('剪辑记录')} onClick={history}><Icon name="timer"/></button>}
     </>)} close={close} fieldLabel="剪辑要求" value={prompt} change={value=>change({prompt:value.slice(0,4000)})}
-      placeholder={t('描述节奏、画面顺序或想保留的声音')}
+      placeholder={t(still?'按顺序静帧硬切，可补充每张图的停留时间':notes.length?'已使用文本参考，可补充剪辑要求':'描述节奏、画面顺序或想保留的声音')}
       rail={<div className="composer-rail">
         <ReferencePicker target={node.id} byId={byId} media={media} refs={refs} connect={connect} attach={()=>{}}/>
-        {!refs.length?<span className="muted">{t('连接视频或文本')}</span>:
+        {!refs.length?<span className="muted">{t('连接图片、视频或文本')}</span>:
           <ReferenceRail refs={refs} keys={incoming.map(e=>e.id)} actions={actions} insert={()=>{}} focus={focus} target={node.id} snapshot={false}/>}
       </div>}
       controls={<>
@@ -102,9 +113,9 @@ export function EditComposer({node,edges,byId,media,close,heading,history,connec
         <label className="cut-opt"><input type="checkbox" checked={optimize} onChange={()=>change({optimize:!optimize})}/>{t('自动审片优化')}</label>
       </>}
       label={edit?t('剪出新版'):t('开始剪辑')} submit={review}
-      reason={warning||(!sources.length?'no_video':!prompt.trim()?'no_brief':actions.pending?'saving':'')}
-      disabled={!!warning||!sources.length||!prompt.trim()||actions.pending}>
-      {warning&&<small role="status">{warning}</small>}
+      reason={!sources.length?'no_media':hint||(actions.pending?'saving':'')}
+      disabled={!!hint||actions.pending}>
+      {hint&&refs.length>0&&<small className="muted">{hint}</small>}
     </NodeComposer>
     {confirm&&<ConfirmEdit request={confirm} byId={byId} close={()=>setConfirm(undefined)}/>}
   </>;
@@ -132,15 +143,15 @@ function ConfirmEdit({request,byId,close}:{request:EditRequest;byId:Map<string,C
   return <Sheet open onClose={()=>{if(!busy)close();}}>
     <div className="cut-sheet">
       <header><h2>{t('确认剪辑')}</h2><button className="icon-btn" aria-label={t('关闭')} onClick={close} disabled={busy}><Icon name="close"/></button></header>
-      <strong>{t('视频素材')} · {request.sources.length}　{request.seconds===null?t('自动'):request.seconds+' '+t('秒')}</strong>
+      <strong>{t(request.template?editLabels[request.template]:'普通剪辑')} · {request.sources.length}　{request.seconds===null?t('自动'):request.seconds+' '+t('秒')}</strong>
       <div className="cut-list">
         {request.sources.map(({node},i)=><p key={node}>{i+1} · {tParts(byId.get(node)?.title??t('附件缺失'))}</p>)}
         {request.notes.map(({node,text})=><p key={node}><Icon name="text" size={16}/> {text}</p>)}
       </div>
-      <div className="cut-prompt">{request.prompt}</div>
+      {request.prompt&&<div className="cut-prompt">{request.prompt}</div>}
       <span>{t('自动审片优化')} · {request.optimize?t('开启'):t('关闭')}</span>
       <footer>
-        <span className="muted">{t('仅剪所选视频，原片保留')}</span>
+        <span className="muted">{t('只剪所选素材，保留原件')}</span>
         <button className="btn primary" disabled={busy||(!unknown&&(!service?.editing||!!error))} onClick={submit}>
           {unknown?t('核对原任务'):t('确认剪辑')}</button>
       </footer>
@@ -167,7 +178,7 @@ export function EditHistory({nodes,selected,locate,close}:{
       {entries.map(n=>{
         const versions=[n.data.edit!,...n.data.editHistory??[]];
         return versions.map((item,i)=><details className="cut-review" key={item.id} open={!!selected&&i===0}>
-          <summary>{tParts(n.title)} · V{versions.length-i} · {editStatus(item)}</summary>
+          <summary>{tParts(n.title)} · V{versions.length-i} · {item.template&&t(editLabels[item.template])+' · '}{editStatus(item)}</summary>
           <p>{item.prompt}</p>
           {item.notes?.map(note=><p key={note.node}>{note.text}</p>)}
           <header>

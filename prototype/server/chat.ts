@@ -7,6 +7,7 @@ import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { compact, recall } from './chatMemory.ts';
+import { editTemplates } from '../shared/editing.ts';
 import { z } from 'zod';
 import { Location, Destination, Plan } from '../shared/workspaceAgent.ts';
 import { snapshotContext, queryFor, instruction } from './workspaceAgent.ts';
@@ -30,7 +31,8 @@ for (const m of list('messages', { status: 'running' })) update('messages', m.id
 const Reply = z.object({
   plan:Plan.optional(), target:Destination.optional(),
   edit: z.strictObject({
-    prompt: z.string().trim().min(1).max(4000),
+    template: z.enum(editTemplates).optional(),
+    prompt: z.string().trim().max(4000),
     seconds: z.number().positive().refine(n=>Number.isSafeInteger(n*24)).nullable(),
     refs: z.array(z.number().int().min(0)).min(1).max(12),
   }).optional(),
@@ -176,7 +178,8 @@ function done(id: string, reply: ReplyIn) {
   if (edit) {
     const refs = edit.refs.map(i=>user.refs[i]);
     if (reply.proposal || new Set(edit.refs).size!==refs.length ||
-        !refs.some(r=>r?.frames?.length)||refs.some(r=>r?.kind!=='node'||(!r.frames?.length&&r.type!=='text')||
+        !refs.some(r=>r?.file||r?.frames?.length)||refs.some(r=>r?.kind!=='node'||(!r.file&&!r.frames?.length&&r.type!=='text')||
+          (edit.template==='still'&&r.frames?.length)||
           !r.canvas_id||r.canvas_id!==refs[0].canvas_id)) throw Error('edit refs');
   }
   const proposal = proposalOf(reply, user);

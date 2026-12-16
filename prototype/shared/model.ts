@@ -54,7 +54,7 @@ export interface WhiteboxPoint { id: string; label: string; kind: 'person' | 'ca
 export interface NodeData {
   edit?: import('./editing').EditRecord;
   editHistory?: import('./editing').EditRecord[];
-  editDraft?: { prompt:string; duration:string; optimize:boolean };
+  editDraft?: { template?:import('./editing').EditTemplate; prompt:string; duration:string; optimize:boolean };
   shotMode?:string;
   remixOf?:string;
   suggestedShot?:string;
@@ -65,7 +65,7 @@ export interface NodeData {
 }
 export type ShotPlan = Pick<import('./studio').Spec,'mode'|'aspect'|'video'|'refs'>;
 export type SourceFields = { plan?:ShotPlan; title: string; text?: string; prompt?: string; duration?: number | null };
-export interface CanvasNode extends Base { fileMissing?:boolean; canvas_id: string; type: 'text' | 'image' | 'video' | 'edit' | 'generate' | 'whitebox'; x: number; y: number; w: number; h: number; title: string; data: NodeData; origin_key: string | null; source_snapshot: Partial<SourceFields> | null }
+export interface CanvasNode extends Base { fileHash?:string; fileMissing?:boolean; canvas_id: string; type: 'text' | 'image' | 'video' | 'edit' | 'generate' | 'whitebox'; x: number; y: number; w: number; h: number; title: string; data: NodeData; origin_key: string | null; source_snapshot: Partial<SourceFields> | null }
 export interface CanvasEdge extends Base { canvas_id: string; from_id: string; to_id: string; kind: 'ref' | 'first' | 'last'; ord: number; reference?: import('./studio').Ref }
 export interface GenTask extends Base { canvas_id: string; node_id: string; mode: string; status: 'queued' | 'running' | 'succeeded' | 'failed'; input: GenInput; error: string | null; attempts: number; provider: string; result_node_ids: string[] }
 export interface FileRow extends Base { name: string; mime: string; size: number; path: string; sha256?: string | null }
@@ -78,7 +78,7 @@ export interface Take extends Base {
   checkpoint?:{stage:string;at:number;artifacts:string[]};
   expected?:{seconds:number;targetFrames:number;fps:number;version:string;requiredEvents:string[]};
   delivery?: {seconds:number; frames:number; sha256:string; version:string; revision:string|number};
-  fileMissing?:boolean;
+  fileHash?:string; fileMissing?:boolean;
   shot_id: string | null; node_id?: string; canvas_id?: string; output_id?: string;
   /** 侧栏 Muse 对话里确认的生成：来源回复的消息 id，用户点了才挂到画布卡上 */
   chat_id?: string | null;

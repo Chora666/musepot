@@ -15,7 +15,7 @@ const {server}=await import('../server/index.ts');
 const {get,list,insert}=await import('../server/db.ts');
 const {saveFile,digest}=await import('../server/files.ts');
 const {installHost}=await import('../server/production.ts');
-const {checkTimeline}=await import('../server/editing.ts');
+const {checkTimeline,directive}=await import('../server/editing.ts');
 if(!server.listening)await once(server,'listening');
 const root='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch();
@@ -253,4 +253,209 @@ test('Agent 提议连视频和文本，确认后关页完成，恢复仍可读',
   },id);
   assert.equal(sent.length,4);
   assert.equal(list('takes').length,0);
+});
+test('静态粗剪与混剪：图片连线、空白文本、摘要去重、按序硬切、确认与原卡回写',async t=>{
+  const before=sent.length;
+  const stills=[0,1,0].map((i,index)=>{
+    const file=saveFile(readFileSync('tests/media/'+i+'.jpg'),'frame'+index+'.jpg','image/jpeg');
+    const card=insert('canvas_nodes',{canvas_id:canvas.id,title:'分镜图'+index,type:'image',x:index*360,y:760,w:300,h:180,data:{file:file.id,mime:file.mime}});
+    return {node:card.id,file:file.id};
+  });
+  const blank=insert('canvas_nodes',{canvas_id:canvas.id,title:'空白备注',type:'text',x:0,y:1000,w:300,h:160,data:{text:'  '}});
+  const p=await open(t,1280);
+  await p.locator('.canvas-add').click();
+  await p.locator('.menu').getByText('剪辑节点',{exact:true}).click();
+  const panel=p.locator('.node-composer');
+  const template=panel.getByLabel('剪辑模板');
+  await template.waitFor();
+  const target=await p.locator('.node.sel').getAttribute('data-node');
+  const link=async(from_id,ord)=>assert.equal((await post({canvas_id:canvas.id,from_id,to_id:target,ord,kind:'ref'},'/api/t/canvas_edges')).status,200);
+  await link(blank.id,0);
+  await p.reload();
+  await panel.getByText('请连接图片或视频').waitFor();
+  assert.equal(await panel.locator('[role=status]').count(),0);
+  for(const [i,s] of stills.slice(0,2).entries()){
+    await panel.getByLabel('添加节点参考').click();
+    await p.locator('.v-dialog').getByText('分镜图'+i,{exact:true}).first().click();
+    await panel.locator('.rail-cell').nth(i+1).waitFor();
+  }
+  await link(stills[2].node,3);
+  await p.reload();
+  const start=panel.getByText('开始剪辑');
+  assert.ok(await start.isDisabled());
+  await template.selectOption('still');
+  await panel.getByLabel('成片秒数').fill('2');
+  await panel.getByLabel('成片秒数').blur();
+  await waitFor(()=>get('canvas_nodes',target).data.editDraft.duration==='2');
+  await p.reload();
+  assert.equal(await template.inputValue(),'still');
+  await start.click();
+  const sheet=p.locator('.cut-sheet');
+  await sheet.waitFor();
+  assert.equal(await sheet.locator('.cut-list p').count(),2);
+  assert.equal(sent.length,before);
+  const output=join(dir,'still.mp4');
+  execFileSync('ffmpeg',['-v','error',...['0','1'].flatMap(i=>['-loop','1','-framerate','24','-i','tests/media/'+i+'.jpg']),
+    '-filter_complex','[0:v]scale=320:180,setsar=1,trim=end_frame=18,setpts=PTS-STARTPTS[a];[1:v]scale=320:180,setsar=1,trim=end_frame=30,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0',
+    '-pix_fmt','yuv420p','-c:v','libx264',output]);
+  const clip=readFileSync(output),sha256=digest(clip);
+  const stillCuts=stills.slice(0,2).map(({node},i)=>({node,start:0,end:i?30:18,overlap:0,reason:'按分镜顺序'}));
+  reply={clip,review:{sha256,cuts:stillCuts,revisions:[{sha256,action:'静态粗剪',issues:[],watched:true,listened:false}]}};
+  await sheet.getByRole('button',{name:'确认剪辑'}).click();
+  await waitFor(()=>record(target)?.state==='done');
+  const edit=record(target);
+  assert.ok(edit.file);
+  assert.deepEqual(edit.notes,[]);
+  assert.equal(edit.template,'still');
+  assert.equal(edit.prompt,'');
+  assert.deepEqual(edit.sources.map(s=>s.media),['image','image']);
+  assert.equal(checkTimeline(edit,edit.review,new Map()),48);
+  for(const cuts of [stillCuts.toReversed(),[{...stillCuts[0],overlap:1},{...stillCuts[1],end:31}],[{...stillCuts[0],start:1,end:19},stillCuts[1]]])
+    assert.throws(()=>checkTimeline(edit,{cuts},new Map()));
+  await link(files[0].node,4);
+  await link(note.id,5);
+  await p.reload();
+  await panel.getByText('静态粗剪只用图片，请切换到普通剪辑').waitFor();
+  await template.selectOption('');
+  await panel.getByText('剪出新版').click();
+  await sheet.getByText(note.data.text,{exact:false}).waitFor();
+  assert.equal(await panel.getByLabel('剪辑要求').inputValue(),'');
+  assert.equal(await sheet.locator('.cut-list p').count(),4);
+  assert.equal(sent.length,before+1);
+  const mixed=join(dir,'mixed.mp4');
+  execFileSync('ffmpeg',['-v','error','-i',output,'-i',join(dir,'0.mp4'),
+    '-filter_complex','[0:v]select=not(mod(n\\,2)),setpts=N/24/TB,setsar=1[a];[1:v]setsar=1[b];[a][b]concat=n=2:v=1:a=0[v];[1:a]adelay=1000:all=1[audio]',
+    '-map','[v]','-map','[audio]','-t','2','-pix_fmt','yuv420p','-c:v','libx264','-c:a','aac',mixed]);
+  const mp4=readFileSync(mixed),hash=digest(mp4);
+  reply={clip:mp4,review:{sha256:hash,cuts:[...stillCuts.map(c=>({...c,end:c.end/2})),
+    {node:files[0].node,start:0,end:24,overlap:0,reason:'保留现场环境声'}],
+    revisions:[{sha256:hash,action:'图片与视频混排',issues:[],watched:true,listened:true}]}};
+  await sheet.getByRole('button',{name:'确认剪辑'}).click();
+  await waitFor(()=>record(target)?.id!==edit.id&&record(target)?.state==='done');
+  const next=record(target);
+  assert.equal(next.template,undefined);
+  assert.deepEqual(next.notes,[{node:note.id,text:note.data.text}]);
+  assert.deepEqual(next.sources.map(s=>s.media),['image','image','video']);
+  assert.equal(get('canvas_nodes',target).data.editHistory[0].file,edit.file);
+  assert.equal(sent.length,before+2);
+  assert.equal(list('takes').length,0);
+  reply=result;
+});
+test('MP-092 · 有音轨未实听，或仅抽帧未实播，都只交样片',async()=>{
+  try{
+    for(const flags of [{watched:true,listened:false},{watched:false,listened:true}]){
+      const body=draft();
+      reply={clip,review:{...result.review,revisions:[{...revisions[1],...flags}]}};
+      assert.ok((await post(body)).ok);
+      await waitFor(()=>record(body.target)?.state==='sample');
+      assert.ok(record(body.target).file);
+    }
+  }finally{reply=result;}
+});
+
+test('MP-092 · 同一组图片确认六种剪辑，只附所选策略，拒绝多选、无效模板和过期确认',async()=>{
+  const keys=['still','narrative','trailer','rhythmic','montage','condensed'];
+  const common=readFileSync('../skills/musepot-editor/SKILL.md','utf8').trim();
+  assert.equal(directive().rules,common);
+  const sources=[0,1].map(i=>{
+    const f=saveFile(readFileSync('tests/media/'+i+'.jpg'),'frame.jpg','image/jpeg');
+    const card=insert('canvas_nodes',{canvas_id:canvas.id,type:'image',title:'镜 '+i,x:i*350,y:1800,w:300,h:180,data:{file:f.id,mime:f.mime}});
+    return {node:card.id,file:f.id};
+  });
+  const before=sent.length;
+  for(const [i,template] of keys.entries()){
+    const data={editDraft:{template,prompt:'',duration:'2',optimize:true}};
+    const target=insert('canvas_nodes',{canvas_id:canvas.id,type:'edit',title:template,x:800,y:1800,w:300,h:230,data}).id;
+    sources.forEach((s,ord)=>insert('canvas_edges',{canvas_id:canvas.id,from_id:s.node,to_id:target,ord}));
+    const body={target,canvas:canvas.id,id:crypto.randomUUID(),seconds:2,optimize:true,prompt:'',sources,notes:[],template};
+    for(const bad of ['unknown',keys[(i+1)%6],keys.slice(0,2)])assert.ok(!(await post({...body,template:bad})).ok);
+    assert.equal(sent.length,before+i);
+    const end=[18,21,32,12,24,16][i];
+    const out=join(dir,template+'-fixture.mp4');
+    execFileSync('ffmpeg',['-v','error',...['0','1'].flatMap(j=>['-loop','1','-framerate','24','-i','tests/media/'+j+'.jpg']),
+      '-filter_complex','[0:v]scale=320:180,setsar=1,trim=end_frame='+end+',setpts=PTS-STARTPTS[a];[1:v]scale=320:180,setsar=1,trim=end_frame='+(48-end)+',setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0',
+      '-pix_fmt','yuv420p','-c:v','libx264',out]);
+    const clip=readFileSync(out),sha256=digest(clip);
+    reply={clip,review:{sha256,cuts:sources.map(({node},j)=>({node,start:0,end:j?48-end:end,overlap:0,reason:template})),
+      revisions:[{sha256,action:template,issues:[],watched:false,listened:false}]}};
+    assert.ok((await post(body)).ok);
+    await waitFor(()=>record(target)?.file);
+    assert.equal(record(target).template,template);
+    assert.equal(record(target).state,'sample');
+    const {snapshot,rules}=sent.at(-1);
+    const extra=readFileSync('../skills/musepot-editor/strategies/'+template+'.md','utf8').trim();
+    assert.equal(rules,common+'\n\n'+extra);
+    assert.equal(snapshot.rulesHash,digest(Buffer.from(rules)));
+    assert.equal(snapshot.rulesVersion,'1.2.0');
+    assert.equal(record(target).review.sha256,sha256);
+  }
+  assert.equal(sent.length,before+6);
+  reply=result;
+});
+
+test('图片提议按序落到静态粗剪，双端中英文与窄屏可操作',async t=>{
+  const before=sent.length;
+  const board=insert('canvases',{title:'晚班列车'});
+  const refs=[0,1].map(i=>{
+    const f=saveFile(readFileSync('tests/media/'+i+'.jpg'),'frame.jpg','image/jpeg');
+    const card=insert('canvas_nodes',{canvas_id:board.id,type:'image',title:'镜 0'+(i+1),x:0,y:i*300,w:300,h:180,data:{file:f.id,mime:f.mime}});
+    return {kind:'node',id:card.id};
+  });
+  installHost({...host,chat:async()=>({text:'按镜序预览',candidates:[],edit:{template:'still',seconds:4,prompt:'',refs:[0,1]}})});
+  const res=await post({text:'静态粗剪',refs,request_id:crypto.randomUUID()},'/api/chat/send');
+  const {conversation,messages}=await res.json();
+  await waitFor(()=>get('messages',messages.find(m=>m.role==='muse').id).reply?.edit);
+  const a=await browser.newPage({locale:'zh-CN'});
+  t.after(()=>a.close());
+  await a.goto(root+'/#/canvas/'+board.id);
+  await a.evaluate(id=>{
+    localStorage.setItem('muse-conversation',JSON.stringify(id));
+    localStorage.setItem('muse-open','true');
+  },conversation.id);
+  await a.reload();
+  await a.locator('[data-node="'+refs[0].id+'"]').waitFor({timeout:5000});
+  await a.getByText('创建剪辑节点').click({timeout:5000});
+  await a.locator('.node-composer select').waitFor({timeout:5000});
+  const edit=list('canvas_nodes',{canvas_id:board.id,type:'edit'})[0];
+  assert.equal(edit.data.editDraft.template,'still');
+  assert.deepEqual(list('canvas_edges',{to_id:edit.id}).sort((l,r)=>l.ord-r.ord).map(e=>e.from_id),refs.map(r=>r.id));
+  for(const locale of ['zh-CN','en-US'])for(const width of [1280,390,320]){
+    const mobile=width<768,en=locale==='en-US';
+    const p=await browser.newPage({locale,viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile});
+    t.after(()=>p.close());
+    p.setDefaultTimeout(5000);
+    await p.goto(root+'/');
+    await p.evaluate(()=>localStorage.setItem('muse-open','false'));
+    await p.goto(root+'/#/canvas/'+board.id+'?focus='+edit.id);
+    await p.reload();
+    await p.locator('[data-node="'+edit.id+'"] .cut-empty').click();
+    const panel=p.locator('.node-composer');
+    await panel.locator('.rail-cell').nth(1).waitFor();
+    assert.equal(await panel.locator('select').inputValue(),'still');
+    assert.ok(await panel.getByText(en?'Start edit':'开始剪辑',{exact:true}).isEnabled());
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.EDIT_SHOTS&&width!==320){
+      await p.evaluate(async()=>{await document.fonts.ready;await Promise.allSettled([...document.images].map(i=>i.decode()));});
+      await p.screenshot({path:'../screenshots/'+(en?'en/':'')+(mobile?'mobile':'desktop')+'/still-cut.png',animations:'disabled'});
+    }
+    assert.deepEqual(await panel.locator('option').evaluateAll(a=>a.map(e=>e.value)),['','still','narrative','trailer','rhythmic','montage','condensed']);
+    await p.evaluate(()=>localStorage.setItem('muse-open','true'));
+    await p.reload();
+    await p.locator('.muse-tools').getByLabel(en?'Creative templates':'创作模板').click();
+    const library=p.locator('.ct-edits');
+    await library.waitFor();
+    assert.equal(await library.locator('button').count(),6);
+    assert.ok(await library.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.EDIT_SHOTS&&width!==320){
+      await p.mouse.move(1,1);
+      await p.evaluate(()=>document.fonts.ready);
+      await p.screenshot({path:'../screenshots/'+(en?'en/':'')+(mobile?'mobile':'desktop')+'/edit-templates.png',animations:'disabled'});
+    }
+    const n=list('canvas_nodes',{canvas_id:board.id,type:'edit'}).length;
+    await library.locator('[data-edit="trailer"]').click();
+    await waitFor(()=>list('canvas_nodes',{canvas_id:board.id,type:'edit'}).length===n+1);
+    assert.equal(list('canvas_nodes',{canvas_id:board.id,type:'edit'}).filter(x=>x.data.editDraft.template==='trailer').length,n);
+    await p.close();
+  }
+  assert.equal(sent.length,before);
 });

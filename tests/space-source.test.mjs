@@ -9,13 +9,19 @@ import {stage,checkInventory,sources} from '../tools/space-source.mjs';
 
 const {createTransport}=await tsImport('../prototype/space/bridge.ts',import.meta.url);
 const sha=data=>createHash('sha256').update(data).digest('hex');
-const connect=fn=>createTransport(async ({payload})=>({result:JSON.stringify(await fn(JSON.parse(payload)))}));
+const encode=bytes=>Buffer.from(bytes).toString('base64');
+const connect=(fn,encoder=encode)=>createTransport(async ({payload})=>({result:JSON.stringify(await fn(JSON.parse(payload)))}),encoder);
 
 test('space staging preserves the source tree and rejects mixed or incomplete builds',t=>{
   const dir=mkdtempSync(join(tmpdir(),'mp-stage-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const files=stage(dir);
   checkInventory(files);
+  const entry=readFileSync(join(dir,'client/src/App.tsx'),'utf8');
+  assert.match(entry,/import \{ bytesToBase64 \} from '@hatch\/space-sdk\/client'/);
+  assert.match(entry,/createMusePot\(input => api\.musepot\(input\), bytesToBase64,/);
+  for(const f of files.filter(f=>/\.[mt]sx?$/.test(f.path)))
+    assert.doesNotMatch(readFileSync(join(dir,f.path),'utf8'),/String\s*\.\s*fromCharCode\s*\(\s*\.\.\./,f.path);
   assert.equal(files.find(f=>f.path==='client/src/version.json').sha256,sha(readFileSync('version.json')));
   assert.throws(()=>stage(dir));
   assert.equal(sources().digest,JSON.parse(readFileSync('MUSE-REPORT.json')).frontend.digest);
@@ -87,4 +93,30 @@ test('resume by verified index, preserve bytes on out-of-order reads, reject cor
   await assert.rejects(request('/api/files/other'),/Wrong file/);
   broken='whole';await assert.rejects(read(),/digest/);
   broken='part';await assert.rejects(read(),/chunk/);
+});
+
+test('space uploads use the injected encoder for each chunk and preserve Markdown as UTF-8',async()=>{
+  const text='# 灵感 🌧️\n'.repeat(10000);
+  const raw=Buffer.from(text);
+  const parts=[],sizes=[];
+  const request=connect(m=>{
+    if(m.op==='request')return {status:200,revision:0};
+    if(m.op==='begin'){
+      assert.equal(m.mime,'text/markdown');
+      assert.equal(m.sha,sha(raw));
+      return {status:200,data:{id:'md',received:[]}};
+    }
+    if(m.op==='put'){
+      parts.push(Buffer.from(m.base64,'base64'));
+      return {status:200,data:m};
+    }
+    assert.equal(m.op,'commit');
+    assert.equal(m.path,'/api/import/markdown');
+    assert.equal(m.expected,0);
+    return {status:200,revision:1,data:{ideas:1}};
+  },bytes=>{sizes.push(bytes.length);return encode(bytes);});
+  await request('/api/status');
+  await request('/api/import/markdown',{method:'POST',headers:{'content-type':'text/markdown'},body:text});
+  assert.deepEqual(sizes,[131072,raw.length-131072]);
+  assert.deepEqual(Buffer.concat(parts),raw);
 });

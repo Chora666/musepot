@@ -161,7 +161,7 @@ for(const width of [1366,390]){
     else await p.mouse.up();
     const menu=p.locator('.drop-menu');
     await menu.getByText('新建上游').waitFor();
-    assert.equal(await btn(menu,'图片').count(),0);
+    assert.ok(await btn(menu,'图片').isEnabled());
     await btn(menu,'文本').click();
     await p.locator('.edge-hit').waitFor({state:'attached'});
     const [e]=await api('t/canvas_edges?canvas_id='+c);
@@ -175,7 +175,7 @@ for(const width of [1366,390]){
     await p.locator('.edge-hit').waitFor({state:'detached'});
     assert.deepEqual((await api('t/canvas_nodes?canvas_id='+c)).map(n=>n.id),[a.id]);
   });
-  test('P23 上下叠放、点选来源及空视频占位 '+width,async t=>{
+  test('P23 上下叠放、点选来源及空图片和视频占位 '+width,async t=>{
     const c=await board(),note=await make(c,'要求','text',0,0,{text:'让画面停一下'});
     const cut=await make(c,'剪辑','edit',0,380,{editDraft:{prompt:'',duration:'',optimize:true}});
     const p=await open(t,c,cut,width);
@@ -194,12 +194,13 @@ for(const width of [1366,390]){
     assert.deepEqual((await rows()).map(e=>[e.from_id,e.to_id]),[[note.id,cut.id]]);
     const node={title:'待上传',x:500,y:0,w:300,h:230,type:'video',data:{mode:'t2v',prompt:''}};
     const path='canvas/'+c+'/extend';
-    await api(path,{to:cut.id,node:{...node,type:'image'}},409);
+    await api(path,{to:cut.id,node:{...node,type:'edit',data:{editDraft:{prompt:'',duration:'',optimize:true}}}},409);
     await api(path,{from:cut.id,node},409);
     await api(path,{from:note.id,to:cut.id,node},409);
     assert.equal((await api('t/canvas_nodes?canvas_id='+c)).length,2);
     const pending=await api(path,{to:cut.id,node});
-    assert.deepEqual((await rows()).sort((a,b)=>a.ord-b.ord).map(e=>e.from_id),[note.id,pending.id]);
+    const image=await api(path,{to:cut.id,node:{...node,type:'image',data:{mode:'t2i',prompt:''}}});
+    assert.deepEqual((await rows()).sort((a,b)=>a.ord-b.ord).map(e=>e.from_id),[note.id,pending.id,image.id]);
     await p.goto('about:blank');
     await p.goto(url(c,cut));
     await click(card(p,cut));

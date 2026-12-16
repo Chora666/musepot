@@ -1,11 +1,11 @@
 {
-  "version": "1.0.20",
+  "version": "1.0.21",
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "3052e8bfb1f5fa925d9c3a85c3420716e1d5c4e1e538d47a2f64f01efd80b389",
+    "digest": "424fb377742b4aa8d2544dc90992e30d71978cc1a3f17c379265ac9dfdd683aa",
     "received": false,
     "verified": false,
     "blocked": ""
@@ -15,6 +15,204 @@
     "report": null,
     "blocked": ""
   },
+  "services": {
+    "write": {
+      "feature": "MP-035",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "writeImages": {
+      "feature": "MP-035",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "associate": {
+      "feature": "MP-037",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "transcribe": {
+      "feature": "MP-026",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "dictation": {
+      "feature": "MP-026",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "image": {
+      "feature": "MP-048",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "referenceImage": {
+      "feature": "MP-048",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "video": {
+      "feature": "MP-049",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "longVideo": {
+      "feature": "MP-057",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "answer": {
+      "feature": "MP-063",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "chat": {
+      "feature": "MP-085",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "summarize": {
+      "feature": "MP-088",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    },
+    "editing": {
+      "feature": "MP-068",
+      "status": "待核对",
+      "build": "",
+      "handler": "",
+      "binding": "",
+      "evidence": "",
+      "beforeDispatch": false,
+      "dispatchCount": null,
+      "blocked": "",
+      "next": "",
+      "production": "未测",
+      "approval": "",
+      "liveEvidence": ""
+    }
+  },
+  "partialApproval": null,
   "rounds": [
     {
       "round": 0,
@@ -1426,6 +1624,45 @@
       "blocked": ""
     },
     {
+      "id": "MP-091",
+      "step": "3.4",
+      "name": "静态粗剪模板",
+      "checks": [
+        "F10",
+        "F11",
+        "T17",
+        "desktop/still-cut.png",
+        "mobile/still-cut.png",
+        "en/desktop/still-cut.png",
+        "en/mobile/still-cut.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-092",
+      "step": "3.4",
+      "name": "剪辑与预演",
+      "checks": [
+        "F10",
+        "F11",
+        "F24",
+        "T17",
+        "desktop/edit-templates.png",
+        "mobile/edit-templates.png",
+        "en/desktop/edit-templates.png",
+        "en/mobile/edit-templates.png",
+        "desktop/still-cut.png",
+        "mobile/still-cut.png",
+        "en/desktop/still-cut.png",
+        "en/mobile/still-cut.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
       "id": "MP-069",
       "step": "4",
       "name": "画布性能与压力复测",
@@ -1986,6 +2223,9 @@
       "canvasVerified": false,
       "agentVerified": false,
       "nodeFirstVerified": false,
+      "strategiesVerified": false,
+      "stillCutVerified": false,
+      "mixedMediaVerified": false,
       "inPlaceVerified": false,
       "originalsPreserved": false,
       "generations": null
@@ -3001,6 +3241,22 @@
       "followUp": "待验证"
     },
     {
+      "id": "desktop/still-cut.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "desktop/edit-templates.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "mobile/about.png",
       "status": "未测",
       "environment": "",
@@ -3468,6 +3724,22 @@
       "followUp": "待验证"
     },
     {
+      "id": "mobile/still-cut.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "mobile/edit-templates.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "interactions/context.png",
       "status": "未测",
       "environment": "",
@@ -3596,6 +3868,22 @@
       "followUp": "待验证"
     },
     {
+      "id": "en/desktop/still-cut.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/desktop/edit-templates.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
       "id": "en/mobile/about.png",
       "status": "未测",
       "environment": "",
@@ -3693,6 +3981,22 @@
     },
     {
       "id": "en/mobile/composer.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/still-cut.png",
+      "status": "未测",
+      "environment": "",
+      "observed": "",
+      "evidence": "",
+      "followUp": "待验证"
+    },
+    {
+      "id": "en/mobile/edit-templates.png",
       "status": "未测",
       "environment": "",
       "observed": "",
