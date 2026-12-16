@@ -8,6 +8,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const revision=JSON.parse(readFileSync(join(root,'version.json'))).revision;
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const entry='client/src/App.tsx';
+const versionPath='client/src/version.json';
 const prefix='client/src/musepot/';
 const wrapper=`import { createMusePot } from './musepot/space/entry';
 import { api } from './api';
@@ -28,13 +29,13 @@ function paths(){
 }
 export function sources(){
   const files=paths().map(path=>item(prefix+path,readFileSync(join(root,'prototype',path))));
-  files.push(item(entry,Buffer.from(wrapper)));
+  files.push(item(versionPath,readFileSync(join(root,'version.json'))),item(entry,Buffer.from(wrapper)));
   return {revision,entry,files,digest:sha(JSON.stringify({revision,files}))};
 }
 function inventory(dir){
   const tree=join(dir,prefix);
   const files=readdirSync(tree,{recursive:true}).map(f=>prefix+f.replaceAll('\\','/')).sort();
-  return [...files,entry].flatMap(path=>{
+  return [...files,versionPath,entry].flatMap(path=>{
     const location=join(dir,path);
     const stat=lstatSync(location);
     if(stat.isDirectory())return [];
@@ -50,6 +51,7 @@ export function stage(dir){
     mkdirSync(dirname(dest),{recursive:true});
     copyFileSync(join(root,'prototype',path),dest);
   }
+  copyFileSync(join(root,'version.json'),join(dir,versionPath));
   writeFileSync(join(dir,entry),wrapper);
   return inventory(dir);
 }

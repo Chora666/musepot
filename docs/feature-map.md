@@ -39,7 +39,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-005 | 1.1 | 自动保存与断点恢复 | src/drafts.tsx src/resume.ts | server/recovery.ts server/db.ts | 草稿和最后位置按对象保存，重开可接续 | 断网、拒写或冲突保留未确认稿 | 无 | T1 S2 P4 |
 | MP-006 | 1.2 | 冷启动、热启动与重试 | src/Startup.tsx | src/api.ts | 普通慢启动显示「烹饪中…」或「Cooking…」，画布恢复保留具体说明，分开记录宿主和工作台耗时，缓存命中后可操作 | 超时可重试，尊重减少动效 | startup | L1 L2 L3 |
 | MP-007 | 1.2 | 主页、导航与返回 | src/App.tsx src/pages/Home.tsx | src/router.ts src/resume.ts src/transport.ts prototype/space/entry.tsx server/index.ts#previews | 按内容宽度重排，标题下先显示继续创作横幅，只用最后打开的项目，手机单图，平板与电脑按宽度拼图，恢复上次位置 | 缺图保留接续，不跨项目，不预载视频，旋转、后退不白屏 | home home-agent | F1 T8 V1 V2 P1 P2 F23 |
-| MP-090 | 1.2 | 关于 MusePot | src/App.tsx src/pages/Home.tsx | src/ui.tsx#Sheet LICENSE version.json | 左栏底部「关于」，收起为信息图标，手机工作台页尾进入。查看版本、作者、MIT 和 GitHub | 仅主动打开外链，关闭保留原页与草稿，无需联网查看署名 | about | F1 T15 |
+| MP-090 | 1.2 | 关于 MusePot | src/App.tsx src/pages/Home.tsx | src/ui.tsx#Sheet LICENSE version.json | 左栏底部「关于」，收起为信息图标，手机工作台页尾进入。版本号与 Git 标签一致，查看作者、MIT 和 GitHub | 仅主动打开外链，关闭保留原页与草稿，无需联网查看署名 | about | F1 T15 |
 | MP-008 | 1.2 | 双主题和通用控件 | src/musepot.css src/MusePot.tsx | src/MusePotEngine.ts | 主题、焦点、下拉菜单、触控热区一致 | 不支持定制菜单时保留原生选择 | darkroom home library-detail | V4 F9 |
 | MP-009 | 1.2 | 界面语言与正式文案 | src/i18n.ts | shared/i18n-en.ts | 参考编号、用途和生成方式随界面语言显示，提交保留原编号，自动提示标签按描述语言生成 | 检查英文溢出、确认与重编、结果详情及旧内部标记 | home shots canvas composer confirm video-preview | V5 T15 |
 | MP-074 | 1.2 | 全局快捷键与搜索 | src/App.tsx | src/drafts.tsx src/ui-store.ts | 快捷键进入搜索、速记、侧栏或执行保存与撤销 | 输入中和模态框内不误触 | home ideas | F1 T8 S2 |

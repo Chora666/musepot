@@ -1,11 +1,11 @@
 {
-  "version": "1.0.19",
+  "version": "1.0.20",
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "2799c70fe18266049d59e286146dd483721dded70695ccb2f72fd0e7e2db2541",
+    "digest": "3052e8bfb1f5fa925d9c3a85c3420716e1d5c4e1e538d47a2f64f01efd80b389",
     "received": false,
     "verified": false,
     "blocked": ""

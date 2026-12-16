@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compareRelease} from '../tools/check-update.mjs';
 
-test('U1 仅比较可信来源的内部修订号，拒绝误包和不完整版本',()=>{
+test('U1 仅比较可信来源的完整版本号，拒绝误包和不完整版本',()=>{
   const base=JSON.parse(readFileSync(new URL('../version.json',import.meta.url)));
   const compare=patch=>compareRelease(base,{...base,...patch});
   assert.equal(compare({}).result,'same');

@@ -23,13 +23,13 @@ const blank=JSON.parse(execFileSync(process.execPath,['tools/muse-check.mjs','--
 if(JSON.stringify(report)!==JSON.stringify(blank))fail('前端或空白报告与标签不一致');
 
 const out = resolve(process.argv[2] ?? join(root, '..'));
-const name = 'MusePot-Muse-V' + version.split('.').slice(0,2).join('.');
+const name = 'MusePot-' + tag;
 const zip = join(out, name + '.zip');
 const bundle = join(out, name + '.md');
 git('archive', '--format=zip', '-o', zip, tag);
 // The side chat needs only the offline verifier and the fictional sample.
 const backend = name + '-Backend.zip';
-const start = `# MusePot V1.0 · 后台验证 ${version}
+const start = `# MusePot ${tag} · 后台验证
 
 请先读 [验证入口](verification/README.md)，执行第 1 步的离线样本自检和分片演练，按[能力核对稿](verification/host-adapter/ASK-MUSE.md)返回脱敏 Markdown。只收到这个包时不创建空间、不安装、不写入工作台、不生成。后续空间验证须另获相应授权。
 `;
@@ -38,9 +38,11 @@ git('archive', '--format=zip', '-o', join(out,backend), '--add-virtual-file=READ
   'verification/README.md', 'verification/host-adapter/ASK-MUSE.md', 'verification/fixtures', 'verification/scenarios',
   'verification/expected', 'verification/scripts', 'verification/reports');
 writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root }));
+const prompt = name + '-zero-history.txt';
+writeFileSync(join(out,prompt), readFileSync(join(root,'docs/zero-history.txt')));
 
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 console.log(`${tag} ${tagged.slice(0, 7)}`);
-const checksums = [name+'.zip',name+'.md',backend].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
+const checksums = [name+'.zip',name+'.md',backend,prompt].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
 writeFileSync(join(out,name+'-SHA256.txt'),checksums);
 console.log(checksums);

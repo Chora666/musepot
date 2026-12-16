@@ -1,7 +1,7 @@
 {
   "name": "musepot-prototype",
   "private": true,
-  "version": "1.0.19",
+  "version": "1.0.20",
   "author": "chora666",
   "license": "MIT",
   "description": "MusePot 本地交互原型",

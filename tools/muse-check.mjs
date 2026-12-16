@@ -41,7 +41,7 @@ docs.push(...skillFiles.map(file => 'skills/' + file));
 parts.push(...skillParts);
 const longVideo = [...skillParts[0].matchAll(/^\| (LV\d+) \|/gm)].map(m => m[1]);
 if (longVideo.join() !== 'LV1,LV2,LV3,LV4,LV5,LV6,LV7,LV8,LV9,LV10,LV11,LV12,LV13,LV14,LV15,LV16,LV17,LV18,LV19,LV20') throw Error('长视频验收项缺失');
-const version = parts[0].match(/交接版本 ([\d.]+)/)[1];
+const version = parts[0].match(/^MusePot v(\d+\.\d+\.\d+)。/m)[1];
 if (!parts.slice(1, 4).every(text => text.split('\n')[0].endsWith(' ' + version))) throw Error('交接文档版本不一致');
 if(JSON.parse(read('package.json')).version!==version||JSON.parse(read('prototype/package.json')).version!==version)
   throw Error('原型与交接修订号不一致');
@@ -53,7 +53,7 @@ if(release.editing?.file!==editor||release.editing.delivery!=='workbench-inline'
    release.editing.version!=='1.0.1'||!read(editor).includes('name: musepot-editor')||
    createHash('sha256').update(read(editor)).digest('hex')!==release.editing.sha256)
   throw Error('智能剪辑内置规则不匹配');
-if(release.product!=='MusePot'||release.revision!==version||release.displayVersion!=='V1.0'||
+if(release.product!=='MusePot'||release.revision!==version||!parts[1].includes('**MusePot v'+version+'**')||
    release.skillVersion!==manifest.version||release.author!=='chora666'||!read('CHANGELOG.md').includes('## '+version+' ·')||
    !['package.json','prototype/package.json'].every(f=>JSON.parse(read(f)).author===release.author))
   throw Error('安装清单、作者或更新说明与交接版本不一致');

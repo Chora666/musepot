@@ -1,4 +1,5 @@
 import { t, tn, locale } from './i18n';
+import { revision } from '../../version.json';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { useToasts } from './ui-store';
@@ -103,7 +104,7 @@ export function AboutButton({ compact = false }: { compact?: boolean }) {
     <Sheet open={open} onClose={close} label={t('关于')}>
       <div className="about-content">
         <div className="between">
-          <h2 className="h2">MusePot V1.0</h2>
+          <h2 className="h2">MusePot v{revision}</h2>
           <button type="button" className="icon-btn" aria-label={t('关闭')} onClick={close}><Icon name="close" /></button>
         </div>
         <div>Created by chora666</div>

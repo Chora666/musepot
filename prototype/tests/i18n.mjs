@@ -50,6 +50,7 @@ test('英文描述按正文选择景别及画幅标签，内置编号和中文�
 });
 
 test('MP-090 关于在左栏、收起态及手机首页均可访问，关闭不丢草稿',async()=>{
+  const {version}=JSON.parse(readFileSync('package.json'));
   for(const [width,locale,name] of [[1440,'zh-CN','关于'],[768,'en-US','About'],[375,'zh-CN','关于'],[320,'en-US','About']]){
     const p=await browser.newPage({viewport:{width,height:812},locale,isMobile:width<768,hasTouch:width<768});
     try{
@@ -61,7 +62,7 @@ test('MP-090 关于在左栏、收起态及手机首页均可访问，关闭不�
       await entry.click();
       const dialog=p.getByRole('dialog',{name,exact:true});
       await dialog.waitFor();
-      assert.deepEqual((await dialog.innerText()).split('\n').filter(Boolean),['MusePot V1.0','Created by chora666','Open Source · MIT License','GitHub ↗']);
+      assert.deepEqual((await dialog.innerText()).split('\n').filter(Boolean),['MusePot v'+version,'Created by chora666','Open Source · MIT License','GitHub ↗']);
       const link=dialog.getByRole('link');
       assert.equal(await link.getAttribute('href'),'https://github.com/Chora666/musepot');
       assert.equal(await link.getAttribute('target'),'_blank');

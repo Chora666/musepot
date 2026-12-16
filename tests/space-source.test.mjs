@@ -16,6 +16,7 @@ test('space staging preserves the source tree and rejects mixed or incomplete bu
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const files=stage(dir);
   checkInventory(files);
+  assert.equal(files.find(f=>f.path==='client/src/version.json').sha256,sha(readFileSync('version.json')));
   assert.throws(()=>stage(dir));
   assert.equal(sources().digest,JSON.parse(readFileSync('MUSE-REPORT.json')).frontend.digest);
   for(const name of ['src/Startup.tsx','src/pages/Canvas.tsx','src/Muse.tsx','src/App.tsx','shared/genres.ts','shared/direction.ts','templates/narrative/suspense.json']){

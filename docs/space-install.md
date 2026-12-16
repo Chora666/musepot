@@ -17,7 +17,7 @@
 
 ## 构建器接线
 
-- 使用 STAGE 生成的 client/src/App.tsx 作为默认导出，保留 client/src/musepot/ 全树，宿主 main.tsx 直接导入并渲染该 App。不要另挂替代页面。通过同层 api.ts 导出 api，提供 api.musepot(input) 绑定已鉴权的私有动作。在宿主既有入口、构建配置和服务端接线，列出所有外围文件和差异。不可访问任意地址或把浏览器传入的路径直接转发给网络、数据库或文件系统。
+- 使用 STAGE 生成的 client/src/App.tsx 作为默认导出，保留 client/src/version.json 和 client/src/musepot/ 全树，宿主 main.tsx 直接导入并渲染该 App。不要另挂替代页面。通过同层 api.ts 导出 api，提供 api.musepot(input) 绑定已鉴权的私有动作。在宿主既有入口、构建配置和服务端接线，列出所有外围文件和差异。不可访问任意地址或把浏览器传入的路径直接转发给网络、数据库或文件系统。
 - 空间目标采用 Bun 浏览器构建、React / React DOM 19、TypeScript 5.6、zod 4。启用 react-jsx、ES2022、bundler、allowImportingTsExtensions、noEmit、resolveJsonModule，保留 CSS、JSON 和动态 import。避免宿主全局重置覆盖产品样式，挂载容器满高。prototype/space/tsconfig.json 供单独核型。完整本机 React 18/Vite 入口仍为 prototype/src/main.tsx。空间入口不依赖 Vite、localhost、浏览器地址变化或父窗口导航。
 - 构建前和构建后各在**构建器实际源码根**清点一次。若 Node 工具在执行电脑上，须让它读取同版仓库并传入构建器导出的实际源码根。不能将 STAGE 当作构建器。以下命令参数指向包含 client 的真实工作目录。分别把输出数组填入 frontend-receipt.json 的 received 与 built。第 0 轮只需填写 target 和 received，将同目录报告的 frontend.received 设为 true，先用 --resume 核收。未构建时不要填写 built 或声明 verified。任一清点失败先回报，不替换原件。
 
