@@ -86,6 +86,31 @@ test('B01–B16 运行隔离原型，旁聊分片、独立解压和回执比对�
     write(path,record);
     try {verify();} finally {writeFileSync(path,original);}
   }
+  const readiness=()=>spawnSync('python3',['-B','verification/scripts/sidechat.py','readiness',pf,receipts],options);
+  assert.deepEqual(JSON.parse(readiness().stdout).blockers,[]);
+  const missing=spawnSync('python3',['-B','verification/scripts/sidechat.py','readiness',pf,join(dir,'no-receipts')],options);
+  assert.equal(missing.status,2);
+  const blockers=JSON.parse(missing.stdout).blockers;
+  for(const key of ['platform.json','guard.json','actions.schema','storageAlias','guard.private','preflight'])
+    assert.ok(blockers.includes(key));
+  assert.equal(spawnSync(process.execPath,['verification/scripts/verify.mjs','--preflight',pf,join(dir,'no-receipts','guard.json')],options).status,1);
+  change('platform',g=>{g.connectors=null;g.externalDispatch=0;g.publicWebRead=null;g.actions=g.actions.filter(a=>a.role!=='begin');},()=>{
+    const result=readiness();
+    assert.equal(result.status,2);
+    assert.deepEqual(JSON.parse(result.stdout).blockers,['role.begin','connectors','publicWebRead','externalDispatch','preflight']);
+    assert.throws(replay);
+  });
+  change('platform',g=>{
+    g.actions.find(a=>a.role==='commit').schema={type:'object',properties:{probeChallenge:{type:'string'}}};
+  },()=>{
+    const result=readiness();
+    assert.equal(result.status,2);
+    assert.match(JSON.parse(result.stdout).blockers[0],/^probe-only\./);
+    assert.throws(replay);
+  });
+  change('guard',g=>g.private=null,()=>assert.deepEqual(JSON.parse(readiness().stdout).blockers,['guard.private','preflight']));
+  change('B03',b=>b.log='local-4');
+  change('import',i=>i.log='local-4');
   change('guard',g=>g.counts.projects=1);
   change('platform',g=>g.publicWebRead=true);
   change('guard',g=>g.inventorySha256='stale');

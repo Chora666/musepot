@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 
 const suites = [
-  ['writing-entry.mjs','--test'],
+  ['manual-take.mjs','--test'], ['writing-entry.mjs','--test'],
   ['film-direction.mjs','--test'],
   ['workspace-agent.mjs','--test'],
   ['agent-memory.mjs','--test'],

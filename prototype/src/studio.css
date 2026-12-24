@@ -239,3 +239,12 @@
 .save-reference.saved:disabled {opacity:1;color:var(--accent)}
 .clip-view:modal .save-reference {color:var(--media-fg)}
 @media(max-width:420px){.clip-view:modal .save-reference span:not(.spinner) {display:none}}
+
+.manual-take fieldset {border:0;padding:0;margin:0;min-width:0}
+.manual-take .v-copy {color:inherit;font:inherit;resize:vertical}
+.manual-take video,.manual-take fieldset>img {width:100%;max-height:28dvh;object-fit:contain;background:var(--edit)}
+.manual-take input[type=file] {max-width:100%}
+.manual-error {flex:none;max-height:22dvh;overflow:auto;overflow-wrap:anywhere;padding:8px 16px}
+.manual-ref {display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.manual-ref img {width:42px;height:42px;object-fit:cover}
+.manual-ref .input {min-width:0;width:100%}

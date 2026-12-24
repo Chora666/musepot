@@ -86,7 +86,7 @@ for(const width of [1366,390]){
     const panel=p.locator('.node-composer');
     await panel.locator('.rail-item').first().waitFor();
     await capture(p,'P23-linked',width);
-    await click(panel.getByRole('switch',{name:'智能长视频'}));
+    assert.equal(await panel.getByRole('switch',{name:'智能长视频'}).count(),0);
     await click(btn(panel,'生成视频'));
     const dialog=p.locator('.v-dialog');
     await btn(dialog,'确认生成').waitFor();

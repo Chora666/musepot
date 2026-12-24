@@ -8,8 +8,23 @@ import { GEN_MODES } from '../shared/labels.ts';
 import { isMediaCard, invalidInputs, reviseSpec, withMentions } from '../shared/canvasInputs.ts';
 import { verifyAnalysis } from './associations.ts';
 import { prepareProduction } from './production.ts';
+import { manualCandidate } from '../install/business.mjs';
 
 function reject(message:string): never { throw Object.assign(new Error(message),{status:409}); }
+
+export function importCandidate(body:{shot:string;file:string;video:boolean;poster:string;previous?:{take:string}}) {
+  return tx(()=>{
+    const shot=get('shots',body.shot);
+    if(!shot||!list('projects',{id:shot.project_id}).length)reject('镜头已变化，请刷新');
+    const row=manualCandidate(body,shot,get('files',body.file),
+      body.video?get('files',body.poster):null,body.previous?get('takes',body.previous.take):null);
+    for(const ref of row.spec.refs)if(!list('files',{id:ref.file}).length)reject('附件缺失');
+    if(row.spec.previous&&!list('files',{id:row.spec.previous.file}).length)reject('附件缺失');
+    const prior=list('takes',{shot_id:shot.id,file:row.file})[0];
+    if(prior&&(prior.stage!==row.stage||!isDeepStrictEqual(prior.spec,row.spec)))reject('版本已变化');
+    return prior??insert('takes',{...row,status:'done'});
+  });
+}
 
 type Adoption = {shot:string;take:string|null;previous:string|null};
 // 与本地撤销栈一样只留最近 30 次。是否新增归属由服务端在采用时记录。
@@ -172,6 +187,8 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
   const prior=replay();
   if(prior)return prior;
   if(spec.whitebox||GEN_MODES.some(([code,label])=>label===spec.mode&&code.startsWith('whitebox')))reject('白模已暂停');
+  if(options!==undefined)reject('旧版分段提议已停用，请重新提问');
+  if(spec.previous&&(!node&&!shot||retryOf&&!node||quick||chat||spec.refs.length||spec.mode!=='独立'))reject('请核对续写来源');
   if(node&&shot)reject('请选择一个来源');
   if(node){
     const source=get('canvas_nodes',node);
@@ -179,7 +196,7 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
     if(retryOf){
       const failed=get('takes',retryOf);
       if(!failed||failed.options||options||failed.node_id!==node||failed.status!=='failed'||!isDeepStrictEqual(failed.spec,spec))reject('重试输入已变化');
-    }else verifyCanvas(node,spec,original??spec);
+    }else if(!spec.previous)verifyCanvas(node,spec,original??spec);
   }
   if(quick&&(spec.refs.length||spec.mode!=='独立'))reject('请核对快速创作参数');
   const mode=GEN_MODES.find(([,label])=>label===spec.mode);
@@ -190,16 +207,16 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
   }else if(!['智能','独立','指定'].includes(spec.mode))reject('生成模式不可用');
   checkFiles(spec.refs);
   if (!Number.isInteger(spec.frame) || spec.frame<0 || spec.frame>5 || !aspects.includes(spec.aspect)) reject('参数不可用');
-  const error=issue(spec,options!==undefined);
+  const error=issue(spec);
   if (error) reject(error);
   if([quick,shot,node,chat].filter(Boolean).length!==1)reject('请选择一个来源');
   if(shot&&analysisRevision)verifyAnalysis(shot,analysisRevision,spec.refs);
   const revision=shot?get('shots',shot)?.updated_at:undefined;
-  const start=await prepareProduction(id,spec,options,{shot,node,canvas:quick?.canvas_id,chat,original},quote);
+  const start=await prepareProduction(id,spec,{shot,node,canvas:quick?.canvas_id,chat,original},quote);
   // Rule verification can yield while another request with the same id is accepted.
   const concurrent=replay();
   if(concurrent)return concurrent;
-  if(node&&!retryOf)verifyCanvas(node,spec,original??spec);
+  if(node&&!retryOf&&!spec.previous)verifyCanvas(node,spec,original??spec);
   checkFiles(spec.refs);
   if(shot&&analysisRevision)verifyAnalysis(shot,analysisRevision,spec.refs);
   const task=tx(()=>{
@@ -209,7 +226,7 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
       const {canvas_id,title,x,y,w,h}=quick;
       if (node || shot || !get('canvases',canvas_id) || get('canvases',canvas_id)?.deleted_at || ![x,y,w,h].every(Number.isFinite) || w<=0 || h<=0) reject('无效媒体节点');
       node=insert('canvas_nodes',{canvas_id,title,x,y,w,h,type:spec.video?'video':'image',data:{
-        mode:spec.video?'t2v':'t2i',prompt:spec.prompt,autoLongVideo:!!options,params:{aspect:spec.aspect,duration:spec.seconds}
+        mode:spec.video?'t2v':'t2i',prompt:spec.prompt,params:{aspect:spec.aspect,duration:spec.seconds}
       }}).id;
     }
     if(output)node=output;
@@ -220,7 +237,7 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
       if(m.reply.take&&m.reply.take!==id)reject('这条提议已经确认过');
       if(list('takes',{chat_id:chat,status:'running'}).length)reject('正在生成');
       update('messages',chat,{reply:{...m.reply,take:id}});
-      return insert('takes',{id,chat_id:chat,shot_id:null,from_shot:false,spec,options,status:'running',stage:options?'规划中':'生成中'});
+      return insert('takes',{id,chat_id:chat,shot_id:null,from_shot:false,spec,options,status:'running',stage:'生成中'});
     }
     const source = node ? get('canvas_nodes',node) : undefined;
     const target = shot ? get('shots',shot) : undefined;
@@ -228,7 +245,7 @@ export async function render({id,analysisRevision,shot,node,spec,quick,chat,orig
     if(output&&(!target||target.deleted_at||target.canvas_group?.output!==output))reject('分镜组已变化');
     const owner=shot??(source?list('shots').find(s=>s.canvas_group?.canvas_id===source.canvas_id&&s.canvas_group.node_ids.includes(source.id))?.id:undefined);
     if ((node&&list('takes',{node_id:node,status:'running'}).length)||(owner&&list('takes',{shot_id:owner,status:'running'}).length))reject('正在生成');
-    return insert('takes',{id,node_id:node,canvas_id:source?.canvas_id,shot_id:owner??null,from_shot:!!shot,spec,options,status:'running',stage:options?'规划中':'生成中'});
+    return insert('takes',{id,node_id:node,canvas_id:source?.canvas_id,shot_id:owner??null,from_shot:!!shot,spec,options,status:'running',stage:'生成中'});
   });
   void start(task);
   return task;

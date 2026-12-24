@@ -163,7 +163,7 @@ export function MusePanel() {
     if (convId && !convQuery.loading && convQuery.data && !convQuery.data.some(c => c.id === convId) && created?.id !== convId) setConv(() => null);
     if (created && convQuery.data?.some(c => c.id === created.id)) setCreated(undefined);
   }, [convId, convQuery.loading, convQuery.data, created]);
-  const mode: ChatMode = conv ? conv.mode ?? 'chat' : newMode;
+  const mode: ChatMode = (conv ? conv.mode : newMode)==='director'?'director':'chat';
   const messagePath=conv?q('messages',{conversation_id:conv.id}):null;
   const messageQuery=useQuery<ChatMessage[]>(messagePath);
   const msgs=messageQuery.data??[];
@@ -313,7 +313,7 @@ export function MusePanel() {
   async function dispatch(item: Queued, conversation_id: string | null) {
     sending.current = true;
     try {
-      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : newMode } });
+      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : mode } });
       const reply=r.messages.find(m=>m.role==='muse');
       if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
       if (r.conversation && !conversation_id) {

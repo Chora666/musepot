@@ -49,22 +49,23 @@ const photo=(await call('/api/t/canvas_nodes',{canvas_id:canvas.id,title:'雨衣
 const seen=[];
 installHost({...fixture,chat:(input,progress)=>{seen.push(structuredClone(input));return fixture.chat(input,progress);}});
 
-async function propose(text,{mode='long-take',refs=[{kind:'node',id:photo.id},{kind:'node',id:a.id}]}={}){
+async function propose(text,{mode='director',refs=[{kind:'node',id:photo.id},{kind:'node',id:a.id}]}={}){
   const r=await call('/api/chat/send',{text,refs,request_id:rid(),mode});
   assert.equal(r.status,200,JSON.stringify(r.data));
   const muse=await settle(r.data.messages.find(m=>m.role==='muse').id);
   return {conversation:r.data.conversation,muse};
 }
 
-test('模式：新对话按所选模式建立；只附共同规则与唯一选定模式；未知模式拦下不派发',async()=>{
+test('模式：新对话按所选模式建立；只附经校验的逐镜规划规则；未知模式拦下不派发',async()=>{
   seen.length=0;
   const {conversation,muse}=await propose('把这段拍成 20 秒长视频');
-  assert.equal(conversation.mode,'long-take');
+  assert.equal(conversation.mode,'director');
   const rules=seen[0].rules;
-  assert.equal(seen[0].control.mode,'long-take');
-  assert.equal(rules.mode,'long-take');assert.equal(rules.version,'1.12.0');
-  assert.deepEqual(Object.keys(rules.files).sort(),['musepot-long-take/SKILL.md','video-workflow.md']);
-  assert.ok(!JSON.stringify(rules).includes('musepot-director'),'不带另一种模式');
+  assert.equal(seen[0].control.mode,'director');
+  assert.equal(rules.mode,'director');assert.equal(rules.version,'1.2.0');
+  assert.deepEqual(Object.keys(rules.files).sort(),['longVideo.md']);
+  assert.match(rules.files['longVideo.md'],/用户逐镜确认/);
+  assert.ok(!JSON.stringify(rules).includes('musepot-long-take'),'不带另一种模式');
   assert.deepEqual(Object.keys(seen[0]),['control','rules','data'],'控制、规则、创作数据依次排列');
   assert.equal(muse.status,'done');
   // 切到聊天后不附规则
@@ -74,7 +75,7 @@ test('模式：新对话按所选模式建立；只附共同规则与唯一选�
   await settle(c.data.messages.find(m=>m.role==='muse').id);
   assert.equal(seen[n].rules,null,'已有对话不听客户端传来的模式');
   assert.equal(seen[n].control.mode,'chat');
-  for(const mode of ['both','',null,'long-take,director'])
+  for(const mode of ['both','long-take','',null,'long-take,director'])
     assert.equal((await call('/api/chat/conversations/'+conversation.id+'/mode',{mode})).status,409);
   const before=seen.length;
   const bad=await call('/api/chat/send',{text:'x',refs:[],request_id:rid(),mode:'both'});
@@ -82,13 +83,13 @@ test('模式：新对话按所选模式建立；只附共同规则与唯一选�
   assert.equal(seen.length,before,'未知模式零派发');
 });
 
-test('提议冻结在回复里，段数由服务端算；取消零派发；确认卡必须选拍摄方式',async()=>{
+test('提议冻结在回复里，段数由服务端算；取消零派发；拒绝旧分段选项',async()=>{
   const {muse}=await propose('拍成 20 秒的成片');
   const p=muse.reply.proposal;
-  assert.equal(p.seconds,20);assert.equal(p.segments,3);assert.equal(p.long,true);
+  assert.equal(p.seconds,20);assert.equal(p.segments,1);assert.equal(p.long,false);
   assert.deepEqual(p.refs,[0],'只收带图片的引用');
   const before=await takes();
-  assert.equal((await call('/api/chat/'+muse.id+'/confirm',{id:uuid()})).status,409,'长视频不选拍摄方式不派发');
+  assert.equal((await call('/api/chat/'+muse.id+'/confirm',{id:uuid(),options})).status,409,'旧模式不得派发');
   assert.equal((await call('/api/chat/'+muse.id+'/confirm',{id:uuid(),options:{...options,mode:'both'}})).status,409);
   assert.equal((await call('/api/chat/'+muse.id+'/confirm',{id:uuid(),options:{...options,allowAmbientGain:true}})).status,409);
   const cancelled=await call('/api/chat/'+muse.id+'/cancel',{});
@@ -101,9 +102,9 @@ test('确认只派发一次：并发与重复确认返回原任务；进度只�
   const {muse}=await propose('拍成 20 秒的成片');
   const before=await takes();
   const id=uuid();
-  const [x,y]=await Promise.all([call('/api/chat/'+muse.id+'/confirm',{id,options}),call('/api/chat/'+muse.id+'/confirm',{id,options})]);
+  const [x,y]=await Promise.all([call('/api/chat/'+muse.id+'/confirm',{id}),call('/api/chat/'+muse.id+'/confirm',{id})]);
   assert.equal(x.status,200,JSON.stringify(x.data));assert.equal(x.data.id,id);assert.equal(y.data.id,id);
-  const again=await call('/api/chat/'+muse.id+'/confirm',{id:uuid(),options:{...options,mode:'director'}});
+  const again=await call('/api/chat/'+muse.id+'/confirm',{id:uuid()});
   assert.equal(again.data.id,id,'换号再确认仍返回原任务');
   assert.equal(await takes(),before+1,'只派发一次');
   assert.equal((await call('/api/chat/'+muse.id+'/cancel',{})).status,409,'确认后不能取消');
@@ -111,7 +112,7 @@ test('确认只派发一次：并发与重复确认返回原任务；进度只�
   const take=await until('/api/t/takes/'+id,t=>{if(t.stage)stages.add(t.stage);return t.status!=='running';},'成片');
   assert.equal(take.status,'done',take.stage);
   assert.equal(take.chat_id,muse.id);assert.equal(take.node_id??null,null,'成片先不挂画布卡');
-  assert.equal(take.delivery.frames,480);
+  assert.equal(take.actual_seconds,20);
   for(const s of stages)assert.ok(['规划中','生成中','剪辑中','审片中','已完成'].includes(s),s);
   assert.equal(take.spec.mode,'全能参考');assert.equal(take.spec.refs.length,1);
   const m=(await call('/api/t/messages/'+muse.id)).data;
@@ -121,7 +122,7 @@ test('确认只派发一次：并发与重复确认返回原任务；进度只�
 test('成片上画布：一卡一线、不重复采用，撤销回收卡；普通视频不附长视频设置',async()=>{
   const {muse}=await propose('拍成 20 秒的成片');
   const id=uuid();
-  await call('/api/chat/'+muse.id+'/confirm',{id,options:{...options,mode:'director'}});
+  await call('/api/chat/'+muse.id+'/confirm',{id});
   assert.equal((await call('/api/chat/'+muse.id+'/apply-take',{})).status,409,'没做完不能上画布');
   assert.equal((await finished(id)).status,'done');
   const nodes=(await rows('canvas_nodes',{canvas_id:canvas.id})).length;
@@ -182,34 +183,29 @@ for(const skin of ['paper','darkroom'])test('电脑 '+skin+'：模式芯片 → 
   filmTiming.step=900;t.after(()=>{filmTiming.step=250;});
   const p=await open(t,1440,skin);
   const panel=p.locator('.muse-panel');await panel.waitFor();
-  await chooseMode(p,'一镜到底');
+  await chooseMode(p,'智能导演');
   // 上一主题上画布后视口已定位到成片，先让参考卡回到视野内。
   await p.keyboard.press('f');
   await p.getByRole('group',{name:'雨衣背影'}).click({position:{x:40,y:40}});
   await panel.locator('.muse-chip.selref',{hasText:'雨衣背影'}).waitFor();
   await box(p).fill('把这段拍成 20 秒长视频');await box(p).press('Enter');
   const card=panel.locator('.muse-gen');await card.waitFor({timeout:10000});
-  assert.equal(await card.getByRole('radio',{checked:true}).count(),0,'拍摄方式不预选');
-  assert.ok(await card.getByRole('button',{name:'生成'}).isDisabled(),'选了拍摄方式「生成」才亮');
-  // 与分镜、画布确认窗同名同控件同默认值（固定用语，同一中文只用一种英文）
-  assert.equal(await card.getByRole('switch',{name:'增强视觉一致性'}).getAttribute('aria-checked'),'true');
-  assert.equal(await card.getByRole('switch',{name:'自动审片优化'}).getAttribute('aria-checked'),'false');
-  assert.equal(await card.locator('input[type=checkbox]').count(),0);
-  assert.match(await card.locator('.muse-gen-meta').innerText(),/20 秒 · 3 段[\s\S]*≤ 6 次视频/);
-  assert.equal(await card.locator('.muse-tl i').count(),3,'时间轴按段数分段');
+  assert.equal(await card.getByRole('radio').count(),0);
+  await card.getByText(/≤ 1 次视频/).waitFor();
+  assert.match(await card.locator('.muse-gen-meta').innerText(),/20 秒/);
+  assert.equal(await card.locator('.muse-tl i').count(),1);
   if(shots)await p.screenshot({path:shots+'/confirm-'+skin+'.png'});
   await p.addScriptTag({path:auditScript});
   for(const c of (await p.evaluate(()=>window.musepotPixelAudit())).checks)
     assert.ok(['通过','未测'].includes(c.result),c.id+' '+c.title+' '+JSON.stringify(c.samples));
   const before=await takes();
-  await card.getByRole('radio',{name:'智能导演'}).click();
   await card.getByRole('button',{name:'生成'}).dblclick();
-  await panel.locator('.muse-gen-line',{hasText:'智能导演 · 20 秒 · 3 段'}).waitFor();
+  await panel.locator('.muse-gen-line',{hasText:'视频 · 20 秒'}).waitFor();
   await panel.locator('.muse-film.running .generation-progress').waitFor();
   assert.equal(await takes(),before+1,'双击只派发一次');
   if(shots){await p.waitForTimeout(1100);await p.screenshot({path:shots+'/progress-'+skin+'.png'});}
   const film=panel.locator('.muse-cand.muse-film');await film.waitFor({timeout:15000});
-  await film.locator('.muse-pass',{hasText:'审片通过'}).waitFor();
+  assert.equal(await film.locator('.muse-pass').count(),0);
   assert.equal(await film.locator('.muse-dur').innerText(),'20.0s');
   if(shots){await p.waitForTimeout(800);await p.screenshot({path:shots+'/film-'+skin+'.png'});}
   const cards=await p.locator('.node').count();
@@ -218,7 +214,7 @@ for(const skin of ['paper','darkroom'])test('电脑 '+skin+'：模式芯片 → 
   await p.waitForFunction(n=>document.querySelectorAll('.node').length===n+1,cards);
   assert.equal(await takes(),before+1,'上画布不派发');
   // 标题会切换到对话列表，撤销前留在当前成片。
-  await film.locator('.muse-pass').click();
+  await film.locator('.muse-capt').click();
   await p.keyboard.press('Meta+z');
   await p.waitForFunction(n=>document.querySelectorAll('.node').length===n,cards);
   await panel.locator('.muse-cand.muse-film:not(.done)').waitFor();
@@ -230,7 +226,7 @@ test('取消零派发，收成一行；刷新后仍是取消',async t=>{
   await box(p).fill('拍成 8 秒的视频');await box(p).press('Enter');
   const card=panel.locator('.muse-gen');await card.waitFor({timeout:10000});
   assert.equal(await card.getByRole('radiogroup').count(),0,'普通视频不出拍摄方式');
-  assert.equal(await card.getByRole('button',{name:'生成'}).isDisabled(),false);
+  assert.equal(await card.getByRole('button',{name:'生成'}).isEnabled(),true);
   const before=await takes();
   await card.getByRole('button',{name:'取消'}).click();
   await panel.locator('.muse-gen-line.off',{hasText:'已取消'}).waitFor();
@@ -275,13 +271,12 @@ if(process.env.REFERENCE)test('参考截图 muse-gen',async t=>{
     await p.screenshot({path:new URL(`../../screenshots/${dir}/muse-gen.png`,import.meta.url).pathname,animations:'disabled'});};
   const p=await open(t,1440);
   const panel=p.locator('.muse-panel');await panel.waitFor();
-  await chooseMode(p,'一镜到底');
+  await chooseMode(p,'智能导演');
   await p.getByRole('group',{name:'雨衣背影'}).click({position:{x:40,y:40}});
   await box(p).fill('把这段拍成 20 秒长视频');await box(p).press('Enter');
   const card=panel.locator('.muse-gen');await card.waitFor({timeout:10000});
-  await card.getByRole('radio',{name:'一镜到底'}).click();
   await card.getByRole('button',{name:'生成'}).click();
-  await panel.locator('.muse-pass').waitFor({timeout:20000});
+  await panel.locator('.muse-cand').waitFor({timeout:20000});
   await box(p).fill('再拍一版 12 秒的成片');await box(p).press('Enter');
   await panel.locator('.muse-gen').waitFor({timeout:10000});
   await p.locator('.canvas-wrap').click({position:{x:700,y:160}});
@@ -298,10 +293,10 @@ if(process.env.REFERENCE)test('参考截图 muse-gen',async t=>{
   await m.locator('.muse-grab').click();
   await m.waitForTimeout(300);
   for(const view of [p,m]){
-    assert.match(await view.locator('.muse-mode').innerText(),/一镜到底/);
+    assert.match(await view.locator('.muse-mode').innerText(),/智能导演/);
     assert.equal(await view.locator('.muse-dur').innerText(),'20.0s');
-    assert.equal(await view.locator('.muse-gen .muse-tl i').count(),2);
-    assert.ok(await view.locator('.muse-gen').getByRole('button',{name:'生成'}).isDisabled());
+    assert.equal(await view.locator('.muse-gen .muse-tl i').count(),1);
+    assert.ok(await view.locator('.muse-gen').getByRole('button',{name:'生成'}).isEnabled());
     await view.locator('.muse-log').evaluate(el=>el.scrollTop=el.scrollHeight);
     assert.ok(await view.locator('.muse-gen').evaluate(el=>{
       const r=el.getBoundingClientRect(),box=el.closest('.muse-log').getBoundingClientRect();

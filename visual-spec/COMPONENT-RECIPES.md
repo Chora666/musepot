@@ -166,7 +166,7 @@ const rgba = octx.getImageData(0, 0, cols, rows).data;
 | 2 | **`BrandMark`** | 首页大标（56/36px）、侧栏顶标（24px）、画布顶栏（22px / 窄屏 9×12 迷你标，生成中砂锅冒烟）、制作进度砂锅（58px） | 源 `musepot-logo-grid.json` 与 `musepot-mascot-grid.json`；顶栏与侧栏施加 `translateY(-2px)` 光学居中；展开侧栏时顶栏自动隐藏避免重复 |
 | 3 | **`KeycapButton`** | 主 CTA（生成/保存）、卡内上传键、次按钮（`.btn.line`）、左下 `+`、媒体浮钮 | 圆角 `var(--r)`（`2px`），等宽微字距 `13px`，主键与浮钮带 `2px 2px 0 var(--ps-hard)` 硬投影、按压 `translate(1px,1px)`；浮钮用 `--ps-overlay-bg / --ps-overlay-fg / --ps-overlay-border` |
 | 4 | **`SegmentedControl`** | 明暗切换 `[☀\|☾]`（仅侧栏底部与手机首页）、连线列表筛选、弹窗模式、剧本切换、长视频双模式 | 容器 `background: var(--edit); border: 1px solid var(--line); border-radius: var(--r); padding: 2–3px`；选中态统一用 `--ps-pill-bg / --ps-pill-fg / --ps-pill-border` |
-| 5 | **`HardwareSwitch`** | 智能长视频开关（`.lv-toggle`）、长视频确认窗与侧栏确认卡的布尔选项（`OptionSwitch`，同名同默认值）及后续布尔开关，不用复选框 | `38×20px` 硬边滑轨（`2px` 圆角、`var(--edit)` 底）+ `14×14px` 方形滑块（`2px` 圆角），开启切 `--ps-pill-bg` + `translateX(18px) steps(2)`，禁止用 `50%` 圆球 |
+| 5 | **`HardwareSwitch`** | 仅用于现有布尔选项。视频时长不带开关，不用复选框 | `38×20px` 硬边滑轨（`2px` 圆角、`var(--edit)` 底）+ `14×14px` 方形滑块（`2px` 圆角），开启切 `--ps-pill-bg` + `translateX(18px) steps(2)`，禁止用 `50%` 圆球 |
 | 6 | **`Tooltip`** | 收起侧栏气泡（`data-tip`）、画布顶栏气泡（`aria-label`） | 统一 `--ps-tip-bg / --ps-tip-fg / --ps-tip-border`、`2px` 圆角、`2px 2px 0` 硬投影、`13px`；已挂 CSS 气泡的按钮**严禁再写原生 `title`** 防双气泡重叠 |
 | 7 | **`Surface`** | 通用卡片、节点卡、浮动创作栏、右键菜单、Toast、Dialog、Sheet、快捷键浮窗 | 统一 `var(--r)`（`2px`），卡片与节点卡纯色无阴影；浮层背景 `--ps-surface`、边框 `--ps-surface-border`、遮罩 `--ps-scrim`、投影 `2px 2px 0 var(--ps-hard)`；Toast 带等宽印章头 `[✓]`/`[!]` 与 `160ms steps(3)` 弹出；严禁写死深色十六进制值 |
 | 8 | **`Field`** | 输入框、文本域、下拉选择框、参考虚线槽 | 统一 `2px` 圆角、`--edit` 凹槽底、`--line` 边框；桌面 `14.5–15px`，触屏（`pointer: coarse`）锁定 `16px` 防 iOS 自动放大 |

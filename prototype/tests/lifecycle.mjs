@@ -51,10 +51,10 @@ test('S4 原任务接续只传阶段和已核实的素材编号，缺模式拒�
   const spec={prompt:'夜景',mode:'文生视频',aspect:'16:9',video:true,label:'车站',frame:0,refs:[],seconds:8};
   try{
     installHost(host);
-    await assert.rejects(prepareProduction(id,spec,undefined,{shot:'shot4'}),/不支持/);
+    await assert.rejects(prepareProduction(id,spec,{shot:'shot4'},fixture.quote('video')),/不支持/);
     assert.equal(calls,0);
     installHost({...host,features:{video:true}});
-    const run=await prepareProduction(id,spec,undefined,{shot:'shot4'});
+    const run=await prepareProduction(id,spec,{shot:'shot4'},fixture.quote('video'));
     await run(insert('takes',{id,spec,shot_id:'shot4',status:'running'}));
     markInterrupted();
     await Promise.all([checkInterrupted(id),checkInterrupted(id)]);
@@ -167,9 +167,8 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit]]){
       await dialog.getByLabel('本次目标时长').fill('20');
       await dialog.getByRole('button',{name:'完成',exact:true}).click();
       await shot.getByRole('button',{name:'生成视频'}).click();
-      await dialog.getByText('智能导演（不可用）').waitFor();
-      assert.ok(await dialog.getByRole('radio',{name:/智能导演/}).isDisabled());
-      assert.ok(await dialog.getByRole('radio',{name:'一镜到底'}).isEnabled());
+      await dialog.getByText(/≤ 1 次视频/).waitFor();
+      assert.equal(await dialog.getByRole('radio').count(),0);
       assert.equal(renders,0);
     }finally{installHost(fixture);}
   });

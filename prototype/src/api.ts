@@ -1,4 +1,4 @@
-import { request as fetch } from './transport';
+import { request as fetch, type UploadProgress } from './transport';
 import { t } from './i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flushAll } from './drafts';
@@ -31,8 +31,9 @@ export function api<T = unknown>(path: string, init: Parameters<typeof request>[
   return operation;
 }
 
-async function request<T = unknown>(path: string, init: { method?: string; body?: unknown; raw?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<T> {
+async function request<T = unknown>(path: string, init: { method?: string; body?: unknown; raw?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal; onProgress?:UploadProgress } = {}): Promise<T> {
   const res = await fetch(path, {
+    onProgress: init.onProgress,
     signal: init.method === 'PATCH' ? AbortSignal.timeout(20000) : init.signal,
     method: init.method ?? (init.body !== undefined || init.raw ? 'POST' : 'GET'),
     headers: init.raw ? init.headers : init.body !== undefined ? { 'content-type': 'application/json' } : undefined,
@@ -148,8 +149,8 @@ export const db = {
   batch: async <K extends TableName>(t: K, ids: string[], patch: Partial<RowMap[K]>) => { await api(`/api/t/${t}/batch`, { body: { ids, patch } }); invalidate(`/api/t/${t}`); },
 };
 
-export async function uploadFile(file: Blob, name: string) {
-  return api<RowMap['files']>(`/api/files?name=${encodeURIComponent(name)}`, { raw: file, headers: { 'content-type': file.type || 'application/octet-stream' } });
+export async function uploadFile(file: Blob, name: string, onProgress?:UploadProgress) {
+  return api<RowMap['files']>(`/api/files?name=${encodeURIComponent(name)}`, { raw: file, onProgress, headers: { 'content-type': file.type || 'application/octet-stream' } });
 }
 export const fileUrl = (id: string) => `/api/files/${id}`;
 

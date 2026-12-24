@@ -1,8 +1,16 @@
 # 数据模型
 
+Hatch 安装页仅追加服务端构建标签和脱敏服务分类。awaitingSync 是空表的只读提示，不能作为账本阶段写入。syncReport 复读和校验既有 ledger，不新增表或迁移。
+
+Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.23 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
+
+新装 Hatch 的 mp_installation 另有 attempts、calibration（整数，初始 0）和 service_receipt（可空文本）。验收层以当前快照序号和未到期的活动状态为条件，只允许一次校准和一次回执落库。封存后只读。只保留虚构参数的摘要与计数，不落原参数、密钥或原始错误。旧安装不重放建表。
+
 空间适配按 [私有动作约定](space-install.md) 保留原数据模型。工作台 revision 是动作层的并发令牌，独立于行版本、备份格式和交接版本。业务写入按 expected 原子比对，过期或失败不得改变业务数据。临时块按私有用户和目标隔离，校验通过才发布。
 
 MP-070 的 services 和 partialApproval 仅属于私有安装报告。服务接线和真实调用授权分列，受限交付确认只适用于当前目标与构建，不授予任何生产用量。报告不随作品、备份或版本升级迁移。
+
+数据库专项 R5 只占用隔离实验表的一行。scope 绑定目标、所有者与临时公钥摘要。私钥在页面内存中生成且不可导出，RPC 仅传公钥和限定操作的签名，报告排除二者。单行撤权不证明跨表事务。
 
 MP-084 的[交付状态](space-install.md#首装入口mp-084)由宿主按用户、目标和构建隔离保存，不写入项目、草稿或用户备份，不改变工作台 revision。
 
@@ -16,9 +24,21 @@ checkpoint 记录最后已核实的 stage、at 和 artifacts（任务内不透�
 
 takes.actual_seconds 为 MP4 视频流实测秒数。spec.seconds 只记目标。旧行空值不从目标回填。长视频制作前保存 expected（seconds、targetFrames、fps、version、requiredEvents），沿用 options 里的模式与优化开关。恢复时核对冻结值与交付文件，资料缺失不得放行。仅在宿主私有存储保留授权和原生任务映射，禁止把凭据放进任务或导出包。
 
-MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动时按它建表，新增字段会自动 `ALTER TABLE` 补列。
+业务列和默认值由 [records.mjs](../prototype/install/records.mjs) 提供，前后端行类型见 [model.ts](../prototype/shared/model.ts)。本机原型启动时按列建表，新增字段自动 `ALTER TABLE` 补列。
+
+[空间业务模块](space-install.md#可移植后台)保持相同行字段，使用独立的宿主存储。SQLite 适配把工作台键、表名和记录 ID 作为联合主键，每行单独保存为 JSON。工作台键绑定可信用户和目标，事务内另核当前构建及版本。升级同一工作台沿用数据，禁止在新构建中绕过迁移。空间数据与本机 SQLite 文件不可直接互换。
+
+`_meta` 的 revision 和 counter 分别保存业务修订和快速建档序号。`_trash` 只记录本次回收的关联项，恢复时先还原端点再还原边。文件上传用 `_uploads` 保存描述与已验证索引，`_parts` 按文件 ID 和块序号保存字节与摘要。提交成功后文件行指向同 ID 的不可变分块，Markdown 导入成功即清理临时块。仅清理过期未提交的上传，不能按会话消失删除已发布分块。内部表不得通过通用表路由读取。
 
 每张表都有：`id TEXT PK`、`created_at`、`updated_at`（毫秒时间戳）、`deleted_at`（软删除；撤销时清空）。`json` 列存 JSON 字符串，`bool` 列存 0/1。
+
+Hatch 小型存储使用 prototype/install/hatch/schema.sql。mp_owner_check 保留单例 id=1、作用域 scope 和数据库生成的 checked_at（Unix 秒），另存一次性试用的 trial_until、trial_sealed（Unix 秒）、trial_seq 与 trial_body。原有两表不能直接套用新结构。仅新装产品可在正式账本为空时由已授权操作者使用所有者会话确认写入一次。ownerInstall 在单独确认时核对该记录及时间，在 locked 的 mp_installation.ledger 写 origin=owner、checkedAt、startedAt、confirmedAt 和两笔固定事件，使用数据库秒钟与上一笔摘要。后续可信安装者追加保留 progress 前缀，替换起始元数据。readId 是本次读取调用号的 SHA-256，不持久化。服务候选每次读回时重新检测。mp_installation 的 scope 隔离用户、版本、目标和构建；ledger.seq 为安装序号，seq 为业务快照序号，body 内 revision 为业务修订。交付摘要与状态同一语句更新。升级不可直接复用旧范围，先备份和验证恢复。
+
+试用只允许在全新私有副本的锁定账本第 2 笔后开启，要求正式业务为空、服务未派发。数据库时钟限制 3600 秒。每次业务读写在 SQL 内核对所属范围、自检时间、锁定账本原文、未到期且未封存，写入同时比对 trial_seq。永久封存只写 trial_sealed，试用数据不并入正式行。
+
+v1.0.23 只在全新空库执行三表结构。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
+
+v1.0.23 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
 
 ## 项目归属图
 
@@ -68,6 +88,9 @@ MusePot 原型的业务表定义在 `prototype/shared/model.ts`。后端启动�
 `shots.studio.mode` 缺省智能。指定模式读取 `links[{id,uses,fixed?}]`，固定版本须属于同项目的来源镜头。旧智能手选仍保留在 links，旧 excluded 仅在智能分析中过滤。独立模式不读取以上两组。三种模式均保留本镜 materials。自动结果按目标和输入资料摘要短期缓存，不写入手动列表。已确认的 `takes.spec.refs` 保存本次来源、用途、可选的 reason、版本、文字和媒体引用。切换模式、重算或移除本次参考都不改历史。无需迁移。
 
 ## 实体
+
+视频续写只为新候选写入 spec.previous，含来源 take 与 file 两个原 ID，spec.seconds 是新增秒数，actual_seconds 是组合版时长。迁移分别重映射任务与文件，原片不覆盖，采用和撤销继续复用版本机制。旧 options 和 delivery 保留可读。下列旧分段记录只用于回看与旧任务恢复。
+
 
 工作台在私有服务端按版本保存已校验的清单、共同规则、自动定时规则与两套模式正文，升级整体切换，已确认任务保留旧版。长视频任务需要在宿主保存请求唯一标识、来源与版本、规则版本及实际附带的各份摘要、冻结输入与授权上限、实际占用、阶段记录、剪辑修订、审片证据和成片引用。按请求去重，重开只读，回调重复不新增版本。详见 [skills/README.md](../skills/README.md)。一镜到底按检查项保存私有记录。LV12 按调用与修订分别保存独立候选清单、入选标识、逐行算式及取舍、源版本、参考帧、实际拟留区间及后续主拍逐次上限与预计损耗。LV13 保存提示原文、字节数、摘要、实际图文版本顺序、用途与回执可见范围。LV14 保存剪辑修订、成片哈希、段内与段间源区间、每处原片及成片实播、全片观看与试听结论。LV15 分轨保存同版音画源区间、采样与时间基、首尾偏移、事件与试听证据、底声跨接意图及判定。按音画切点并集拆分，改剪后重建。离线参考工具的 checkTakeBudget 按交付帧率计算已核实前缀和剩余主拍的硬缺口与净缺口，takeBudgetReady 将工作台候选 candidates（id、referenceFrame、ranges、future、continuous）与同一 revision 和 selected 下的 rows 依序核对 ID、参考帧、逐段区间与各次上限和损耗，复算 lastFrame、kept、remaining、hardGap、netGap。offset 为同源同时间基的 lastFrame 减 referenceFrame，任一为空则为 null。future 未拍项用预计损耗，收片复算时附 runs，按顺序列出互不相邻的最大连续区间 [入,出,可接布尔值]，无可用片段传空数组。逐项核对 total、longest、usable（合计、最长、最长可接），trimFrames 须等于 maxFrames 减 usable。锁定区间后转入 ranges，不重复记入 future。保留收片实测、计划前后差异及下一请求关联。盲审另存首份观察、成片哈希、封存与分批开放顺序。首拍 ranges 为空，末帧及无帧参考用 null。每次参考、区间或余量变化都更新修订。takeInputMatches 比对完整文本及有序图片版本标识，takeEvidenceComplete 对照工作台独立提供的硬切区间和复核记录。有声时同时比对 audioSpans 和 sync，示例仅覆盖单轨等速硬切。每行含画面与声音版本 picture、sound、换算成交付帧的音源区间 [start,end)、类别 kind（sync 同期或 bed 底声）。逐行附 offsetFrames（同源为音源起点减画面源起点，异源为 null）、status、listening、evidence。独立底声另核实清单 intent 与记录 noActionConflict。静音免试听须 audio 与 soundRequired 均为 false 并写 silenceReason。工具不验证实际播放或工具送达。
 
@@ -165,3 +188,11 @@ MP-085 复用会话和消息，旧行 context 为空。排队保留发送时视�
 沿用 conversations 和 messages。messages.memory 是可空 JSON，写在本次整理覆盖到的最后一条消息上。该行 ID 是稳定覆盖点，按消息顺序找最新有效记录。字段为 summary、revision、tokens（累计整理估算余量）。旧记录缺列按空处理。原文与摘要随会话备份、清空、回收、恢复，已删除记录不用于模型或检索。工作台备份与单项目交接分开，不在项目包夹带私人对话。宿主按用户、会话和项目过滤，独立画布按画布 ID 分开，回复继承用户消息的发送范围。不得接受客户端指定记忆的所属范围。不同用户不共享摘要。
 
 异步回复使用原消息的 request_id、task_id、reply_to 和 conversation_id 定位。宿主持久保存外部任务号和本地任务号的对应关系，采用前校验冻结的原对象及版本。界面当前选中项不作为写回地址。
+
+## 小库快照存储 · MP-002、004、070
+
+`conditionalStore` 以 `[{kind,id,value}]` 保存同一工作区记录。宿主把权限与存储序号绑定到同一行，业务 `_meta/revision` 保存在正文内。旧行冲突、回调抛错或正文超限时丢弃草稿。与多行 SQLite 的记录语义相同，切换需单独迁移核验。
+
+## 手动候选（MP-093）
+
+沿用 takes，stage 为「手动导回」，status 为 done 表示已入库。spec.refs 记录本次素材顺序和用途，spec.previous 记录同镜前片版本和文件。时长与画幅来自交接意图，不能据此推断成片元数据。shot.chosen 只在用户另行采用后改变。文件上传与候选写入分步执行，后一步失败可能留下未引用文件。

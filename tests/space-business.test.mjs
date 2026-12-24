@@ -1,0 +1,194 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {setup,scope,caller,get,post,hash,encode} from './business-fixture.mjs';
+
+test('business gate and revision checks run before any business mutation',async t=>{
+  const h=await setup(t);
+  const write={...post('/api/projects/quick-create',{},0),entryReady:true,verified:true};
+  for(const who of [null,{}, {...caller,verified:false},{...caller,permission:'installationSync'},
+    ...Object.keys(scope).map(k=>({...caller,[k]:'wrong'}))])
+    assert.equal((await h.act(who,write)).status,403);
+  h.store.ready=false;
+  for(const q of [write,get('/api/t/projects'),{op:'get'},{op:'begin'},{op:'put'},{op:'commit'}])
+    assert.equal((await h.run(q)).status,403);
+  h.store.ready=true;
+  h.store.build='retired';
+  assert.equal((await h.run(write)).status,403);
+  h.store.build=scope.build;
+  assert.equal((await h.run({...write,expected:undefined})).status,409);
+  assert.equal((await h.run(post('/api/t/messages',{memory:'unsafe'},0))).status,403);
+  assert.equal((await h.run(get('/api/t/_meta'))).status,501);
+  assert.equal((await h.run(get('/api/t/__proto__'))).status,501);
+  assert.equal((await h.run(post('/api/unknown',{},0))).status,501);
+  assert.equal(h.count(),0);
+  h.sql("CREATE TRIGGER fail BEFORE INSERT ON musepot_records WHEN new.kind='canvases' BEGIN SELECT RAISE(ABORT,'private'); END");
+  assert.deepEqual(await h.run(write),{status:500,error:'Workspace transaction failed'});
+  assert.equal(h.count(),0);
+  h.sql('DROP TRIGGER fail');
+  const concurrent=await Promise.all([h.run(write),h.run(write)]);
+  assert.deepEqual(concurrent.map(r=>r.status),[200,409]);
+  assert.equal(concurrent[0].revision,1);
+  assert.equal((await h.run(get('/api/t/projects'))).data[0].title,'项目1');
+  h.sql("CREATE TRIGGER skip BEFORE UPDATE ON musepot_records WHEN new.kind='projects' BEGIN SELECT RAISE(IGNORE); END");
+  const project='/api/t/projects/'+concurrent[0].data.project_id;
+  assert.equal((await h.run({...post(project,{story:'ignored'},1),method:'PATCH'})).status,500);
+  assert.equal((await h.run(get(project))).revision,1);
+  assert.deepEqual((await h.run(get('/api/t/story_versions'))).data,[]);
+  for(const identity of [{...scope,user:'other'},{...scope,target:'second'}]){
+    const response=await h.other(identity)({...caller,...identity},get('/api/t/projects'));
+    assert.deepEqual(response,{status:200,revision:0,data:[]});
+  }
+});
+
+test('canvas ownership, grouping, atomic movement and recycling preserve references',async t=>{
+  const {run}=await setup(t);
+  let rev=0;
+  async function add(path,body,expected=200){
+    const r=await run(post('/api/'+path,body,rev));
+    assert.equal(r.status,expected,JSON.stringify(r));
+    if(r.status===200)assert.equal(r.revision,++rev);
+    return r.data;
+  }
+  const board=await add('projects/quick-create',{});
+  const other=await add('projects/quick-create',{});
+  const node={canvas_id:board.id,type:'text',x:10,y:15,data:{text:'line'}};
+  const a=await add('t/canvas_nodes',node);
+  const b=await add('t/canvas_nodes',{...node,type:'video'});
+  const c=await add('t/canvas_nodes',{...node,canvas_id:other.id});
+  const edge={canvas_id:board.id,from_id:a.id,to_id:b.id};
+  const e=await add('t/canvas_edges',edge);
+  for(const item of [edge,{...edge,from_id:c.id},{...edge,from_id:b.id},{...edge,from_id:b.id,to_id:a.id}])
+    await add('t/canvas_edges',item,409);
+  const path='canvas/'+board.id+'/';
+  const group={project_id:board.project_id,node_ids:[a.id,b.id]};
+  const shot=await add(path+'group',group);
+  assert.equal(shot.visual,'line');
+  await add(path+'group',group,409);
+  await add(path+'ungroup',{shot:shot.id});
+  const move={id:a.id,before:{x:10,y:15},after:{x:99,y:120}};
+  await add(path+'nodes',{action:'move',items:[move,{...move,id:c.id}]},409);
+  assert.equal((await run(get('/api/t/canvas_nodes/'+a.id))).data.x,10);
+  await add(path+'nodes',{action:'move',items:[move]});
+  await add(path+'nodes',{action:'delete',items:[a,b]});
+  assert.deepEqual((await run(get('/api/t/canvas_edges'))).data,[]);
+  await add(path+'nodes',{action:'restore',items:[a,b]});
+  assert.equal((await run(get('/api/t/canvas_edges'))).data[0].id,e.id);
+});
+
+test('category migration and merging keep scoped ideas local and reject malformed batches atomically',async t=>{
+  const {run,reopen}=await setup(t);
+  let rev=0;
+  async function send(path,body,status=200){
+    const r=await run(post('/api/'+path,body,rev));
+    assert.equal(r.status,status,JSON.stringify(r));
+    if(status===200)assert.equal(r.revision,++rev);
+    return r.data;
+  }
+  const {project_id}=await send('projects/quick-create',{});
+  const category=await send('categories',{name:'Drafts'});
+  const entry={scope_project_id:project_id,category:category.name};
+  const a=await send('t/ideas',{...entry,text:'a'});
+  const b=await send('t/ideas',{...entry,text:'b'});
+  const free=await send('t/ideas',{text:'c'});
+  await send('t/ideas/batch',{ids:[a.id,null],patch:{text:'wrong'}},400);
+  await send('ideas/merge',{ids:[free.id,b.id]},409);
+  await send('categories/'+category.id+'/rename',{name:'Notes'});
+  const merged=await send('ideas/merge',{ids:[a.id,b.id]});
+  assert.equal(merged.category,'Notes');
+  assert.equal(merged.text,'a\n\nb');
+  await send('categories/'+category.id+'/remove',{to:'台词'});
+  reopen();
+  const ideas=(await run(get('/api/t/ideas?scope_project_id='+project_id))).data;
+  assert.equal(ideas.length,3);
+  assert.ok(ideas.every(i=>i.category==='台词'));
+  assert.equal((await run(get('/api/t/project_ideas?idea_id='+merged.id))).data.length,1);
+  assert.equal((await run(get('/api/t/ideas'))).data.length,4);
+  const project='/api/t/projects/'+project_id;
+  assert.equal((await run({...post(project,{},rev),method:'DELETE'})).status,200);
+  rev++;
+  await send('t/projects/'+project_id+'/restore',{});
+  assert.equal((await run(get('/api/t/idea_links?a_id='+merged.id))).data.length,2);
+});
+
+test('resume verifies chunks, rejects corrupt or stale commits, and never publishes partial files',async t=>{
+  const {run,sql}=await setup(t);
+  const bytes=Buffer.from('example');
+  const begin={op:'begin',path:'/api/files?name=test',sha:hash(bytes),size:bytes.length,mime:'image/png'};
+  const {id}= (await run(begin)).data;
+  const put={op:'put',id,index:0,sha:hash(bytes),base64:encode(bytes)};
+  const commit={...begin,op:'commit',method:'POST',id,expected:0};
+  assert.equal((await run(commit)).status,409);
+  assert.equal((await run({...put,sha:'broken'})).status,422);
+  assert.equal((await run(put)).revision,0);
+  assert.equal((await run(put)).revision,0);
+  assert.deepEqual((await run(begin)).data,{id,received:[0]});
+  assert.equal((await run({...commit,expected:1})).status,409);
+  assert.equal((await run({...commit,path:'/api/import/markdown'})).status,409);
+  assert.deepEqual((await run(get('/api/t/files'))).data,[]);
+  assert.equal((await run(commit)).revision,1);
+  assert.equal((await run(commit)).status,409);
+  const mismatch={...begin,sha:hash('another')};
+  const next=(await run(mismatch)).data;
+  await run({...put,id:next.id});
+  assert.equal((await run({...commit,expected:1,id:next.id,sha:mismatch.sha})).status,422);
+  assert.equal((await run(get('/api/t/files'))).data.length,1);
+  sql("DELETE FROM musepot_records WHERE kind='_parts'");
+  assert.equal((await run(post('/api/library/reference',{file:id},1))).status,409);
+  assert.deepEqual((await run(get('/api/t/assets'))).data,[]);
+});
+
+test('conditional publication scopes reads, rejects stale writers and discards failed drafts',async()=>{
+  const {conditionalStore}=await import('../prototype/install/records.mjs');
+  const {businessAction}=await import('../prototype/install/business.mjs');
+  const row={...scope,entryReady:true,seq:0,body:'[]'};
+  const store=conditionalStore(async()=>({...row}),async(_,seq,body)=>{
+    if(!row.entryReady||seq!==row.seq)return null;
+    row.body=body;
+    return ++row.seq;
+  });
+  const act=businessAction(scope,store);
+  const create=()=>act(caller,post('/api/projects/quick-create',{},0));
+  const both=await Promise.all([create(),create()]);
+  assert.deepEqual(both.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await act(caller,get('/api/t/projects'))).data.length,1);
+  const saved={...row};
+  await assert.rejects(store.transaction(scope,async tx=>{await tx.remove('_meta','revision');throw Error('abort');}),/abort/);
+  await assert.rejects(store.transaction(scope,tx=>tx.put('files','big','中'.repeat(180000))),{status:413});
+  assert.deepEqual(row,saved);
+  await assert.rejects(store.transaction({...scope,user:'peer'},()=>{}),{status:403});
+  row.entryReady=false;
+  assert.equal((await create()).status,403);
+});
+
+test('manual returns stay on the original shot and require explicit adoption',async t=>{
+  const h=await setup(t);
+  await h.store.transaction(scope,async tx=>{
+    const seed=(table,id,fields={})=>tx.put(table,id,{id,deleted_at:null,...fields});
+    await seed('projects','p');
+    await seed('shots','s',{project_id:'p',updated_at:7,studio:{materials:[{file:'img',name:'ref'}]}});
+    await seed('files','img',{mime:'image/jpeg',size:1500});
+    await seed('files','clip',{mime:'video/webm',size:10000});
+    await seed('files','next',{mime:'video/mp4',size:5000});
+  });
+  const body={shot:'s',project:'p',revision:7,video:true,prompt:'fixture',aspect:'16:9',label:'S1',
+    seconds:10,refs:[{file:'img',use:'style'}],file:'clip',poster:'img'};
+  const save=(changes,rev=0)=>h.run(post('/api/takes/manual',{...body,...changes},rev));
+  for(const changes of [{project:'other'},{revision:6},{refs:[{file:'other',use:'style'}]}])
+    assert.equal((await save(changes)).status,409);
+  assert.equal((await save({file:'img'})).status,422);
+  const first=await save({});
+  assert.equal(first.status,200);
+  assert.equal(first.data.stage,'手动导回');
+  h.reopen();
+  const shot=async()=>(await h.run(get('/api/t/shots/s'))).data;
+  assert.equal((await shot()).chosen??null,null);
+  const previous={take:first.data.id,file:'clip'};
+  assert.equal((await save({file:'next',previous:{...previous,file:'img'}},1)).status,409);
+  const next=await save({file:'next',previous},1);
+  assert.equal(next.status,200);
+  assert.deepEqual(next.data.spec.previous,previous);
+  assert.equal((await h.run(post('/api/takes/adopt',{shot:'s',take:next.data.id,previous:null},2))).status,200);
+  h.reopen();
+  assert.equal((await shot()).chosen,next.data.id);
+  assert.equal((await h.run(get('/api/t/takes'))).data.length,2);
+});

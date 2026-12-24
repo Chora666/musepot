@@ -4,14 +4,15 @@ import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { directorEvidenceComplete, takeEvidenceComplete } from '../../tools/video-workbench.mjs';
-import { unavailable, type Features, defaultQuote, type UsageKind, type Quote, type Options } from '../shared/longVideo.ts';
+import { videoWarning, type Features, defaultQuote, type UsageKind, type Quote } from '../shared/longVideo.ts';
 import type { Take } from '../shared/model.ts';
 import type { Spec } from '../shared/studio.ts';
 import type { runAi } from './ai.ts';
 import { FILES_DIR, get, list, tx, update } from './db.ts';
 import { saveFile } from './files.ts';
+import { inspectPrevious, joinContinuation } from './continuation.ts';
 import { trackMentions } from './inputs.ts';
-import { planVideo } from './longVideo.ts';
+import type { planVideo } from './longVideo.ts';
 
 type Plan=Awaited<ReturnType<typeof planVideo>>;
 type Source={shot?:string;node?:string;canvas?:string;chat?:string;original?:Spec};
@@ -79,25 +80,28 @@ function rememberStage(id:string,stage:Stage,artifacts?:string[]) {
 
 export function usage(kind:UsageKind):Quote {
   const cap=defaultQuote(kind);
-  if(!host?.quote)return cap;
+  if(!host?.quote)return kind==='video'&&host&&!host.features?.video2?{...cap,maxClipSeconds:10}:cap;
   const {images,videos,retakes,maxClipSeconds,fee}=host.quote(kind);
   if(![images,videos,retakes].every(n=>Number.isSafeInteger(n)&&n>=0)||videos>cap.videos||
-    retakes>videos||retakes>cap.retakes||(kind!=='long'&&images>cap.images)||
+    retakes>videos||retakes>cap.retakes||images>cap.images||
     !Number.isFinite(maxClipSeconds)||maxClipSeconds<=0||maxClipSeconds>cap.maxClipSeconds||
     (fee!==null&&(typeof fee!=='string'||!fee.trim())))reject('无法核对用量，请刷新');
   return {images,videos,retakes,maxClipSeconds,fee};
 }
 
-export async function prepareProduction(id:string,spec:Spec,options:Options|undefined,source:Source,shown?:Quote) {
-  const plan=options===undefined?undefined:await planVideo({...source,spec,options});
+export async function prepareProduction(id:string,spec:Spec,source:Source,shown?:Quote) {
   const service=host;
   if(!service)reject('生成服务未连接，请检查 Muse 工作台连接');
-  if(plan?.snapshot.seconds===null&&!service.plan)reject('当前服务不支持自动时长');
-  if(unavailable(features(),spec.video,!!plan,spec.seconds==null,options?.mode))reject('当前工作台不支持此生成方式');
-  const kind=plan?'long':spec.video?'video':'image';
-  const quote=usage(kind);
-  if(!isDeepStrictEqual(shown??defaultQuote(kind),quote))reject('用量或费用已变化，请重新确认');
-  const approval=service.accept(structuredClone({id,quote,spec,source,plan:plan?.snapshot,version:plan?.version}));
+  const kind=spec.video?'video':'image';
+  if(service.features?.[kind]===false)reject('当前工作台不支持此生成方式');
+  const quote=usage(spec.previous?'long':kind);
+  if(spec.video){
+    const error=videoWarning(spec.seconds,quote,features(),!!spec.previous);
+    if(error)reject(error);
+  }
+  if(spec.previous)await inspectPrevious(spec,source,service.features?.video2);
+  if(!isDeepStrictEqual(shown??(service.quote?defaultQuote(kind):quote),quote))reject('用量或费用已变化，请重新确认');
+  const approval=service.accept(structuredClone({id,quote,spec,source}));
   if(!approval?.authorizationId)reject('请先在 Muse 确认本次生成的用量与权限');
   const grant=structuredClone(approval);
   const {videos,images,maxClipSeconds,retakes}=grant.limits;
@@ -105,25 +109,12 @@ export async function prepareProduction(id:string,spec:Spec,options:Options|unde
     reject('授权超出确认范围，请重新确认');
   if(![videos,images,retakes].every(n=>Number.isSafeInteger(n)&&n>=0)||retakes>videos||
     (spec.video?(!Number.isFinite(maxClipSeconds)||maxClipSeconds<=0||!videos||
-      (plan?maxClipSeconds>10||videos<(plan.segments??2):(spec.seconds??0)>maxClipSeconds)):!images))
+      (spec.seconds??0)>maxClipSeconds):!images))
     reject('本次用量上限不足，请调整时长或授权');
-  if(plan&&spec.seconds!=null&&videos*maxClipSeconds-(videos-1)*0.5<spec.seconds)
-    reject('本次用量不足以覆盖剪辑损耗');
   return async (task:Take)=>{
     const progress=(stage:Stage,artifacts?:string[])=>rememberStage(id,stage,artifacts);
     try {
-      let directive;
-      if(plan){
-        const timing=plan.snapshot.seconds===null?await service.plan!(id,structuredClone(plan.directive)):undefined;
-        const frozen=timing?{seconds:timing.seconds,targetFrames:timing.targetFrames,durationReason:timing.durationReason}:{};
-        directive=await plan.produce({...frozen,requestId:id,authorizationId:grant.authorizationId,limits:grant.limits});
-        if(!directive)throw Error();
-        const {targetFrames,fps}=directive.snapshot;
-        if(directive.snapshot.seconds>plan.maxSeconds||videos*maxClipSeconds*fps-(videos-1)*fps/2<targetFrames)throw Error();
-        const {seconds,requiredEvents}=directive.snapshot;
-        update('takes',id,{expected:{seconds,targetFrames,fps,version:directive.version,requiredEvents}});
-      }
-      const result=await service.produce(structuredClone({task,grant,directive:directive??undefined}),progress)
+      const result=await service.produce(structuredClone({task,grant}),progress)
         .catch(error=>{
           if(!service.productionStatus)throw error;
           interrupt(id);
@@ -189,12 +180,17 @@ async function deliver(task:Take,{jpg,clip,review}:Output){
     const path=join(FILES_DIR,id+'.check.mp4');
     try {
       await writeFile(path,clip);
+      if(spec.previous)clip=await joinContinuation(task,path);
       const {stdout,stderr}=await promisify(execFile)('ffprobe',['-v','error','-select_streams','v:0','-count_frames',
         '-show_entries','stream=nb_read_frames,avg_frame_rate,duration','-of','json',path]);
       const stream=JSON.parse(stdout).streams[0];
       if(stderr.trim()||!(Number(stream.nb_read_frames)>0))throw Error();
       actual_seconds=Number(stream.duration);
       if(!Number.isFinite(actual_seconds)||actual_seconds<=0)throw Error();
+      if(spec.previous){
+        const prior=await inspectPrevious(spec,{shot:task.from_shot?task.shot_id??undefined:undefined,node:task.node_id});
+        if(Number(stream.nb_read_frames)!==prior.frames+spec.seconds!*24)throw Error();
+      }
       if(options&&expected){
         const snapshot={...expected,mode:options.mode,autoOptimize:options.autoOptimize};
         const {version}=expected;

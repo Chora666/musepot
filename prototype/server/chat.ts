@@ -13,9 +13,9 @@ import { Location, Destination, Plan } from '../shared/workspaceAgent.ts';
 import { snapshotContext, queryFor, instruction } from './workspaceAgent.ts';
 import { checkTarget, previewPlan } from './agentPlans.ts';
 import type { ChatMessage, ChatMode, ChatProposal, ChatRef, CanvasNode } from '../shared/model.ts';
-import { checkTakeBudget, skillFiles, verifyBundle } from '../../tools/video-workbench.mjs';
+import { knowledge } from './agentKnowledge.ts';
 import { aspects, type Spec } from '../shared/studio.ts';
-import { clipSeconds, longFor, maxSeconds, type Options } from '../shared/longVideo.ts';
+import { clipSeconds, maxSeconds } from '../shared/longVideo.ts';
 import { render } from './studio.ts';
 import { FILES_DIR, get, insert, list, newId, restore, softDelete, tx, update } from './db.ts';
 import { saveFile } from './files.ts';
@@ -47,7 +47,7 @@ const Reply = z.object({
   }).optional(),
 });
 type ReplyIn = z.infer<typeof Reply>;
-export const chatModes = ['chat', 'long-take', 'director'] as const;
+export const chatModes = ['chat', 'director'] as const;
 const Mode = z.enum(chatModes);
 const Send = z.object({
   context: Location.optional(),
@@ -136,39 +136,27 @@ async function snapshot(ref: Pick<ChatRef, 'kind' | 'id'>): Promise<ChatRef> {
 const busy = (conversation_id: string) => list('messages', { conversation_id, role: 'muse', status: 'running' }).length > 0;
 const title = (text: string, refs: ChatRef[]) => (text.split(/[。！？!?\n]/)[0].trim() || refs[0]?.title || '新对话').slice(0, 24);
 
-// 规则正文：只读校验过的同版规则包，只拼共同规则和唯一选定模式（Muse §5.3）。聊天模式不附规则。
-const readSkill = (name: string) => readFileSync(new URL('../../skills/' + name, import.meta.url), 'utf8');
+// 导演只规划当前镜头。旧版自动分段规则仅供历史任务核对。
 async function rulesFor(mode: ChatMode): Promise<ChatInput['rules']> {
-  if (mode === 'chat') return null;
+  if (mode !== 'director') return null;
   try {
-    const manifest = JSON.parse(readSkill('manifest.json'));
-    const files: Record<string, string> = Object.fromEntries(skillFiles.map((name: string) => [name, readSkill(name)]));
-    await verifyBundle(manifest, files);
-    const own = manifest.modes[mode];
-    if (typeof own !== 'string') throw Error();
-    return { version: manifest.version, mode, files: { 'video-workflow.md': files['video-workflow.md'], [own]: files[own] } };
-  } catch { throw bad('长视频规则缺失或校验失败，请恢复同版规则包后重试', 409); }
+    const {version,body}=knowledge('longVideo');
+    return {version,mode,files:{'longVideo.md':body}};
+  } catch { throw bad('视频规划规则缺失或校验失败，请恢复同版规则后重试', 409); }
 }
 const modeOf = (conversation_id: string): ChatMode => {
   const m = get('conversations', conversation_id)?.mode ?? 'chat';
+  if (m === 'long-take') return 'chat';
   if (!(chatModes as readonly string[]).includes(m)) throw bad('对话模式不明，请重新选择', 409);
   return m as ChatMode;
 };
 
-// 估算段数只作确认卡显示：每段至多 10 秒，接点预留 0.5 秒（与 longVideo.ts 同一算法）
-function segmentsFor(seconds: number | null) {
-  if (seconds === null) return null;
-  if (!longFor(seconds)) return 1;
-  const slots = [{ maxFrames: 24 * clipSeconds, trimFrames: 0 }];
-  while (checkTakeBudget(seconds * 24, [], slots).netGap > 0) slots.push({ maxFrames: 24 * clipSeconds, trimFrames: 12 });
-  return slots.length;
-}
-/** 提议冻结在回复里：只接受用户那条消息里带图片的引用，段数与是否长视频由服务端算 */
+// 单次确认只制作当前镜头。历史提议仍按原记录展示。
 function proposalOf(reply: ReplyIn, user: ChatMessage): ChatProposal | undefined {
   const p = reply.proposal;
   if (!p) return undefined;
   if (new Set(p.refs).size !== p.refs.length || p.refs.some(i => !user.refs[i]?.file)) throw Error('proposal refs');
-  return { prompt: p.prompt, seconds: p.seconds, aspect: p.aspect, refs: p.refs, segments: segmentsFor(p.seconds), long: longFor(p.seconds) };
+  return { prompt: p.prompt, seconds: p.seconds ?? (getHost()?.features?.video2?10:null), aspect: p.aspect, refs: p.refs, segments: 1, long: false };
 }
 function done(id: string, reply: ReplyIn) {
   const m = get('messages', id) as ChatMessage;
@@ -436,10 +424,6 @@ export function setMode(conversation_id: string, body: { mode?: unknown }) {
 const Confirm = z.strictObject({
   quote: z.object({images:z.number(),videos:z.number(),retakes:z.number(),maxClipSeconds:z.number(),fee:z.string().nullable()}).optional(),
   id: z.string().regex(/^[a-f0-9-]{36}$/),
-  options: z.strictObject({
-    mode: z.enum(['long-take', 'director']), enhanceConsistency: z.boolean(), autoOptimize: z.boolean(),
-    allowGeneratedFrames: z.literal(false), allowAmbientGain: z.literal(false), events: z.literal(''),
-  }).optional(),
 });
 function proposalRow(id: string) {
   const m = museRow(id);
@@ -455,7 +439,7 @@ export async function confirm(id: string, body: unknown) {
   const { m, p } = proposalRow(id);
   if (p.state === 'cancelled') throw bad('这条提议已取消', 409);
   if (m.reply?.take && m.reply.take !== parsed.data.id) return get('takes', m.reply.take);
-  if (p.long !== !!parsed.data.options) throw bad(p.long ? '请选择拍摄方式' : '普通视频不附长视频设置', 409);
+  if (p.long) throw bad('旧版分段提议已停用，请重新提问',409);
   const user = get('messages', m.reply_to!) as ChatMessage | undefined;
   const refs = p.refs.map(i => user?.refs[i]);
   if (!user || refs.some(r => !r?.file)) throw bad('参考已变化，请重新提问', 409);
@@ -464,11 +448,10 @@ export async function confirm(id: string, body: unknown) {
     label: get('conversations', m.conversation_id)?.title || 'Muse', mode: refs.length ? '全能参考' : '文生视频',
     refs: refs.map(r => ({ name: r!.title, use: '参考', file: r!.file, media: 'image' as const })),
   };
-  const options: Options | undefined = parsed.data.options;
   // 标签冻结在第一次确认的任务里，之后改对话名不影响重复确认
   const prior = get('takes', parsed.data.id);
   if (prior?.chat_id === m.id) spec.label = prior.spec.label;
-  return render({ id: parsed.data.id, chat: m.id, spec, options, quote:parsed.data.quote });
+  return render({ id: parsed.data.id, chat: m.id, spec, quote:parsed.data.quote });
 }
 /** 确认卡的「取消」：不派发，只记下取消 */
 export function cancel(id: string) {

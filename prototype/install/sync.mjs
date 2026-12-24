@@ -39,6 +39,27 @@ async function digest({seq,phase,report}){
   return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
+// The owner can record only these observations. No phase conclusion or installer grant.
+export async function ownerLedger(scope,checkedAt,startedAt,confirmedAt=null){
+  const times=[checkedAt,startedAt,...(confirmedAt===null?[]:[confirmedAt])];
+  if(times.some((t,i)=>!Number.isSafeInteger(t)||t<=0||(i&&t<times[i-1])))throw Error('Invalid installation clock');
+  const binding=await digest({seq:0,phase:'owner',report:[scope.version,scope.target,scope.build,checkedAt]});
+  const progress=[{step:'0',item:'所有者自检读回',result:'通过',at:new Date(startedAt*1000).toISOString(),evidence:binding}];
+  const entry={seq:1,phase:'awaitingConfirmation',report:{progress,checks:[]}};
+  const first=await digest(entry);
+  if(confirmedAt!==null){
+    progress.push({step:'0',item:'首笔账本读回确认',result:'通过',at:new Date(confirmedAt*1000).toISOString(),evidence:first});
+    entry.seq=2;
+  }
+  return {...entry,hash:entry.seq===1?first:await digest(entry),origin:'owner',checkedAt,startedAt,confirmedAt};
+}
+
+// Verify the exact persisted entry against the write receipt, not just its row count.
+export async function confirmedSnapshot(scope,stored,receipt){
+  if(!stored||!receipt||stored.seq!==receipt.seq||stored.hash!==receipt.hash||await digest(stored)!==receipt.hash)return null;
+  return {...installationData({...stored.report,version:scope.version},stored.phase),build:scope.build};
+}
+
 // The host keys storage by all five scope fields and checks active build in the CAS.
 export function installationAction(scope,store){
   return async (caller,request)=>{
@@ -92,4 +113,16 @@ export async function deliveryData(scope,caller,{ledger,review,approval}){
      partial!==(limits.length>0)||review.installationExit!==(partial?2:0))
     return error(409,'Incomplete review');
   return {status:200,data:{...data,phase:'ready',entryReady:true,partialApproved:partial}};
+}
+
+// Rebuild the public view from the durable ledger on every cold start. The
+// protected decision is never substituted by an owner or a page receipt.
+export async function deliveredSnapshot(scope,ledger,decision){
+  if(!decision||!ledger||ledger.phase!=='verifying'||decision.build!==scope.build||
+     decision.seq!==ledger.seq||decision.hash!==ledger.hash||await digest(ledger)!==ledger.hash||
+     typeof decision.partialApproved!=='boolean')return null;
+  const data=installationData({...ledger.report,version:scope.version},ledger.phase,true);
+  if(data.rows[9].state!=='done'||data.rows.some(row=>!['done','limited'].includes(row.state))||
+     decision.partialApproved!==data.rows.some(row=>row.state==='limited'))return null;
+  return {...data,phase:'ready',entryReady:true,partialApproved:decision.partialApproved};
 }

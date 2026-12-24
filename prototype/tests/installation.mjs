@@ -81,16 +81,24 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
       if(!zh)assert.doesNotMatch(await page.locator('body').innerText(),/\p{Script=Han}/u);
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      if(desktop){
+      {
         await page.route('**/progress.json',route=>route.fulfill({status:503}));
         await page.reload();
         const reconnect=page.getByRole('button',{name:zh?'重新连接':'Reconnect'});
         await reconnect.waitFor({timeout:4000});
         assert.equal(await page.locator('h1').innerText(),zh?'进度同步中断':'Progress updates paused');
         assert.ok(await page.locator('#notice').isHidden());
+        assert.equal(await page.locator('#task').textContent(),zh?'尚未收到安装进度':'No installation updates yet');
+        assert.ok(await page.locator('details').isHidden());
+        assert.doesNotMatch(await page.locator('#percent').textContent(),/%/);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(process.env.MP_INSTALL_SHOTS)
+          await page.screenshot({path:process.env.MP_INSTALL_SHOTS+'/'+lang+'-'+width+'-disconnected.png',fullPage:true});
         await page.unroute('**/progress.json');
         await reconnect.click();
         await page.getByText('40%',{exact:true}).waitFor({timeout:4000});
+        assert.ok(await page.locator('details').isVisible());
+        assert.equal(await page.locator('li').count(),10);
         assert.ok(await page.locator('#notice').isVisible());
         assert.equal(await page.locator('html').getAttribute('lang'),zh?'zh-CN':'en');
       }
@@ -122,6 +130,8 @@ test('MP-084 工作台构建前独立显示，账本驱动、断线回读、返�
   await wait('重新连接');
   assert.ok(await p.locator('#notice').isHidden());
   assert.equal(await p.locator('#percent').textContent(),'40%');
+  assert.equal(await p.locator('#task').textContent(),'上次同步的进度');
+  assert.equal(await p.locator('details li').count(),10);
   append('1.2','失败');
   await p.getByRole('button',{name:'重新连接'}).click();
   await wait('30%');
@@ -184,7 +194,7 @@ test('MP-084 宿主切换入口后才替换安装页，满格本身不跳转',as
 for(const engine of [chromium,webkit]){
 test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重开与错误不放行 '+engine.name(),async t=>{
   const {stage}=await import('../../tools/space-source.mjs');
-  const {build}=await import('esbuild');
+  const {build:bundle}=await import('esbuild');
   const dir=mkdtempSync(join(tmpdir(),'mp-install-entry-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   stage(dir);
@@ -192,7 +202,7 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   writeFileSync(join(dir,'client/src/api.ts'),`export const api={musepot:({payload})=>window.host(JSON.parse(payload))};`);
   const sdk=join(dir,'sdk-test.ts');
   writeFileSync(sdk,"export function bytesToBase64(){throw Error('Unexpected upload during installation')}");
-  const {outputFiles}=await build({
+  const {outputFiles}=await bundle({
     alias:{'@hatch/space-sdk/client':sdk},
     stdin:{contents:`import App from './App';import {createRoot} from 'react-dom/client';
       createRoot(document.querySelector('#root')).render(<App/>);`,loader:'tsx',resolveDir:join(dir,'client/src')},
@@ -204,13 +214,17 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   p.setDefaultTimeout(4500);
   const calls=[];
   const rows=Array.from({length:10},(_,i)=>({state:i<4?'done':'waiting',at:i<4?Date.now():null,total:0,passed:0}));
-  const status={version,current:4,recordCount:4,rows,phase:'installing',entryReady:false};
+  const build='mp-'+'abcd'.repeat(16);
+  const status={version,build,current:4,recordCount:4,rows,phase:'installing',entryReady:false};
+  let awaiting=true;
   let offline=false,delay=false;
   const late=Promise.withResolvers();
   await p.exposeFunction('host',message=>{
     calls.push(message);
     if(delay)return late.promise;
     if(offline)return {result:'{"status":501}'};
+    if(awaiting)return {result:JSON.stringify({status:503,data:{version,build,entryReady:false,
+      phase:'awaitingSync',services:{candidates:['image']}}})};
     return {result:JSON.stringify(message.op==='installation'?{status:200,data:status}:{status:200,data:[],revision:1})};
   });
   await p.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">'+
@@ -218,7 +232,19 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await p.clock.install();
   await p.addInitScript(()=>{ if(!sessionStorage.started){ localStorage['onset:test']='draft';sessionStorage.started='1'; } });
   await p.goto('http://127.0.0.1:5188/#/canvas/test');
+  await p.getByText('等待首次同步',{exact:true}).waitFor();
+  assert.equal(await p.locator('#identity code').innerText(),build);
+  assert.equal(await p.locator('#percent').innerText(),'—');
+  assert.ok(await p.locator('#error').isHidden());
+  assert.ok(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  if(process.env.MP_CAPTURE_INSTALL)await p.screenshot({path:'../docs/installation/first-sync-'+p.viewportSize().width+'.png'});
+  await p.reload();
+  await p.getByText('等待首次同步',{exact:true}).waitFor();
+  awaiting=false;
+  await p.clock.fastForward(5000);
   await p.getByText('40%',{exact:true}).waitFor();
+  assert.equal(await p.locator('#identity code').innerText(),build);
+  assert.match(await p.locator('#notice').innerText(),/几小时/);
   const locked=async()=>{
     assert.equal(await p.locator('#mp-space').count(),0);
     assert.equal(await p.evaluate(()=>localStorage['onset:test']),'draft');
@@ -288,7 +314,11 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await p.clock.fastForward(11000);
   await p.getByText('100%',{exact:true}).waitFor();
   await locked();
-  Object.assign(status,{phase:'ready',entryReady:true,version:'old'});
+  Object.assign(status,{phase:'ready',entryReady:true,build:'mp-'+'0'.repeat(64)});
+  await p.clock.fastForward(11000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  await locked();
+  Object.assign(status,{build,version:'old'});
   await p.clock.fastForward(11000);
   await p.getByText('重新连接',{exact:true}).waitFor();
   await locked();

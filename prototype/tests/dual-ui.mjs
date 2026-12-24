@@ -170,6 +170,7 @@ test('P27d 多画布选择，生成图片不入画布，离线不建组，恢复
     await btn(dialog,'确认生成').click();
     await dialog.getByText(/生成服务未连接/).waitFor();
     await btn(dialog,'关闭').click();
+    await btn(p,'手动交接').waitFor();
     assert.equal(await btn(p,'定位分镜组').count(),0);
     assert.equal((await api('t/takes?shot_id='+s.id)).length,1);
     assert.equal((await api('t/canvas_nodes?canvas_id='+first.id)).length,0);

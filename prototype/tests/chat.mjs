@@ -272,6 +272,10 @@ for(const width of [1440,375])test('＋ 多选上传、引用素材、移除、�
   const plus=p.locator('.muse-tools [aria-label="添加参考"]');
   await plus.click();
   await checkUploadAnchor(p,plus);
+  if(width>=768){
+    await p.locator('.muse-panel').evaluate(panel=>Promise.all(panel.getAnimations().map(a=>a.finished)));
+    await checkUploadAnchor(p,plus);
+  }
   if(process.env.UPLOAD_REFERENCE)await p.screenshot({path:'../docs/agent/upload-'+(width<768?'mobile':'desktop')+'.png',animations:'disabled'});
   const upload=p.getByText('上传文件',{exact:true});
   const [picker]=await Promise.all([p.waitForEvent('filechooser'),upload.click()]);

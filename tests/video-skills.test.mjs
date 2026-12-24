@@ -22,7 +22,7 @@ const example = {
 
 test('LV1 合并稿可独立还原两套完整规则，缺文和坏摘要阻止预览', async () => {
   const bundle = execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], {
-    cwd: new URL('../', import.meta.url), encoding: 'utf8',
+    cwd: new URL('../', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
   });
   const extract = name => bundle.split('--- skills/' + name + ' ---\n\n')[1].split('\n\n--- ')[0].trim();
   assert.deepEqual(JSON.parse(extract('manifest.json')), manifest);

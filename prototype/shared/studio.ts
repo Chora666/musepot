@@ -15,6 +15,7 @@ export type Ref = {
   media?:'video'|'image'; mention?:string; sourceId?:string; role?:'ref'|'first'|'last';
 };
 export type Spec = {
+  previous?:{take:string;file:string};
   prompt: string; video: boolean; seconds?: number; aspect: string; refs: Ref[];
   frame: number; label: string; mode: string; userPrompt?:string; whitebox?:import('./model.ts').GenInput['whitebox'];
 };

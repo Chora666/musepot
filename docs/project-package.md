@@ -15,7 +15,7 @@
 | missing、pending、unresolved | missing 必须为空数组。pending 对应未采用的镜号，unresolved 对应未完成的版本及状态 | 先补全缺失原件。未完成的生成只保留记录，不会自动继续 |
 | 关联 | 所有实体使用包内唯一的字母、数字、下划线或连字符 ID，长度 1 至 128。引用必须在包内匹配类型与归属，chosen 必须属于该镜头 | 回到源项目核对报告标出的字段，重新关联后导出 |
 
-完整目录和业务字段见 [数据模型](data-model.md)。记录结构以 [共享表定义](../prototype/shared/model.ts) 为准。[导出实现](../prototype/server/projectPackage.ts) 与 [导入实现](../prototype/server/projectImport.ts) 使用同一数据约定。
+完整目录和业务字段见 [数据模型](data-model.md)。记录结构以 [共享表定义](../prototype/install/records.mjs) 为准。[导出实现](../prototype/server/projectPackage.ts) 与 [导入实现](../prototype/server/projectImport.ts) 使用同一数据约定。
 
 ## 清单字段示例
 

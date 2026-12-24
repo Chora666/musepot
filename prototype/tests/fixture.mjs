@@ -139,7 +139,7 @@ function chatReply({text,refs},mode){
   if(/生成|拍成|成片|长视频/.test(text)){
     const asked=Number(/(\d+(?:\.\d+)?)\s*秒/.exec(text)?.[1]);
     const seconds=asked>0?asked:/自动/.test(text)?null:mode==='chat'?8:20;
-    return{text:seconds!==null&&seconds<=10?'按'+of+'拍一段 '+seconds+' 秒。':'分段接上，接点放在车灯扫过和回头。',candidates:[],proposal:{
+    return{text:seconds!==null?'按'+of+'拍一段 '+seconds+' 秒。':'先确认当前镜头的时长。',candidates:[],proposal:{
       prompt:'雨后的站台，黄雨衣的人背对镜头；车灯从画外扫过，雾气亮起，人物回头。',seconds,aspect:'16:9',
       refs:refs.flatMap((r,i)=>r.file?[i]:[])}};
   }
@@ -189,7 +189,7 @@ async function chatStatus(taskId){
 
 seed();
 // 长视频按 Muse §3 的上限给 6 次视频调用；普通生成仍是 1 次。
-export const fixture={accept:({plan,spec})=>({authorizationId:'test',limits:plan?{images:0,videos:6,retakes:2,maxClipSeconds:10}:{images:spec.video?0:1,videos:spec.video?1:0,retakes:0,maxClipSeconds:10}}),produce,
+export const fixture={features:{continuation:true},quote:kind=>({images:kind==='image'?1:0,videos:kind==='image'?0:1,retakes:0,maxClipSeconds:kind==='image'?10:30,fee:null}),accept:({plan,spec})=>({authorizationId:'test',limits:plan?{images:0,videos:6,retakes:2,maxClipSeconds:10}:{images:spec.video?0:1,videos:spec.video?1:0,retakes:0,maxClipSeconds:spec.video?30:10}}),produce,
   writeImages:true,
   write:async(action,text,context,signal,lang)=>{
     // 仅演示候选和采纳。模板决定段数，不把规则、示例或素材备注写回用户稿件。

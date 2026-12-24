@@ -7,8 +7,6 @@ import { DirectionPicker } from '../DirectionPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { pendingSource } from '../SourceReview';
-import { LongSwitch } from '../LongVideo';
-import { longFor } from '../../shared/longVideo';
 import { GenerationChoice } from '../ui';
 import { VideoDuration } from '../DurationInput';
 import { remember, position, flushPosition } from '../resume';
@@ -153,11 +151,10 @@ export function CanvasPage({ id }: { id: string }) {
   const [targetQuery, setTargetQuery] = useState('');
   const connecting = useRef(false);
   const [quickMode, setQuickMode] = useLocal('mode:'+id,'t2i');
-  const [quickLong,setQuickLong]=useState(true);
   const [quickAspect,setQuickAspect]=useState(aspects[0]);
   const [quickDuration, setQuickDuration] = useLocal<number|null>('duration:'+id,null);
   const [prompt, setPrompt] = useLocal('draft:'+id,'');
-  const [review, setReview] = useState<{ nid?: string; spec: Spec; retryOf?:string; longVideo?:boolean }>();
+  const [review, setReview] = useState<{ nid?: string; spec: Spec; retryOf?:string }>();
   const [selectMode, setSelectMode] = useState(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const fileIn = useRef<HTMLInputElement>(null);
@@ -1377,7 +1374,7 @@ export function CanvasPage({ id }: { id: string }) {
       </Sheet>}
       {composing && <div className="quick-gen">
         <label className="generation-choice">
-          <select aria-label={t('生成类型')} value={quickMode} onChange={e => { setQuickLong(true); setQuickMode(e.target.value); }}>
+          <select aria-label={t('生成类型')} value={quickMode} onChange={e => { setQuickMode(e.target.value); }}>
             <option value="t2i">{t('图片')}</option><option value="t2v">{t('视频')}</option>
           </select>
           <Icon name="down" size={14}/>
@@ -1385,17 +1382,14 @@ export function CanvasPage({ id }: { id: string }) {
         <GenerationChoice label={t('画幅')} options={aspects} value={quickAspect} onChange={setQuickAspect}/>
         {quickMode === 't2v' && <VideoDuration label={t('目标时长（秒）')} value={quickDuration} onChange={seconds=>{
           setQuickDuration(seconds);
-          setQuickLong(longFor(seconds));
         }}/>}
-        {quickMode==='t2v'&&<LongSwitch seconds={quickDuration} enabled={quickLong} change={setQuickLong}/>}
         <textarea className="plain" rows={2} aria-label={t('快速提示词')} placeholder={t('描述你想要的画面…')} value={prompt} onChange={e => setPrompt(e.target.value)} />
         <button className="btn primary" disabled={!prompt.trim()} onClick={()=>{
           const video=quickMode==='t2v';
           const spec:Spec={prompt,video,seconds:video?quickDuration??undefined:undefined,aspect:quickAspect,refs:[],frame:0,label:canvas?.title||t('创作'),mode:'独立'};
-          const longVideo=video&&longFor(quickDuration,quickLong);
-          const error=issue(spec,longVideo);
+          const error=issue(spec);
           if(error)return toast(error,'err');
-          setReview({spec,longVideo});
+          setReview({spec});
         }}><Icon name="ai" size={18}/>{t('生成')}</button>
         <button className="icon-btn" aria-label={t('收起创作栏')} onClick={() => setCompose(false)}><Icon name="down" size={18} /></button>
       </div>}
@@ -1434,12 +1428,12 @@ export function CanvasPage({ id }: { id: string }) {
           {!projects.length&&<button className="btn" onClick={()=>leaveCanvas('/projects')}>{t('前往创建项目')}</button>}
         </section>
       </Dialog>}
-      {review && <Review longVideo={review.longVideo} retryOf={review.retryOf} input={review.spec} node={review.nid} close={()=>setReview(undefined)}
+      {review && <Review retryOf={review.retryOf} input={review.spec} node={review.nid} close={()=>setReview(undefined)}
         quick={review.nid ? undefined : video=>nodeTemplate(video?'video':'image')}
         done={task=>{
           if (!review.nid && task.node_id) {
             clearPanels();
-            setPrompt(''); setQuickDuration(null); setQuickLong(true);
+            setPrompt(''); setQuickDuration(null);
             focusOn([task.node_id]);
           }
           setSelectMode(false);
@@ -1470,9 +1464,8 @@ export function CanvasPage({ id }: { id: string }) {
       frame:takes.find(t=>t.id===node.data.remixOf)?.spec.frame ?? (shot?takes.find(t=>t.shot_id===shot.id)?.spec.frame:undefined) ?? media.files.get(refs.find(r=>r.file)?.file||'')?.frame ??
         [0,1,2,4,3,5][Math.max(0,(shot?.sort||1)-1)%6]??0,
       label:node.title,mode:MODE_LABEL[input.mode]};
-    const longVideo=!retry&&spec.video&&longFor(spec.seconds,!!failed?.options||node.data.autoLongVideo);
-    const error=issue(spec,longVideo);
+    const error=issue(spec);
     if(error)return toast(error,'err');
-    setReview({nid,spec,longVideo});
+    setReview({nid,spec});
   }
 }

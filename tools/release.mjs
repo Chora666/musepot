@@ -2,7 +2,10 @@
 // 前提：工作区干净，且 HEAD 已打标签 v<MUSE-REPORT.json 的 version>。
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { buildHost } from './space-host.mjs';
+import { writePrivateKit } from './private-kit.mjs';
+import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,7 +29,18 @@ const out = resolve(process.argv[2] ?? join(root, '..'));
 const name = 'MusePot-' + tag;
 const zip = join(out, name + '.zip');
 const bundle = join(out, name + '.md');
-git('archive', '--format=zip', '-o', zip, tag);
+// The tagged source and its compiled host ship together. Never include the acceptance overlay.
+const temp = mkdtempSync(join(tmpdir(), 'mp-release-'));
+try {
+  await buildHost(join(temp, 'hatch'));
+  copyFileSync(join(root, 'node_modules/zod/LICENSE'), join(temp, 'hatch/LICENSE-zod'));
+  git('archive', '--format=zip', '-o', zip, tag);
+  execFileSync('zip', ['-q', '-X', '-r', zip, 'hatch'], { cwd:temp });
+  if (!execFileSync('unzip', ['-z', zip], { encoding:'utf8' }).trim().endsWith(tagged))
+    throw Error('ZIP 未保留标签提交号');
+} finally {
+  rmSync(temp, {recursive:true,force:true});
+}
 // The side chat needs only the offline verifier and the fictional sample.
 const backend = name + '-Backend.zip';
 const start = `# MusePot ${tag} · 后台验证
@@ -37,12 +51,13 @@ git('archive', '--format=zip', '-o', join(out,backend), '--add-virtual-file=READ
   'docs/reference-data.json', 'docs/feature-map.md', 'ACCEPTANCE.md',
   'verification/README.md', 'verification/host-adapter/ASK-MUSE.md', 'verification/fixtures', 'verification/scenarios',
   'verification/expected', 'verification/scripts', 'verification/reports');
-writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root }));
+writeFileSync(bundle, execFileSync(process.execPath, ['tools/muse-check.mjs', '--bundle'], { cwd: root, maxBuffer: 8 * 1024 * 1024 }));
 const prompt = name + '-zero-history.txt';
 writeFileSync(join(out,prompt), readFileSync(join(root,'docs/zero-history.txt')));
 
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 console.log(`${tag} ${tagged.slice(0, 7)}`);
-const checksums = [name+'.zip',name+'.md',backend,prompt].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
+const privateKit = await writePrivateKit(out, name);
+const checksums = [name+'.zip',name+'.md',backend,prompt,...privateKit].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
 writeFileSync(join(out,name+'-SHA256.txt'),checksums);
 console.log(checksums);

@@ -136,6 +136,8 @@
 
 ## 07 智能长视频
 
+> 旧版界面存档。当前版本以[单次生成与续写](../video2-upgrade.md)为准。
+
 [![从时间轴到一条完整视频](../showcase/zh-video.gif)](../showcase/zh-video.gif)
 
 | 自动时长 | 设置 20 秒 |

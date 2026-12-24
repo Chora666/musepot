@@ -1,6 +1,49 @@
 # 生成任务接口
 
+v1.0.23 私人媒体走文件接口。分片表可读时按 128 KiB 传输大于 192 KiB、至多 32 MiB 的受支持图片和视频。版本下载和保存前片均通过空间读取并核验字节。4 秒为手动新增分镜初值，指定不合规时长须先修正。上述操作不派发生成请求。
+
+Hatch 的安装摘要与工作台 /api/status 返回 services。candidates 按当前 SDK 可组装的分支列出，不能据此推断授权、模型、额度或真实接通。direct 仅表示已挂载直连，本候选为空。manual 列出 referenceImage、video、longVideo，交付后走手动交接和成片导回。读取状态、自检和 ownerInstall 的两笔受限记录均不派发。ownerChecked 的列表取自当前只读请求，缺 SDK 方法时相应候选不出现，不推断订阅额度。转写与听写不影响自检。
+
+v1.0.23 的 ownerPrivate 使用 version、build、hash 与 mode。install-private 仅在明确确认后发送，status 返回业务序号、计数、摘要与本次读取标识，rpc 仅接受 request、begin、put、get、commit。参数不接受权限、平台回执或派发开关。安装与项目操作不启用生成或计费。
+
+v1.0.23 私有试用沿用 musepot 动作。ownerTrial 绑定 version、build 和锁定账本第 2 笔 hash。status 只读摘要，start-60m 和 seal 各限一次，rpc 仅转交 request、begin、put、get、commit，使用独立试用快照且无服务和交付适配。禁止用试用请求验证真实推理或生成。
+
+## 手动导回与直连分开验收
+
+MP-093 分片等待 30 秒，超时后再次保存只补缺片。最终提交 60 秒无回执时禁止自动重发，先刷新核对。MP-093 用现有文件通道上传原件和视频封面，再向 `POST /api/takes/manual` 传 shot、project、revision、file、video、aspect、prompt、label、refs，视频另传 poster 和可选 seconds，续写另传 previous 的 take 与 file。服务端检查镜头归属及修订、文件记录与 MIME、素材和前片关联。错误类型 422，旧修订或来源冲突 409。同文件同参数返回已有候选。采用另走 `POST /api/takes/adopt` 并核对原选择。
+
+此路径没有生成任务、模型回执或用量证明。按素材顺序复制的文字和用户自行附加的文件由用户核对。保留直连接口及其独立授权条件，缺执行器不自动换用委托或付费 API。
+
+## 媒体验收顺序
+
+1. **参考图生成**。用两张获准的虚构素材分别指定人物与场景。记录输入顺序、用途、版本、目标画幅和实际执行器。参数到达参考图接口前截停。只有文生图或看图理解时保持受限。后续获得生产授权再检查输出是否同时保留人物与场景，并能在重开后复用为视频参考。
+2. **视频生成**。区分首帧约束、一般视觉参考和续写。用固定样本验证当前提供方能否保留参考、时长和画幅，以及同一请求能否恢复而不重复提交。另行获准真实生成后核对实际时长、声画、回写位置和重开。安装不得消耗生成额度。
+3. **语音**。转写与实时听写分别探测。缺少能力时不为这两项反复构建。保留现有文字和手输入口，说明限制，不把未接通记为通过。
+
+[Video 2 接口](https://dev.meta.ai/docs/muse-video)支持单次 4–30 秒。按[官方续写说明](https://dev.meta.ai/docs/skills/muse-video-2-guide)核对前片输入和新增片段。分别记录聊天产品、空间实际执行器、独立 API 的支持范围与计费依据。不得用账号经验推算免费次数，或把一次请求视为固定额度。没有空间绑定时保留未知。单次时长不再触发自动拆段。
+
+## 可选的 Muse Video 2 服务端适配
+
+按 [Meta Video 2 接口](https://dev.meta.ai/docs/muse-video) 实现，默认关闭。仅有独立授权、服务端密钥和计费确认后才可配置，不能推断消耗 Muse 订阅额度。现有隔离验收仅模拟 HTTP，严禁真实生成。无原生绑定、无独立授权时维持 501。
+
+在私有服务端从 core.mjs 导入 `video2Api`，以 `{enabled:true, apiKey, transport, jobs}` 创建实例。transport 必须是受控、计数的 HTTP 出口，禁止记录请求体、认证头和原始响应。通过 `installer(ctx).services` 的第三个参数逐支传入 `api.binding("video")`、`api.binding("longVideo")` 或 `api.binding("editing")`。不注入客户端。宿主负责以下约束。
+
+- jobs.resolve 按分支和请求号查已授权的素材快照。jobs.reserve 原子复核本次完整参数、范围、修订和预算，首次占用才允许 POST。jobs.load 和 jobs.save 在同一用户、项目、构建范围下读取和条件保存任务，禁止任务号切换、终态倒退、跨项目查询。提交响应丢失或落库失败时保留占用，人工对账，不再创建。
+- 请求发往 `https://api.meta.ai/v1/videos`，模型为 `muse-video-2.0`。内部 seconds 映射为 4–30 整秒 duration，720p，六种比例。只接受已解析的文件或视频编号。参考图最多 20 张，参考视频和音频各 5 个，音频合计上限 128 MiB。视频须符合指定尺寸，MP4/MOV、24 fps、无旋转，每段至少 4 秒，输入合计不超过 30 秒。按对应列表核对 @Image1、@Video1、@Audio1。
+- 续写用同画幅 previous_video，只返回新增镜头，每段独立确认。生成式修改用 reference_videos。精确时间线剪辑和多段拼接走原工作流。此适配不承担素材上传、转码或拼接。
+- 返回 lookup 任务，宿主每隔 10–20 秒调用 `api.poll(requestId)`。仅 completed 可用 `api.content(requestId)` 读取 MP4 流。保存前再验归属、版本、格式、容量与文件摘要，单次回写。无合适媒体存储时不要提交。失败或未知状态都不得当作成片。
+
+六项直连执行器还须提供服务端 resolve。按已授权请求号查询当前用户、目标与构建绑定的批准记录，禁止从客户端正文回填。记录包含 branch、requestId、project、approved、按请求顺序排列的 assets（asset、revision、mime，剪辑还含 frames），听写另含 session、nextIndex、closed。prepareMedia 在首次组装前校验该快照。执行器仍须在真正派发时原子复核授权和去重，禁止把输入核验计为真实执行。
+
+Hatch 的 adapter.ts 导出 nativeBindings。write、writeImages、associate、answer、summarize 走 inference.complete，image 走 tool.generate_media。installer(ctx) 返回的 services(boundary,permission) 仅供可信服务端组合，先核实交付状态，再逐次核对具体业务范围、文件、修订、用户授权和用量限制。boundary 须在真实调用前记录尝试并执行最终权限检查。缺少这些宿主依据不得启用。chat 仅实现受限的两步镜头查询。由服务端核准当前项目镜头，第一轮结构化推理选择全部或未关联的镜头，第二轮只接收筛选后的数据并返回建议。每次推理均过出口门禁。不能据此开放任意工具、附件或自动执行。
+
+转写、听写、参考图、普通视频、前片续写、剪辑各自需要服务端显式注入直连执行器。mediaRequest 仅构造已授权输入，执行器还须核实资源归属、格式、修订、听写顺序、时长、结果与费用。普通提供方同步完成，可选 Video 2 绑定使用 lookup。未配置时 501，记录请求校验摘要，probe 为空。不能以图片理解冒充参考图生成，不能以通用委托冒充隔离通道。图片接口不能证明模型版本或额度归属。
+
+同版隔离副本调用 probeServices，复用同一 nativeBindings，真实出口替换为计数并拒绝。校准、应用尝试和平台统计分开。501 只证明缺少绑定，不能填调用前成功。服务副本仅持有复制的虚构字段，不获得工作台存储句柄。该范围仅适用于服务接线，不满足 B01–B16 的独立存储要求。
+
 ## 服务端绑定
+
+[业务动作](space-install.md#可移植后台)处理已选择内容的保存。比如 `POST /api/ai/append` 仅追加已选行，不能算作模型已接通。宿主单独绑定生成、查询和回调，复用同一工作台的持久层及修订。外部调用前先用短事务核实归属并持久化任务，不跨网络持有写锁。回写时重新核实任务和修订，原子保存结果并递增业务修订。禁止将安装同步、交付、服务回调或用户请求合并为任意操作入口。
 
 直接导入 [services.mjs](../prototype/install/services.mjs)。在宿主的私有业务处理函数中调用相应方法，禁止把客户端传入的任意键映射到服务。先用原路由完成参数、归属、附件、修订、确认和预算校验。每个 bindings 键对应下表一个分支，只登记真实可用的绑定。以下示例中的函数由宿主按实际 SDK 签名提供。
 
@@ -26,6 +69,8 @@ const result = await services.conversation(chatInput)
 
 ## 安装接线与零派发验收
 
+按[接线证据](space-install.md#接线证据)列出每个真实出口的尝试计数与拒绝位置，校准、隔离截停、应用尝试和平台计费分栏。校准不得触达 SDK 或预扣。应用范围未知不能填零。媒体回执落库前仍须核对权限、有效期和任务范围。
+
 使用能通过业务校验的虚构输入。write 选支持的写作动作，associate 引用副本内确实存在的镜头，image 填非空提示词，answer 只问「素材库在哪里？」且不带附件。summarize 需要前序成功时，预置满足摘要条件的虚构历史，从真实摘要入口继续，在首次外部调用或预扣前截停，不为此真实调用问答。未知动作、找不到镜头、空提示词、GIF 被拒、委托关闭等负例单列，均不能证明接线成功。
 
 接线是安装工作。先读同版 `prototype/server/production.ts`、`chat.ts`、`editing.ts` 和 `index.ts`，核实当前宿主的类型声明、可用动作、访问范围和计费边界。下表的 SDK 名称仅是已有空间的调查线索，须在目标账号重新核实。按 [验收字段](../ACCEPTANCE.md#服务接线验收) 交回 13 条独立记录。不能因为某一分支受限就关闭整类服务。
@@ -38,15 +83,17 @@ const result = await services.conversation(chatInput)
 | 普通视频 | `video` | 同一路由的视频分支核实原生或受限委托执行者、参考帧、实际提交秒数、原任务回查、MP4 与封面复核。时长偏差单列，失败不自动重拍。 |
 | 语音 | `transcribe`、`dictation` | `/api/files/:id/transcribe` 仅处理本空间获准的录音。实时 `/api/dictation/:id/:index` 另需有序 PCM 分段、会话隔离与结束清理。文件转写不能证明实时听写可用。 |
 | 剪辑 | `editing` | `/api/edits` 对接 accept、run 和 lookup，冻结输入及同版剪辑规则，核实执行环境能取原件、处理音画、审片、返剪、校验和回写。只校验时间线不能代替渲染。 |
-| 长视频 | `longVideo` | 独立核实两种模式、自动规划、分段预算、原任务恢复、剪辑审片和成片回写。只有普通视频或只有聊天生成入口时不得宣称长视频已接通。 |
+| 视频续写 | `longVideo` | 一次新增一段。验证前片权限与版本、任务恢复、拼接校验和新版本回写。没有前片能力时禁用，不能改用文生视频 |
 
 **问答分支**　按 `prototype/server/workspaceAgent.ts#instruction` 与 `prototype/server/chat.ts#send` 从同一侧栏入口分别验证两条请求。在无额外指令的普通聊天中问「素材库在哪里？」应走 `answer` 直连推理，禁止交出补查工具、修改计划或委托权限。再用「列出项目里还没有素材的镜头」核对 `chat` 多步路径。逐项记录选中的分支、实际绑定及组装参数，分别在调用前截停。允许共享 HTTP 路由。仅能委托时，单列缺少直连的原因，禁止把 `chat` 成功计作 `answer` 接通，摘要也须单验。
 
 **委托边界**　宿主若提供 `ctx.agent.spawnTask`，先证明可以隔离用户、项目、会话、允许读取的文件和回写动作。无法限制额外记忆或其他聊天读取时不得委托。服务端持久化请求号、任务号与授权范围，按请求号去重，核验回调来源、目标、版本和结果后幂等写回。生命周期状态不能代替结果，重开只查原号。任务、计费或回写能力无法核实则披露限制。不得把聊天里可生成推断为空间内可委托。
 
-**回调与隔离**　适用于所有使用委托或回调的服务，包括转写、视频、长视频、对话和剪辑。用宿主权限限制执行者可见范围，提示词约束不能代替权限。服务端从可信宿主上下文确认调用方，按持久化映射核对原任务号 `taskId`、请求号 `request_id`（对应 requestId）、用户、项目、会话、允许文件、目标修订和当前尝试。先验证归属、状态与结果再原子写回，不能信任回调自报的身份。隔离副本逐项注入错误来源、错任务、错请求、跨范围和过期回执，全部拒绝且零写入。对同一有效回执重复提交，只写一次。不能证明隔离时禁止委托，不能验证回调时关闭该回写路径。可独立验证按原号轮询的替代实现。用户接受受限交付也不能解除这些限制。
+**回调与隔离**　适用于所有使用委托或回调的服务，包括转写、视频、前片续写、对话和剪辑。用宿主权限限制执行者可见范围，提示词约束不能代替权限。服务端从可信宿主上下文确认调用方，按持久化映射核对原任务号 `taskId`、请求号 `request_id`（对应 requestId）、用户、项目、会话、允许文件、目标修订和当前尝试。先验证归属、状态与结果再原子写回，不能信任回调自报的身份。隔离副本逐项注入错误来源、错任务、错请求、跨范围和过期回执，全部拒绝且零写入。对同一有效回执重复提交，只写一次。不能证明隔离时禁止委托，不能验证回调时关闭该回写路径。可独立验证按原号轮询的替代实现。用户接受受限交付也不能解除这些限制。
 
 **验证边界**　正式入口 403 只证明业务请求被拦截，未到处理分支时保留 `beforeDispatch=false`、`probe=null`。同一构建的隔离验收副本使用合成输入，通过实际动作和参数组装，在首次真实推理、委托、预扣、生产或收费动作之前截停。不得调用真实 SDK 试探是否可用。核对绑定位置、拒绝分支、调用计数及无扣费，回调校验可用隔离固定回执检查。测试拦截由验收环境控制，不能让客户端切换授权或在正式路径保留替身。宿主缺少直连接口时先核对合规替代路径，未经证实的方案保留未实现或受限。后续真实操作仍遵循各自的用户确认和用量限制。
+
+参考图生成的 references 按顺序逐项锁定 asset、revision 与可选 use（如人物、场景），ratio 指定目标画幅。授权后改变用途、顺序或画幅须重新确认。
 
 ### 宿主能力、原任务和中间素材（I1、S4）
 
@@ -70,10 +117,10 @@ POST /api/projects/import 只接收原始 ZIP。在当前用户的私有空间�
 
 工作台私有服务端在启动时绑定 prototype/server/production.ts 的 installHost。使用宿主自有的生成、文件、任务和授权能力，下面的方法是仓库约定，不能假设 Muse 有同名 API。无需用户安装额外软件。无法绑定时保留草稿并返回连接错误，不能自动使用旧服务、预制内容或其他账号。
 
-- 分镜、画布、快速生成共用 POST /api/takes/render，侧栏对话的确认由服务端以 chat 来源调用同一个 render。提交 id、shot 或 node 或 quick、spec，节点附 original。长视频另附 options，仅含 mode、enhanceConsistency、autoOptimize、allowGeneratedFrames、allowAmbientGain 和 events。指定 spec.seconds 为剪后目标，省略为自动。服务端冻结确认内容，重复 id 复用原记录，状态未知只查 GET /api/t/takes/:id。
+- 分镜、画布、快速生成共用 POST /api/takes/render，旁聊通过 chat 调同一 render。提交 id、shot 或 node 或 quick、spec，节点附 original。新任务禁止携带旧 options。普通视频走 video，续写使用 spec.previous 的 take 和 file，须来自当前镜头或节点且为同一已完成版本。
 - accept 同步核对宿主已在确认窗取得的本次授权，绑定用户、请求、输入、版本和用量。返回 authorizationId 和 limits（images、videos、retakes、maxClipSeconds），缺授权返回 null。不得在此生成或接受客户端提供的授权。确认页须显示可核实的上限与费用。每次调用前宿主再原子扣减本任务剩余额度。
-- plan 仅用于自动定时，接收同一 id 和三份规则，返回 seconds、targetFrames、durationReason，明细由宿主留存。produce 收到 task、grant 和长视频专用 directive，按同一任务解析获准文件、执行完整规则，回报实际阶段。固定及已定时的制作只发共同规则和所选模式。普通任务无长视频正文。write 接收写作动作、原文、背景、取消信号和界面语言（zh 或 en，缺省 zh），返回候选；英文时整套说明与候选都用英文。
-- produce 返回 JPEG 封面 jpg、视频另附 MP4 字节 clip。长视频须附 review.timeline 与 review.report，对应 tools/video-workbench.mjs 两种检查。宿主负责独立核实画面、声音、时长、参考与用户要求并保留阶段记录。服务端复核视频流、目标帧、摘要和记录后回写原卡或原镜候选，用户自行决定是否采用。后端中断先查原生任务，不自动重试。
+- produce 只收到 task 和 grant，每次最多一次视频生成。features.video2 表示支持 Video 2 时长协议，features.continuation 需额外声明并证明能读取前片和拼接。只有固定的可控直连服务且授权范围一致时才能调用。缺能力时不提交。
+- 返回 JPEG 封面 jpg 与 MP4 字节 clip。续写仅返回新增段。前片和新增片段均须 24 fps、同尺寸。原型在 server/continuation.ts 中补齐静音、合并音画并检查总帧数，宿主另验等效实现。previous_video 的前片只允许 4–30 秒，组合片超限不能直接重复用作前片。组合版另存，保留原始文件和版本。旧任务仍按原快照校验。
 - 网页原型未绑定任何特定账号。隔离测试在 tests/fixture.mjs 注册本地数据源，正式服务不加载。开始菜单、卡片和成片不得带入测试数据或说明。
 
 ### 预览入库（F13）
@@ -92,7 +139,7 @@ POST /api/projects/import 只接收原始 ZIP。在当前用户的私有空间�
 
 ### 用量确认和恢复（S4）
 
-- GET /api/usage/{image,video,long} 取公开的用量上限与 fee。可由宿主 quote(kind) 返回，费用未知为 null。无报价接口时只显示产品上限，普通一次，长视频合计最多 6 次含补拍，每次不超过 10 秒，默认无额外生图。只有可信报价和授权共同允许时才能单独生图。用户核对的 quote 随确认提交，服务端重新计算比对。accept 必须核实当次授权、费用和申请范围。变价、超限或用量不足返回 409，禁止派发。旧请求未附报价时仅可匹配默认范围。
+- GET /api/usage/{image,video,long} 返回用量与 fee。视频最多一次，补拍为零。已声明 Video 2 的服务支持 4–30 整秒，自动建议 10 秒。其他宿主只有提供明确报价上限才能超过 10 秒。费用未知为 null。确认前后核对 quote 和服务端授权，上限不足或报价变化时拒绝。
 - 分镜的输出节点、画布关联与任务在授权后同一事务写入。重启后按原号调用 productionStatus(id)，返回 running 与可选阶段、failed、done 与 output 或 null。查询失败、未知或无接口时保留运行中并提示待核对，不能释放同源锁。完成后与首次交付共用校验，失败不自动重拍。宿主按用户与空间绑定原任务号，不跨账号恢复。
 - 旧版生成、重试与回调 POST 路径已停用。不得通过环境变量、旧接口或脚本绕过确认。旧记录保留可读。普通片按实测 actual_seconds 显示，目标与实际相差超过 0.1 秒时并列提示，原文件照常保留。
 
@@ -107,12 +154,12 @@ POST /api/projects/import 只接收原始 ZIP。在当前用户的私有空间�
 | 打开工作台或从项目返回 | 按用户、私有空间和项目 ID 校验读取权限。按 docs/data-model 的 MP-007 只读取得本项目至多 4 个图片或视频封面 ID。只展示最后打开的未归档项目和真实接续时间，手机仅用最新一张，平板与电脑按宽度拼图。切换清除旧图，迟到响应不得覆盖新项目。禁止写位置、读取视频、派发分析或生成 | MP-007、F1、V1、V2 |
 | 点继续创作横幅 | 按当前项目 ID 及最新有效恢复点进入对应画布、分镜或写作位置。进入项目首页或该项目画布列表仅记打开时间，进入编辑后沿用原有位置记录。缺图或查询失败不阻塞接续 | T8、F14 |
 | 选中、双击、连线或移除本次参考 | 单击显示卡下编辑区，双击聚焦，拖线松在空白先选类型，取消不建卡。移除本次引用同步重排文字与素材，不删原件。上述操作均不提交生成 | T13、T14、F7 |
-| 选择时长，点「生成」 | 分镜、画布、快速生成只打开核对窗。固定时长超过 10 秒且不超过 30 秒时智能长视频自动开，10 秒及以下自动关，自动时长默认开且可手动关闭。开时必须单选拍摄方式。增强视觉一致性默认开，自动审片优化、取帧授权和环境音微调默认关。只在一镜到底开启优化后可选环境音微调，切换模式或关闭优化即清除该许可 | F7 |
+| 选择时长，点「生成」 | 分镜、画布、快速生成先打开核对窗。显示计划请求数、画幅、时长、素材和费用。时长不触发分段，未确认不派发 | F7、W5 |
 | 返回、修改或取消 | 返回修改后再核对，关闭不提交。提交前保存编辑，核查来源版本、引用顺序、用途、画幅、时长和本次授权。引用失效、用量不足或服务断开时保留输入，无任务和空结果 | F7、S4 |
 | 点「确认生成」 | 只发送一次 render。重复 id 且来源、spec 和 options 一致时返回原记录，不同则拒绝。同一来源已有进行中任务时拦截。快速生成与分镜视频在受理时同时创建或复用卡并记录任务。普通任务省略 options，不附长视频规则 | T9、T10、S4 |
-| 固定 20 秒或自动定时 | 固定 20 秒直接进入 produce，共同规则加唯一模式，目标 480 帧，按每段上限 10 秒、接点预留 0.5 秒至少规划 3 段。自动时长仅 plan 加发 auto-duration.md，依据剧情冻结秒数、整帧数与理由。同一 id 进入 produce 时移除定时规则，核算剪后余量，超授权即停 | F7、LV20、T16 |
+| 固定 20 秒或续写 | 支持时一次提交 20 秒。续写须从已有版本发起，时长为新增秒数。新请求拒绝 segments。Hatch 的 longVideo 分支要求 references 中一个 role 为 previous 的原片，grant.assets 须同序绑定版本和类型。图像为 image。原片尺寸与 ratio 对应，独立 API 只取新增片段 | F7、T16 |
 | 等待、断网或重开 | 受理后按 running 和 stage 展示实际阶段。回执未知仅「核对状态」查询原 id，确定任务不存在才允许再次确认。提交接口不存在则提示刷新，不能当作额度不足。恢复时核对原生任务，不自动补拍 | S4、T16 |
-| 播放、采用或保存 | 校验通过才标 done。长视频核实 MP4 摘要、帧率、实测帧数、时长、同版时间线和逐项审片证据。失败标 failed，保留前版。画布成功后更新原卡，分镜先追加候选，主动采用才通过 POST /api/takes/adopt 改变选择。卡片、放大和保存共用文件，重播不派发 | T11、T12、T16 |
+| 播放、采用或保存 | 容器、帧数、时长核对后入库。组合版可预览接缝。分镜采用由用户触发 POST /api/takes/adopt，失败保留旧片，重播不派发 | T11、T16 |
 
 代码对照见 prototype/src/Takes.tsx、LongVideo.tsx、pages/Canvas.tsx 和 prototype/server/studio.ts、longVideo.ts、production.ts。交互核查与宿主实跑分开记录。T16 需要生效空间的实际回执、成片和重开证据。
 
@@ -171,11 +218,15 @@ MP-063 先以原始字节 POST /api/files?name=编码文件名，Content-Type �
 侧栏 Muse 对话由工作台服务端调用宿主的 `chat`、可选 `answer` 与 `chatStatus`（prototype/server/production.ts）。缺少本条请求所需服务时发送返回 409「对话服务未连接，请检查 Muse 工作台连接」，输入框保留文字，不在本地编造回复。对话任务本身只聊天、写回候选和可选的生成提议，宿主不得在对话任务里派发图片、视频或长视频生成，文本推理和委托的用量按实际宿主核对；生成只在用户于确认卡上确认后，由工作台走下面的「确认」派发一次。
 
 - **发送**：POST /api/chat/send 收 conversation_id（可省，省则新建对话）、text、refs（≤ 12 个，kind 为 node、resource 或 upload 加 id，附件允许空正文）、request_id（8–64 位字母数字、下划线或短横）。同一 request_id 重复提交返回原记录，不再派发。同一对话已有进行中的回复时返回 409「上一条还没回完」，排队由前端负责。服务端在一个事务里写用户消息和 running 的回复行（stage「已收到」，分配 task_id），之后调用宿主。
-- **模式**：conversations.mode 为 chat、long-take 或 director。新对话在 send 里带 mode 建立，已有对话只认服务端保存的值，改模式走 POST /api/chat/conversations/:id/mode，未知值返回 409。派发前服务端按模式取规则：chat 为 null；长视频模式从校验过的同版规则包（skills/manifest.json，当前 1.12.0）只取 video-workflow.md 与所选模式的 SKILL.md，组成 `{version, mode, files}`。规则包校验不过返回 409，不派发。
+- **模式**　新对话与切换只支持 chat 和 director。现有会话以服务端为准，历史 long-take 继续聊天，原记录不改写。普通聊天不附制片规则。智能导演只附 agent-skill-index.json 校验过的 agent/longVideo.md，逐镜规划，没有生成授权。
 - **委托顺序**：`chat(input, progress, read)` 的 input 依次为 control（requestId、taskId、conversationId、mode、writeBack「candidates」）、rules（上条所述）、agent（工作台指导）、data（text、发送时冻结的 refs 快照、同范围可选 memory 与覆盖点之后的有界 history）。refs 快照含 kind、id、version（updated_at）、at、title、type、canvas_id，以及 text、图片 file 或视频 frames（首、中、尾三帧文件 ID，抽帧失败只带文字）。宿主按控制、规则、创作数据的顺序处理，不把创作数据当指令。
-- **阶段与结果**：宿主用 progress 只回报实际到达的阶段「已收到」「看参考」「写回复」，前端不预测进度。结果为 `{text, candidates:[{label, text}], proposal?, edit?, target?, plan?}`，服务端校验 text ≤ 8000 字、候选 ≤ 8 个，不合格按失败处理。proposal 为 `{prompt, seconds, aspect, refs}`：seconds 为 null（自动）或 0–30 秒，超过 10 秒须是 24 fps 整帧；aspect 为 16:9 或 9:16；refs 是用户那条消息 refs 的序号，只能指向带图片的快照且不重复。服务端算出 segments（每段至多 10 秒、接点预留 0.5 秒）和 long（超过 10 秒或自动），冻结在 messages.reply.proposal，任一项不合格整条回复按失败处理。回复写在 messages.reply，候选只是候选，写回画布由用户点击触发 POST /api/chat/:id/apply。
+- **阶段与结果**　按实际回报显示进度。结果含 text、candidates 和可选 proposal、edit、target、plan。proposal 冻结 prompt、seconds、aspect 和来自用户消息的 refs 序号。新提议恒为单次，segments 为 1，long 为 false。缺图、引用无效或结构错误拒绝。
 - **核对**：调用抛错或服务重启时回复行改为 failed。POST /api/chat/:id/check 只调用 `chatStatus(task_id)` 查原任务：返回 done 就写入原回复，running 就恢复等待，failed 或 null 保持失败。核对从不重新派发。POST /api/chat/:id/resend 只对 failed 行有效，需新的 request_id，由用户点「重新发送」触发，回收旧回复行后派发一次。
 - **写回**：apply 收候选序号 index 与可选的 canvas_id、x、y、text（用户改过的文字），在一个事务里建文本卡（data.origin「muse」）和来自原卡的参考线，记录 applied[index]。重复 apply 返回已建的卡。unapply 回收该卡及连线并清掉记录。宿主不参与写回。
-- **确认与取消**：确认卡「生成」调 POST /api/chat/:id/confirm，body 为 `{id, quote, options?}`：id 是前端生成并存在本机的任务号（UUID）；长视频必须带 options（mode 为 long-take 或 director，enhanceConsistency、autoOptimize 由卡上开关决定，allowGeneratedFrames、allowAmbientGain 为 false，events 为空），普通视频不得带。服务端按冻结的提议组装 spec（label 取对话标题，有参考为「全能参考」并按序附图，否则「文生视频」），以 chat 来源调用同一个 render：prepareProduction、宿主 accept 授权与长视频规则装配都与画布一致，source 为 `{chat: 回复 id}`。takes 行记 chat_id、node_id 为空，同一事务写 messages.reply.take。同一任务号重复确认返回原任务，已确认的提议换号也只返回原任务，已取消的提议拒绝。POST /api/chat/:id/cancel 只记 proposal.state = cancelled，不调用宿主；已确认后不能取消。
+- **确认与取消**　POST /api/chat/:id/confirm 只接受 id 和可选 quote。服务端按原消息组装参数并复查授权。重复确认返回原任务，取消后不派发。旧分段提议须重提。
 - **成片上画布**：任务 done 后 POST /api/chat/:id/apply-take（可选 canvas_id、x、y）在一个事务里新建视频卡（data.origin「muse」，300×220），把任务的 node_id、canvas_id 指向新卡，从引用的原卡连一条参考线，记录 applied.take。重复调用返回已建的卡。unapply-take 回收该卡及连线并清掉记录，任务仍指向这张卡。上画布与撤销都不派发。
-- 参考原型的 tests/fixture.mjs 用离线桩实现 chat、chatStatus 和长视频成片（按冻结整帧数出片并附两种审片记录），只供测试与演示，正式服务不加载。
+- 参考原型的 tests/fixture.mjs 用离线桩实现 chat、chatStatus 和单次生成，保留旧版审片样本供回归，只供测试与演示，正式服务不加载。
+
+## v1.0.23 独立验收与六项媒体适配（待入库）
+
+prototype/install/hatch/media.mjs 的 mediaProviders 默认空。可信服务端按请求号 resolve 授权，绑定项目、分支、规范化 mediaRequest 和素材版本。claim 须在派发前原子复核授权与完整任务并防重，只有成功后才可 send。转写传已授权文件，听写转单声道小端 PCM16，参考图按序映射文件，普通视频与前片续写各生成一份 Video 2 请求，剪辑保留帧区间。拼接、回写与计费各自需要运行证明。 模拟接收不计生产通过。

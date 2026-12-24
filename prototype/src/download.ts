@@ -1,4 +1,5 @@
 import { request as fetch, inSpace } from './transport';
+import { EXT } from '../shared/labels';
 import { t } from './i18n';
 // 下载按设备分流：手机走系统分享面板（文件须提前预取，点击时同步调用 share），电脑用 File System Access 选择保存位置，不支持时回退默认下载。
 import { useEffect, useState } from 'react';
@@ -88,7 +89,7 @@ async function readFile(url: string, name: string) {
   if (!response.ok) throw Error(t('下载失败'));
   const blob = await response.blob();
   const original=response.headers.get('x-file-name');
-  return new File([blob], name || (original && decodeURIComponent(original)) || 'MusePot', {type: blob.type});
+  return new File([blob], name || (original && decodeURIComponent(original)) || 'MusePot'+(EXT[blob.type]??''), {type: blob.type});
 }
 
 const mac = () => (location.protocol==='hatch-spaces:' || location.href.startsWith('blob:hatch-spaces:'))

@@ -1,20 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import {sources,checkpoints} from '../tools/space-source.mjs';
+import {sources,checkpoints,stage} from '../tools/space-source.mjs';
 import { backendFixture } from './backend-fixture.mjs';
+import {createHash} from 'node:crypto';
+import {ownerLedger,confirmedSnapshot} from '../prototype/install/sync.mjs';
+import {buildHost,measure,verifyBootstrap,verifyTrial,verifyPrivate,verifyCompiled} from '../tools/space-host.mjs';
 import {snapshot} from '../prototype/install/progress.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, ['tools/muse-check.mjs', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 const template = readFileSync(join(root, 'MUSE-REPORT.json'), 'utf8');
 
 test('交接文档、编号、153 张图与离线报告逐项一致', () => {
   assert.equal(run('--template').stdout, template);
+  assert.equal(JSON.parse(template).frontend.ownerPage,null);
+  assert.match(readFileSync(join(root,'docs/space-install.md'),'utf8'),/frontend\.ownerPage.*initialBuild.*reopenedBuild/);
   const bundle = run('--bundle');
   assert.equal(bundle.status, 0, bundle.stderr);
   for(const {path} of sources().server)
@@ -27,6 +32,9 @@ test('交接文档、编号、153 张图与离线报告逐项一致', () => {
   assert.doesNotMatch(bundle.stdout, /## 本机 Webhook 接口/);
   const report = JSON.parse(template);
   assert.equal(report.checks.length, 247);
+  assert.match(bundle.stdout,/stage-received/);
+  assert.match(bundle.stdout,/capture-after-build/);
+  assert.match(bundle.stdout,/nativeBindings/);
   assert.ok(bundle.stdout.includes(readFileSync(join(root,'docs/feature-map.md'),'utf8').trim()));
   assert.ok(bundle.stdout.includes(template.trim()));
   const guide=readFileSync(join(root,'docs/simulation.md'),'utf8');
@@ -53,16 +61,35 @@ test('交接文档、编号、153 张图与离线报告逐项一致', () => {
   assert.ok(bundle.stdout.endsWith('--- 交接稿结束 ' + report.version + ' ---\n'));
 });
 
+test('安装提示词在取件前说明执行风险，构建器与安装者遵守同一暂停条件', () => {
+  const read = path => readFileSync(join(root,path),'utf8');
+  const prompt = read('docs/zero-history.txt');
+  const before = prompt.split('如随本次请求附有完整 ZIP')[0];
+  for (const rule of ['构建器','执行风险','立即暂停','明确同意且平台允许','不重复构建','不预先确认风险'])
+    assert.ok(before.includes(rule),rule);
+  assert.match(read('docs/space-install.md'),/^## 执行风险确认$/m);
+  for (const path of ['MUSE.md','HANDOFF.md','README.zh-CN.md','README.md'])
+    assert.ok(read(path).includes('docs/space-install.md#执行风险确认'),path);
+});
+
 test('功能编号对应实现、异常、双端图和验收，空白副本从第 0 步开始', () => {
   const report = JSON.parse(template);
   const byId = new Map(report.features.map(f => [f.id,f]));
   const wiring=readFileSync(join(root,'docs/generation-api.md'),'utf8').split('### 宿主能力')[0];
   const prompt=readFileSync(join(root,'docs/zero-history.txt'),'utf8');
+  assert.match(prompt,/node tools\/space-host\.mjs verify hatch/);
+  assert.match(prompt,/不得将验收入口装入正式工作台/);
   assert.ok(prompt.includes('固定标签 v'+report.version));
   assert.match(prompt,/直接使用附件，不克隆仓库/);
   for(const {path} of sources().server)assert.ok(prompt.includes(path),path);
   assert.match(prompt,/必须|安装要接通/);
   assert.match(prompt,/真实调用前截停/);
+  const builder=prompt.split('请把下面三段原样交给唯一构建器')[1].split('\n\n').slice(0,3).join('\n');
+  const contract=readFileSync(join(root,'docs/space-install.md'),'utf8').split('## 接线证据')[1].split('\n## ')[0];
+  for(const key of ['校准','固定零','专用连接','撤权','客户端','同构建','阻塞']){
+    assert.ok(builder.includes(key),key);
+    assert.ok(contract.includes(key),key);
+  }
   assert.match(prompt,/--installation MUSE-REPORT.json/);
   for(const key of ['403','answer','chat','taskId','request_id','probe']){
     assert.ok(prompt.includes(key),key);
@@ -77,7 +104,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
     assert.equal(service.dispatchCount,null);
     assert.equal(service.probe,null);
   }
-  assert.equal(byId.size,92);
+  assert.equal(byId.size,93);
   assert.deepEqual(JSON.parse(run('--feature','MP-091').stdout).backendCases,['B10']);
   assert.deepEqual(JSON.parse(run('--feature','MP-092').stdout).backendCases,['B10']);
   assert.ok(byId.get('MP-092').checks.includes('en/mobile/edit-templates.png'));
@@ -93,7 +120,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(byId.get('MP-090').checks,['F1','T15','desktop/about.png','mobile/about.png','en/desktop/about.png','en/mobile/about.png']);
   assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
   assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
-  assert.deepEqual([...byId.keys()].sort(),Array.from({length:92},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:93},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
   assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
   assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
   assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
@@ -108,6 +135,9 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   const initial = run('--resume','MUSE-REPORT.json');
   assert.equal(initial.status,2,initial.stderr);
   assert.match(initial.stdout,/待核对步骤 0 /);
+  assert.match(initial.stdout,/产品功能.*申报通过 0\/247/);
+  assert.match(initial.stdout,/宿主实测.*前端未核验.*后台未核验/);
+  assert.match(initial.stdout,/平台独立证明.*未提交成套回执.*平台派发未知/);
   assert.equal(initial.stderr,'');
 });
 
@@ -145,7 +175,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     if (['LV7', 'LV8', 'LV9', 'LV10', 'LV11', 'LV12', 'LV13', 'LV14', 'LV15', 'LV16', 'LV17', 'LV18', 'LV19', 'LV20'].includes(row.id))
       Object.assign(row, { blockedEvidence: row.id + '/rejected', controlEvidence: row.id + '/accepted' });
     if ('authorized' in row) Object.assign(row, { authorized: true, dispatchCount: 1, mediaVerified: true, nativeTask: true });
-    if (row.id === 'T16') Object.assign(row, { singleConfirmation:true,reviewVerified:true,writebackVerified:true,segments:3,targetFrames:480,actualFrames:480 });
+    if (row.id === 'T16') Object.assign(row, { singleConfirmation:true,reviewVerified:true,writebackVerified:true,originalVerified:true,joinVerified:true,segments:1,sourceFrames:720,addedSeconds:10,targetFrames:960,actualFrames:960 });
     if (row.id === 'F7') Object.assign(row, { storyboard:true, canvas:true, quick:true, modesVerified:true, dispatchCount:0 });
     if (row.id === 'V4') Object.assign(row, { layoutVerified: true, fieldsVerified: true, focusVerified: true });
     if (row.id === 'T9') Object.assign(row, { durationVerified: true, mismatchVerified: true });
@@ -227,6 +257,17 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   const setup=run('--installation',file);
   assert.equal(setup.status,0,setup.stderr);
   assert.match(setup.stdout,/生产未测/);
+  assert.match(setup.stdout,/产品功能.*申报通过 239\/247.*生产检查未测 8/);
+  assert.match(setup.stdout,/宿主实测.*前端已核对.*后台一致 16\/16.*应用派发 0/);
+  assert.match(setup.stdout,/平台独立证明.*回执复算一致.*来源待人工核实.*平台派发未知/);
+  const missing=structuredClone(install);
+  missing.backend={plan:null,report:null,blocked:'未取得平台原件'};
+  writeFileSync(file,JSON.stringify(missing));
+  const noBackend=run('--installation',file);
+  assert.equal(noBackend.status,2,noBackend.stderr);
+  assert.match(noBackend.stdout,/产品功能.*申报通过 239\/247/);
+  assert.match(noBackend.stdout,/宿主实测.*后台未核验.*应用派发未知/);
+  assert.match(noBackend.stdout,/平台独立证明.*未提交成套回执/);
   for(const [change,code] of [
     [r=>{r.services.write.production='通过';},1],
     [r=>{r.checks.find(c=>c.id==='F10').evidence='';},2],
@@ -289,6 +330,7 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1,r=>{for(const f of r.features.slice(0,2))f.implementation=f.id+' '+f.name+' original frontend mounted';});
   verify(1,r=>{delete r.frontend;});
   verify(1,r=>{r.frontend.received=false;});
+  verify(1,r=>{r.frontend.verified=false;r.frontend.received=false;r.frontend.blocked='仅写入样本';r.progress.at(-1).result='未测';});
   verify(2,r=>{r.frontend.verified=false;r.frontend.blocked='生效版待核对';r.progress.at(-1).result='未测';});
   verify(1,r=>{r.frontend.verified=false;r.frontend.blocked='未取得原件';});
   verify(1,r=>{r.features[1].readback=r.features[0].readback;});
@@ -296,6 +338,8 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   for(const delta of [{build:'stale'},{target:'wrong'},{received:[]},{built:source.files.slice(1)},
     {serverReceived:[]},{serverBuilt:source.server.map(f=>({...f,sha256:'replaced'}))},
     {built:source.files.map(f=>f.path===source.entry?{...f,sha256:'replaced'}:f)},
+    {evidence:{...frontend.evidence,business:''}},
+    {evidence:{...frontend.evidence,business:frontend.evidence.actions}},
     {evidence:{...frontend.evidence,canvasMenu:frontend.evidence.homeAgent}}]){
     writeFileSync(proof,JSON.stringify({...frontend,...delta}));
     verify(1);
@@ -365,9 +409,12 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
     ['F9','catalogVerified',false],['F9','coverVerified',false],['F9','sharedFilesIntact',false],['F9','controlsVerified',false],
     ['P7','nodeCount',49],['P7','originalRequests',1],['P8','phoneVerified',false],['U2','rollbackVerified',false]])
     verify(1,(_,row)=>{row(id)[key]=value;});
-  for (const field of ['authorized','nativeTask','singleConfirmation','reviewVerified','mediaVerified','writebackVerified','segments','targetFrames','actualFrames'])
+  for (const field of ['authorized','nativeTask','singleConfirmation','reviewVerified','mediaVerified','writebackVerified','originalVerified','joinVerified','dispatchCount','segments','sourceFrames','addedSeconds','targetFrames','actualFrames'])
     verify(1, (_, row) => { delete row('T16')[field]; });
-  verify(1, (_, row) => { row('T16').actualFrames=479; });
+  for(const delta of [{actualFrames:959},{dispatchCount:2},{segments:3},{sourceFrames:721,targetFrames:961,actualFrames:961},
+    {addedSeconds:3,targetFrames:792,actualFrames:792},{addedSeconds:4.5,targetFrames:828,actualFrames:828},
+    {targetFrames:240,actualFrames:240},{targetFrames:1680,actualFrames:1680}])
+    verify(1, (_, row) => { Object.assign(row('T16'),delta); });
   for (const field of ['storyboard','canvas','quick','modesVerified','dispatchCount'])
     verify(1, (_, row) => { delete row('F7')[field]; });
   for (const field of ['dispatchCount','queueVerified','uploadVerified','snapshotVerified','applyVerified','checkVerified'])
@@ -468,4 +515,109 @@ test('验收工具拒绝缺项、虚假通过和指标超限，受限与未测�
   verify(1, (_, row) => { row('T10-image').nativeTask = false; });
   for (const status of ['失败', '未测', '平台受限'])
     verify(status === '失败' ? 1 : 2, (_, row) => Object.assign(row('T10-image'), { status, followUp: '测试分支' }));
+});
+
+test('安装页核验分开记录操作人与平台证据，拒绝旧回执、伪造进度和重复调用',async t=>{
+  const kit=mkdtempSync(join(tmpdir(),'mp-owner-evidence-'));
+  t.after(()=>rmSync(kit,{recursive:true,force:true}));
+  const put=(name,value)=>writeFileSync(join(kit,name+'.json'),JSON.stringify(value));
+  const {tag:build}=await buildHost(join(kit,'hatch'));
+  const scope={version:'1.0.23',build,target:'offline'};
+  const staged=join(kit,'stage'),mounted=join(kit,'host');
+  stage(staged);
+  writeFileSync(join(staged,'manifest.json'),JSON.stringify(sources(),null,2)+'\n');
+  cpSync(join(kit,'hatch'),mounted,{recursive:true});
+  writeFileSync(join(mounted,'server/src/target.ts'),'export const target={slug:"offline",build:"'+build+'"};\n');
+  for(const phase of ['before','after'])measure(phase,'hatch',staged,mounted,scope.target,kit,kit);
+  put('profile',scope);
+  put('frontend-receipt',verifyCompiled(scope,kit,'hatch',kit));
+  const page={operator:'authorized-assistant',environment:'offline-only',target:scope.target,private:true,
+    initialBuild:build,reopenedBuild:build,authorizationEvidence:'fixture permission',evidence:'fixture first',reopenEvidence:'fixture reopen'};
+  put('owner-page',page);
+  const first=await ownerLedger(scope,123,124),second=await ownerLedger(scope,123,124,125);
+  const logs=[];
+  const samples={};
+  const verify=()=>verifyBootstrap(kit,kit);
+  for(const [name,entry] of [['first',first],['second',second],['reopen',second]]){
+    const {seq,hash,checkedAt,startedAt,confirmedAt}=entry;
+    const readId=createHash('sha256').update(name).digest('hex');
+    logs.push({...scope,action:'musepot',op:'installation',status:200,invocationId:name,source:'fixture-'+name});
+    samples[name]={...await confirmedSnapshot(scope,entry,entry),bootstrap:{seq,hash,checkedAt,startedAt,confirmedAt,readId},
+      services:{manual:['referenceImage','video','longVideo'],direct:[],candidates:[]}};
+    put(name,samples[name]);
+  }
+  const result=await verify();
+  const reorder=item=>JSON.parse(JSON.stringify(item,(_,v)=>v && typeof v==='object' && !Array.isArray(v)
+    ?Object.fromEntries(Object.entries(v).reverse()):v));
+  put('owner-page',reorder(page));
+  for(const [name,value] of Object.entries(samples))put(name,reorder(value));
+  assert.deepEqual(await verify(),result);
+  put('reopen',{...samples.reopen,rows:[...samples.reopen.rows].reverse()});
+  await assert.rejects(verify());
+  put('reopen',samples.reopen);
+  put('owner-page',{...page,evidence:'different source'});
+  assert.notEqual((await verify()).evidenceDigest,result.evidenceDigest);
+  put('owner-page',page);
+  assert.equal(result.operator,page.operator);
+  assert.equal(result.readLogs,null);
+  assert.equal(result.platformAttestation,null);
+  assert.equal(result.deliveryAuthorized,false);
+  assert.deepEqual(result.progress,second.report.progress);
+  const installed={build,version:scope.version,entryReady:false,ledgerHash:result.hash,seq:0,state:'private',
+    projects:0,canvases:0,at:126,readId:'4'.repeat(64),digest:createHash('sha256').update('[]').digest('hex')};
+  const saved={...installed,at:127,seq:1,projects:1,canvases:1,readId:'5'.repeat(64),digest:'b'.repeat(64)};
+  const reopened={...saved,at:128,readId:'6'.repeat(64)};
+  put('private-installed',installed);
+  put('private-saved',saved);
+  await assert.rejects(verifyPrivate(kit,kit));
+  put('private-reopened',reopened);
+  const personal=await verifyPrivate(kit,kit);
+  assert.equal(personal.deliveryAuthorized,false);
+  assert.equal(personal.platformAttestation,null);
+  for(const delta of [{entryReady:true},{seq:2},{ledgerHash:first.hash},{state:'ready'},{at:126},
+    {readId:saved.readId},{projects:0},{digest:'c'.repeat(64)},{platformAttestation:true}]){
+    put('private-reopened',{...reopened,...delta});
+    await assert.rejects(verifyPrivate(kit,kit));
+  }
+  const trial={build,version:scope.version,entryReady:false,ledgerHash:result.hash,seq:1,
+    digest:'a'.repeat(64),until:3725,projects:1,canvases:1,state:'active',sealedAt:null};
+  put('trial-saved',{...trial,at:126,readId:'1'.repeat(64)});
+  put('trial-reopened',{...trial,at:127,readId:'2'.repeat(64)});
+  const sealed={...trial,at:128,readId:'3'.repeat(64),state:'sealed',sealedAt:128};
+  await assert.rejects(verifyTrial(kit,kit));
+  put('trial-sealed',sealed);
+  const summary=await verifyTrial(kit,kit);
+  assert.equal(summary.deliveryAuthorized,false);
+  assert.equal(summary.environment,'offline-only');
+  for(const bad of [{ledgerHash:first.hash},{seq:2},{entryReady:true},{projects:0},{canvases:0},{at:124},
+    {readId:samples.first.bootstrap.readId},{readId:'1'.repeat(64)},{state:'active'},{sealedAt:null},
+    {digest:'b'.repeat(64)},{until:3726},{build:'other'}]){
+    put('trial-sealed',{...sealed,...bad});
+    await assert.rejects(verifyTrial(kit,kit));
+  }
+  for(const bad of [{authorizationEvidence:''},{operator:'delegate'},{private:false},{reopenedBuild:'wrong'},
+    {environment:'unknown'},{reopenEvidence:page.evidence},{verified:true}]){
+    put('owner-page',{...page,...bad});
+    await assert.rejects(verify());
+  }
+  put('owner-page',{...page,operator:'owner'});
+  assert.equal((await verify()).operator,'owner');
+  for(const bad of [samples.second,{...samples.reopen,entryReady:true},{...samples.reopen,rows:samples.first.rows},
+    {...samples.reopen,bootstrap:{...samples.reopen.bootstrap,hash:first.hash}}]){
+    put('reopen',bad);
+    await assert.rejects(verify());
+  }
+  put('reopen',samples.reopen);
+  put('read-logs',[logs[0],logs[1],logs[1]]);
+  await assert.rejects(verify());
+  put('read-logs',logs);
+  assert.equal((await verify()).readLogs,'matched-source-review-required');
+  assert.equal((await verify()).platformAttestation,null);
+  const original=verifyCompiled(scope,kit,'hatch',kit);
+  put('frontend-receipt',{...original,evidence:{transfer:'fixture'}});
+  await assert.rejects(verify());
+  put('original-signoff',original);
+  assert.equal((await verify()).seq,2);
+  put('frontend-receipt',{verified:true});
+  await assert.rejects(verify());
 });

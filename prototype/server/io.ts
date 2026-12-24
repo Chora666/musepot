@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { db, FILES_DIR, get, insert, list, tx, update } from './db.ts';
 import { digest, saveFile } from './files.ts';
-import { TABLES, type FileRow, type Take, type TableName } from '../shared/model.ts';
+import { TABLES } from '../install/records.mjs';
+import { type FileRow, type Take, type TableName } from '../shared/model.ts';
 import { BIBLE_SECTIONS, IDEA_CATEGORIES, OVERVIEW_FIELDS, SCRIPT_KINDS } from '../shared/labels.ts';
 import { EN } from '../shared/i18n-en.ts';
 

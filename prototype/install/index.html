@@ -50,6 +50,26 @@ li span{flex:1}li small{display:block}li:before{content:attr(data-no);font:13px 
 b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(--label)}
 .limited b{color:var(--amber)}.failed b,#error{color:var(--red)}
 #error{font-size:14px;margin:12px 0 0}button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}
+#identity{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);text-align:left}
+#identity code{display:block;word-break:break-all;user-select:all;color:var(--ink);margin:5px 0 10px}
+main.check{margin-top:clamp(24px,8svh,84px)}
+.check .pot{width:62px;margin:24px auto 16px}
+#owner{border-block:1px solid var(--line);padding:18px 0;font-size:14px;text-align:left}
+#owner>div{white-space:pre-line;line-height:1.9}
+#owner label{display:flex;align-items:center;gap:8px;cursor:pointer}
+#owner input{height:18px;width:18px;flex:none;accent-color:var(--label)}
+#owner button{margin-top:16px;width:100%;text-decoration:none;font-weight:650;background:var(--label);color:var(--paper);border-radius:8px}
+#owner button:disabled{background:var(--line);color:var(--sub);cursor:default}
+#owner output{display:block;color:var(--label);font-weight:600}
+#owner output:not(:empty){margin-top:8px}
+#owner button.record,#owner button.secondary{background:transparent;color:var(--label);border:1px solid currentColor}
+#owner button.record:disabled{color:var(--sub)}
+#owner textarea{display:block;width:100%;height:92px;resize:vertical;border:1px solid var(--line);padding:8px;background:var(--paper);color:var(--ink);font:13px/1.5 ui-monospace,monospace;margin-top:12px}
+#owner .trial{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#owner .trial label{line-height:1.55}
+#owner .trial>button:first-child,#owner .private>button:first-child{margin-top:0}
+#owner textarea[hidden]{display:none}
+.check #identity{margin-top:0;border:0}
 @media(max-height:650px){.pot{width:62px;margin:20px auto}h1{margin-bottom:20px}}
 </style>
 <main>
@@ -81,7 +101,9 @@ b{font-size:13px;color:var(--sub);font-weight:500}.running b,.done b{color:var(-
 <footer><span id="count"></span><span id="time"></span></footer>
 </section>
 <div id="error" hidden><span></span> <button type="button"></button></div>
+<div id="owner" hidden aria-live="polite"></div>
 <details><summary></summary><div id="prep" hidden></div><ol></ol></details>
+<div id="identity" hidden><span></span><code></code><div></div></div>
 </main>
 <script type="module">
 import {mountProgress} from './view.mjs';

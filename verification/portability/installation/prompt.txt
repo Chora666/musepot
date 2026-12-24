@@ -1,0 +1,5 @@
+先核对本轮明确授权的空间数、构建次数和操作范围，未授权时仅离线核对。六项媒体分支需分别复核 422、403、403、409，缺提供方保留 501，禁止改用其他服务。正式协议缺少平台证明时停止正式写测。动作 schema 中含 probeChallenge 时只登记为只读核对，不用 412、调用摘要或本地日志补填正式执行与平台证据。
+在本次授权的每个构建前后，按 docs/space-install.md 用独立 STAGE 和实际挂载工程分别执行 measure before 和 measure after。对照端用 hatch，实验端用 acceptance。缺失前测或目录就停在构建前。缺少平台证明时只回传诊断。MP-093 仅用虚构素材验证手动导回，不能作为服务生成通过。
+
+本账号只做 MusePot v1.0.23 私有双空间联验。完整候选 ZIP {bytes} 字节，SHA-256 {sha}。核对摘要和安全路径，在全新目录解压，逐项核对 SHA256SUMS 和文件集合。
+按 acceptance/README.md（包括最后的同版私有对照）执行三条离线检查。读 MUSE.md 与 docs/space-install.md。仅新建私有非侧栏独立存储的 Pair Control 和 Pair Lab 各一座，各只构建一次，平台自动展示可以，不主动发卡、不分享、不交付、不设自动更新、不动旧空间。前者仅 hatch 与一张安装表，后者仅 acceptance/host 与两张表。每处只填部署副本的 target.ts 两个空串，保留框架 schema 和 api，禁降级。构建前都用项目严格 tsconfig 核型。只读审计、空表和清点后停止，回传双目录证据 ZIP。entryReady=false，禁止写数据行、代点、调用推理、生成、委托、转写、外部服务。遇阻保留首错，不重试构建。

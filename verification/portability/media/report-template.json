@@ -1,0 +1,31 @@
+{
+  "version": "1.0.23",
+  "environment": null,
+  "manifestSha256": null,
+  "sdkVersion": null,
+  "sdkTypecheck": null,
+  "buildAlias": null,
+  "storeAlias": null,
+  "entryReady": null,
+  "testAccessRevoked": null,
+  "dispatchCount": null,
+  "sdkEvidence": null,
+  "ownerEvidence": null,
+  "isolationEvidence": null,
+  "dispatchEvidence": null,
+  "reopenEvidence": null,
+  "revocationEvidence": null,
+  "phases": [],
+  "generatedModel": null,
+  "quotaAttribution": null,
+  "trustedHostCallback": null,
+  "blocked": [],
+  "untested": [
+    "real generation",
+    "model version",
+    "quota and billing",
+    "delegation and task recovery",
+    "trusted callback",
+    "production writeback"
+  ]
+}

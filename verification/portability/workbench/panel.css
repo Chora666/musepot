@@ -1,0 +1,12 @@
+.wb-lab{max-width:740px;margin:auto;padding:56px 18px;font:16px/1.6 system-ui;overflow-wrap:anywhere;color-scheme:light;color:#201c1a;background:#f4efe5}
+.wb-lab small,.wb-lab strong{color:var(--blue,#2675ed);font-weight:bold;letter-spacing:.06em}
+.wb-lab h1{font-size:28px;margin:6px 0}
+.wb-lab fieldset{padding:10px 0;border:0;min-width:0}
+.wb-lab button,.wb-lab input,.lab-back{border-radius:4px;padding:10px 13px;margin:5px 8px 5px 0;min-height:44px}
+.wb-lab button,.lab-back{background:#155bc8;color:white}
+.wb-lab button:disabled{opacity:.42}
+.wb-lab input{border:1px solid currentColor;width:190px;background:transparent;color:inherit}
+.wb-lab pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;border-top:1px solid #8886;padding-top:10px}
+.lab-back{position:fixed;bottom:72px;right:8px;z-index:2147483640;font-size:13px}
+.lab-progress-back{top:0;bottom:auto}
+.lab-progress-back + div{top:54px}

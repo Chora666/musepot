@@ -1,5 +1,6 @@
 // Standalone handoff tools. No application dependencies or network access.
 import {serviceFeatures,validServiceRoute} from '../prototype/install/services.mjs';
+import {verifyAcceptanceMedia,verifyCompiled,verifyBootstrap,verifyTrial,verifyPrivate} from './space-host.mjs';
 import { sources, verifyFrontend } from './space-source.mjs';
 import {verifyPreparation} from './install-plan.mjs';
 import {snapshot} from '../prototype/install/progress.mjs';
@@ -16,7 +17,7 @@ const read = file => readFileSync(join(root, file), 'utf8').trim();
 const docs = ['MUSE.md', 'HANDOFF.md', 'PERFORMANCE.md', 'ACCEPTANCE.md', 'docs/data-model.md', 'docs/generation-api.md', 'docs/simulation.md','docs/project-package.md'];
 for (const name of ['README.md','DESIGN-TOKENS.json','DESIGN-TOKENS.css','VISUAL-SPEC.md','MOTION-SPEC.md','COMPONENT-RECIPES.md','assets/musepot-logo-grid.json','assets/musepot-mascot-grid.json','assets/pixel-icons-grid.json','assets/ascii-ramps-and-luts.json'])
   docs.push('visual-spec/' + name);
-docs.push('docs/space-install.md','IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
+docs.push('docs/private-install.md','docs/space-install.md','IMPLEMENTATION-PRINCIPLES.md','version.json','CHANGELOG.md','UPGRADE.md','tools/pixel-audit.js');
 const editor='skills/musepot-editor/SKILL.md';
 docs.push('verification/README.md','verification/fixtures/input.json','verification/scenarios/cases.json',
   'verification/expected/results.json','verification/scripts/verify.mjs','verification/scripts/sidechat.py','verification/scripts/transport.py','verification/host-adapter/ASK-MUSE.md','verification/reports/README.md',
@@ -28,7 +29,9 @@ docs.splice(-1,0,...['README.md','direction.md','sources.md','index.json','index
   'prototype/shared/creationTemplates.ts','prototype/server/ai.ts',
   'prototype/shared/genres.ts','prototype/shared/direction.ts','prototype/shared/agentDirection.ts',
   'prototype/install/index.html','prototype/install/view.mjs','prototype/install/progress.mjs',
-  'prototype/install/sync.mjs','prototype/install/services.mjs','tools/install-plan.mjs');
+  'prototype/install/sync.mjs','prototype/install/services.mjs','prototype/install/records.mjs',
+  'prototype/install/uploads.mjs','prototype/install/business.mjs','tools/install-plan.mjs',
+  'tools/space-host.mjs',...readdirSync(join(root,'prototype/install/hatch')).sort().map(f=>'prototype/install/hatch/'+f));
 const agent = JSON.parse(read('docs/agent-skill-index.json')).workspace;
 const agentCases = [...Array.from({length:8},(_,i)=>'GA'+(i+1)), 'T01','T02','T03','T04','T05'];
 for(const {id,digest} of agent.modules){
@@ -136,7 +139,7 @@ const services = Object.fromEntries(Object.entries(serviceFeatures).map(([id,fea
   dispatchCount:null,blocked:'',next:'',production:'未测',approval:'',liveEvidence:''
 }]));
 const productionChecks = {
-  'T10-image':['image'], 'T10-video':['video'], T16:['longVideo'], T17:['answer','chat','summarize'], T18:['longVideo','chat'],
+  'T10-image':['image'], 'T10-video':['video'], T16:['longVideo'], T17:['answer','chat','summarize'], T18:['video','chat'],
   F10:['editing'], F11:['editing'], F12:['associate']
 };
 const backendCases=JSON.parse(read('verification/scenarios/cases.json'));
@@ -159,7 +162,8 @@ function blank(id) {
   if (id === 'T13') Object.assign(item, { editVerified: false, typesVerified: false });
   if (id === 'T14') Object.assign(item, { cancelVerified: false, extendVerified: false, undoVerified: false, fixedPortsVerified: false, upstreamVerified: false, agentDirectionVerified: false });
   if (id === 'T16') Object.assign(item, { authorized:false, nativeTask:false, singleConfirmation:false,
-    reviewVerified:false, mediaVerified:false, writebackVerified:false, segments:null, targetFrames:null, actualFrames:null });
+    reviewVerified:false, mediaVerified:false, writebackVerified:false, originalVerified:false, joinVerified:false,
+    dispatchCount:null, segments:null, sourceFrames:null, addedSeconds:null, targetFrames:null, actualFrames:null });
   if (id === 'T15') Object.assign(item, { workspaceName: '', productCopyVerified: false });
   if (id === 'S4') Object.assign(item,{limitsVerified:false,rollbackVerified:false,recoveryVerified:false});
   if (id.endsWith('/muse-gen.png')) Object.assign(item,{modeVisible:false,durationVisible:false,confirmationVisible:false});
@@ -250,6 +254,29 @@ function checkProbe(report,id,row,problems) {
   return [p.argsEvidence,p.stopEvidence,p.scopeEvidence,cb?.evidence];
 }
 
+function checkServiceCopy(report,folder){
+  const readback=JSON.parse(readFileSync(join(folder,'service-readback.json'),'utf8'));
+  const {services,applicationAttempts,calibration}=readback;
+  if(readback.build!==report.build||readback.state!=='sealed'||readback.entryReady!==false||
+     readback.business!==403||readback.officialBusiness!==403||readback.installation!==200||
+     readback.platformDispatchCount!==null||applicationAttempts!==0||calibration!==1||
+     !/^service-copy-[a-f0-9-]{36}$/.test(services?.target)||!Number.isSafeInteger(services.seq)||
+     services.seq<1||!(services.seq<readback.seq)||services.history!==24||
+     Object.keys(services.routes).length!==Object.keys(serviceFeatures).length)
+    throw Error('服务副本缺少当前构建的封存、计数或范围证据');
+  for(const id of Object.keys(serviceFeatures)){
+    const r=services.routes[id],row=report.services?.[id];
+    if(!row||!r||row.dispatchCount!==applicationAttempts)throw Error('服务副本计数不符 '+id);
+    verifyAcceptanceMedia(id,r);
+    if(r.probe===null&&r.status===501&&row.beforeDispatch===false&&row.probe===null)continue;
+    if(!r.probe||r.probe.branch!==id||r.probe.stopAt!=='beforeCall'||r.probe.dispatchCount!==0||row.status!=='已接通'||
+       !(r.bytes>0)||!/^[a-f0-9]{64}$/.test(r.argsSha256)||row.probe?.target!==services.target||
+       row.probe?.mode!==r.probe.mode||row.probe?.completion!==r.probe.completion||
+       row.probe?.stopAt!==r.probe.stopAt||(id==='answer'&&r.probe.readOnly!==true))
+      throw Error('服务副本参数或截停回执不符 '+id);
+  }
+}
+
 function checkServices(report, {resume, installation, receipts, conclusions, open, pending, problems}) {
   const rows=report.services;
   if (!rows || typeof rows!=='object' || Array.isArray(rows)) {
@@ -300,7 +327,7 @@ function checkServices(report, {resume, installation, receipts, conclusions, ope
   }
 }
 
-function check(report, reportDir, resume, installation) {
+async function check(report, reportDir, resume, installation) {
   const problems = [];
   const pending = [];
   const counts = { 通过: 0, 失败: 0, 未测: 0, 平台受限: 0 };
@@ -311,10 +338,32 @@ function check(report, reportDir, resume, installation) {
     if (e?.item === '阶段结论') conclusions.set(e.step,e.result);
   if (conclusions.has('4')) resume = false;
   const ui=report.frontend;
+  if(report.bootstrap!=null||report.progress?.[0]?.item==='所有者自检读回'){
+    const verified=await verifyBootstrap(reportDir);
+    const page=JSON.parse(readFileSync(join(reportDir,'owner-page.json'),'utf8'));
+    if(verified.environment!=='host'||!isDeepStrictEqual(verified,report.bootstrap)||ui?.layout!=='hatch'||
+       report.target!==page.target||report.build!==verified.build||report.private!==true||
+       !isDeepStrictEqual(ui.ownerPage,page)||!isDeepStrictEqual(report.progress?.slice(0,2),verified.progress))
+      problems.push('安装页回执与本轮实际操作、目标或账本前缀不符');
+    else {
+      console.log('安装页 · 两笔记录和重开读回一致，操作方式 '+verified.operator+'，独立证明另核');
+      if(!verified.readLogs)(conclusions.has('4')?problems:pending).push('安装页独立调用日志缺失');
+    }
+  }
   if(ui?.digest!==sources().digest)problems.push('前端清单版本不符');
+  if(ui?.layout!=null){
+    verifyCompiled(report,reportDir,ui.layout);
+    if(ui.received!==true)problems.push('缺少编译前签收');
+    if(ui.layout==='acceptance'){
+      pending.push('隔离验收层不得正式交付');
+      if(conclusions.get('0')==='通过'&&ui.verified!==true)problems.push('隔离观察不能替代前端生效验证');
+      if(!resume)checkServiceCopy(report,reportDir);
+      if(conclusions.get('4')==='通过')problems.push('隔离验收不得通过交付');
+    }
+  }
   if(ui?.verified===true){
     if(ui.received!==true||filled(ui.blocked))problems.push('未签收或受阻不能标已核对');
-    verifyFrontend(report,reportDir);
+    verifyFrontend(report,reportDir,false,ui.layout!=null);
   } else {
     pending.push('前端原件及生效证据未完成');
     if(ui?.received===true)verifyFrontend(report,reportDir,true);
@@ -326,11 +375,12 @@ function check(report, reportDir, resume, installation) {
     if(conclusions.get('4')==='通过')problems.push('未验证前端不得通过交付');
   }
   const backend=report.backend;
+  let audit;
   if (backend?.plan && backend?.report) {
     if (filled(backend.blocked) || backend.plan?.build!==report.build) problems.push('后台验证记录冲突或构建不符');
     if (backend.plan?.target===report.target) problems.push('验收副本与正式目标相同');
     const folder=join(reportDir,'receipts');
-    const audit=compareBackend(backend.plan,backend.report,'muse-isolated',folder);
+    audit=compareBackend(backend.plan,backend.report,'muse-isolated',folder);
     if (audit.release.blocked) pending.push('正式版动作清单未核对');
     else if (audit.release.target!==report.target) problems.push('正式版动作清单与交付目标不同');
     if (audit.applicationDispatchCount===null) pending.push('工作台派发次数未知');
@@ -341,6 +391,8 @@ function check(report, reportDir, resume, installation) {
   } else if (backend?.report || (backend?.plan && !resume)) problems.push('后台计划与实测须成对提交');
   else if (filled(backend?.blocked)) pending.push('后台未验证');
   else if (!resume) problems.push('缺少后台验证计划、实测或受限原因');
+  if(report.bootstrap&&conclusions.has('4')&&(!audit||audit.release.blocked))
+    problems.push('缺少同构建后台独立核验或正式版动作清单，禁止交付');
   const receipts = new Map();
   const implementations=new Set(), readbacks=new Set();
   for (const row of report.features ?? []) {
@@ -471,10 +523,13 @@ function check(report, reportDir, resume, installation) {
     if (status === '通过' && id === 'T9' && (row.durationVerified !== true || row.mismatchVerified !== true))
       problems.push('未核实视频时长传递或偏差提示 ' + id);
     if (status === '通过' && id === 'T16' && (
-      ![row.authorized,row.nativeTask,row.singleConfirmation,row.reviewVerified,row.mediaVerified,row.writebackVerified].every(v=>v===true) ||
-      !Number.isSafeInteger(row.segments) || row.segments<2 || !Number.isSafeInteger(row.targetFrames) ||
-      row.targetFrames<=240 || row.targetFrames>1440 || row.targetFrames!==row.actualFrames ||
-      row.segments*240<row.targetFrames)) problems.push('缺少长视频授权、原生任务、审片、回写或时长证据 T16');
+      ![row.authorized,row.nativeTask,row.singleConfirmation,row.reviewVerified,row.mediaVerified,row.writebackVerified,
+        row.originalVerified,row.joinVerified].every(v=>v===true) ||
+      row.dispatchCount!==1 || row.segments!==1 ||
+      !Number.isSafeInteger(row.sourceFrames) || row.sourceFrames<96 || row.sourceFrames>720 ||
+      !Number.isSafeInteger(row.addedSeconds) || row.addedSeconds<4 || row.addedSeconds>30 ||
+      row.targetFrames!==row.sourceFrames+24*row.addedSeconds || row.targetFrames!==row.actualFrames))
+      problems.push('缺少续写授权、单次派发、原片、接缝、回写或帧数证据 T16');
     if (status === '通过' && id === 'T10-video') {
       const { durationMode, requestedSeconds, sentSeconds, actualSeconds } = row;
       const valid = durationMode === '未指定' ? requestedSeconds === null && sentSeconds === null :
@@ -541,6 +596,16 @@ function check(report, reportDir, resume, installation) {
   if (pending.length) console.log('待入库轮次、受限功能或未核实步骤', pending.join(', '));
   const untested=report.checks.some(r=>r.status==='未测'&&(!installation||!Object.hasOwn(productionChecks,r.id)));
   const code = problems.length || counts.失败 ? 1 : resume || untested || counts.平台受限 || pending.length ? 2 : 0;
+  // Describe evidence already checked above. These lines never grant approval.
+  const liveMissing=report.checks.filter(r=>Object.hasOwn(productionChecks,r.id)&&r.status==='未测').length;
+  const matched=audit?.results.filter(r=>r.status==='一致').length;
+  const front=ui?.verified===true&&ui?.received===true?'已核对':ui?.received===true?'仅签收':'未核验';
+  const back=audit?'一致 '+matched+'/'+audit.results.length:'未核验';
+  const proof=!audit?'未提交成套回执':audit.release.blocked?'缺正式版对照':'回执复算一致，来源待人工核实';
+  if(code===1)console.log('报告未通过，以下分项仅供排查。');
+  console.log('产品功能 · 申报通过 '+counts.通过+'/'+ids.length+'，生产检查未测 '+liveMissing);
+  console.log('宿主实测 · 前端'+front+'，后台'+back+'，应用派发'+(audit?.applicationDispatchCount===0?' 0':'未知'));
+  console.log('平台独立证明 · '+proof+'，平台派发未知。以上结果不授权交付。');
   const complete=installation?'安装记录齐全，生产未测，仍需人工核实证据':'记录齐全，仍需人工核实证据';
   console.log([complete, '未通过', counts.通过 ? '部分验证' : '尚无通过项'][code], counts);
   if (problems.length) console.error(problems.join('\n'));
@@ -548,8 +613,8 @@ function check(report, reportDir, resume, installation) {
 }
 
 const arg = process.argv[2];
-const template = { version, target: '', build: '', effective: false, private: false,
-  frontend:{digest:sources().digest,received:false,verified:false,blocked:''},
+const template = { version, bootstrap:null, target: '', build: '', effective: false, private: false,
+  frontend:{digest:sources().digest,received:false,verified:false,ownerPage:null,blocked:''},
   backend:{plan:null,report:null,blocked:''}, services, partialApproval:null, rounds, progress: [], features:featureRows, checks: ids.map(blank) };
 if (arg === '--bundle') {
   console.log(docs.map((file, i) => '--- ' + file + ' ---\n\n' + parts[i]).join('\n\n'));
@@ -557,15 +622,40 @@ if (arg === '--bundle') {
   console.log('\n--- 逐行核对编号（共 ' + ids.length + ' 项）---\n' + ids.join('\n') + '\n--- 交接稿结束 ' + version + ' ---');
 } else if (arg === '--template') {
   console.log(JSON.stringify(template, null, 2));
+} else if (arg === '--private') {
+  try {
+    console.log(JSON.stringify(await verifyPrivate(process.argv[3]),null,2));
+    console.error('私人安装回执一致。实际页面操作与平台证明另核，未授权交付。');
+  } catch(error) {
+    console.error('私人安装核对未通过',error.code==='ENOENT'?'缺少所需证据文件':error.message.split('\n')[0]);
+    process.exitCode=1;
+  }
+} else if (arg === '--trial') {
+  try {
+    console.log(JSON.stringify(await verifyTrial(process.argv[3]),null,2));
+    console.error('私有试用回执一致。实际关页与操作须另核，未授权交付。');
+  } catch(error) {
+    console.error('试用核对未通过',error.code==='ENOENT'?'缺少所需证据文件':error.message.split('\n')[0]);
+    process.exitCode=1;
+  }
+} else if (arg === '--bootstrap') {
+  try {
+    const result=await verifyBootstrap(process.argv[3]);
+    console.log(JSON.stringify(result,null,2));
+    console.error('安装页记录一致，仅限 '+result.environment+'。平台来源、业务验收与交付仍须独立核实。');
+  } catch(error) {
+    console.error('安装页未通过',error.code==='ENOENT'?'缺少所需证据文件':error.message.split('\n')[0]);
+    process.exitCode=1;
+  }
 } else if (arg === '--feature') {
   const f = features.get(process.argv[3]);
   if (f) console.log(JSON.stringify(f,null,2));
   else { console.error('未知功能编号'); process.exitCode = 1; }
 } else if (arg === '--resume' || arg === '--installation' || (arg && !arg.startsWith('-'))) {
   const path=arg.startsWith('--')?process.argv[3]:arg;
-  try { process.exitCode = check(JSON.parse(readFileSync(path,'utf8')),dirname(path),arg==='--resume',arg==='--installation'); }
+  try { process.exitCode = await check(JSON.parse(readFileSync(path,'utf8')),dirname(path),arg==='--resume',arg==='--installation'); }
   catch (error) { console.error('报告无法核验', error.message); process.exitCode = 1; }
 } else {
-  console.error('用法 node tools/muse-check.mjs --bundle | --template | --feature MP-019 | --resume 报告.json | --installation 报告.json | 报告.json');
+  console.error('用法 node tools/muse-check.mjs --bundle | --template | --bootstrap 证据目录 | --private 证据目录 | --trial 证据目录 | --feature MP-019 | --resume 报告.json | --installation 报告.json | 报告.json');
   process.exitCode = 1;
 }

@@ -20,6 +20,8 @@ python3 -B verification/scripts/sidechat.py rehearse
 
 ## 2. 准备独立副本
 
+维护者可从开发仓库的 verification/portability/business 构建 B01–B16 专项测试包。它使用相同业务模块、隔离测试表和自带虚构样本，保存分片回读原件。专项结果与下述完整验收协议分开。缺少同构建副本、上传分片确认或逐项平台调用凭据时，不得生成通过回执。
+
 由构建器在获准的私有 fullstack 空间预先声明动作。确认独立存储、与正式版共用的业务实现和构建来源。禁用所有连接器、公开网络读取和外部派发。用宿主的动作清单和调用能力（如 list_actions、invoke_action）核实实际名称与参数。名称不写死，按[协议](reports/README.md)映射职责。静态预览、直接读 app.db、在工作台内执行任意脚本、把标准答案写成动作都不符合验收要求。
 
 先核对平台侧元数据及完整清单，生成带时区的创建记录和脱敏代号。独立副本和正式目标不得同名或共用存储。核不清隔离、入口、授权或禁用状态就停在只读阶段，填 backend.blocked。不要在正式产品增加调试按钮。
@@ -38,8 +40,11 @@ mkdir ../run/receipts
 prepare 生成 24 份文件。若已核实支持下述文件参数，可用 native 替换 prepare 一次生成两套传输材料，不重复创建本轮。只向预检提供本轮标识和清单摘要。按协议保存平台清单 platform.json 与只读预检 guard.json。对照宿主的实际目标、独立存储、空库计数、动作、可见范围与授权再执行以下命令。不能手填成功状态。
 
 ```sh
+python3 -B verification/scripts/sidechat.py readiness ../run/plan.json ../run/receipts
 node verification/scripts/verify.mjs --preflight ../run/plan.json ../run/receipts/guard.json
 ```
+
+readiness 对照实际动作、参数、角色和平台字段列出缺项。退出 2 表示仍有阻塞，退出 1 表示输入或校验错误。退出 0 也只表示诊断未发现缺项。必须单独通过 --preflight 并核实授权与隔离来源后才能开始写入。
 
 ### 传输与回退
 
@@ -73,3 +78,7 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 完整仓库交付时将 plan.json 和 observed.json 分别嵌入工作副本 MUSE-REPORT.json 的 backend.plan 和 backend.report，报告与 receipts/ 同级。运行 `node tools/muse-check.mjs ../run/MUSE-REPORT.json`。缺少整套证据时两个字段保持 null，填 backend.blocked 写明原因、影响和下一步。B 项独立于 247 项交付检查。全局 Agent 的 GA1–GA8 与 MP-088 会话 T01–T05 由同版完整仓库 T17 另验，B05 的连线回执不能替代。按 MP 编号修复并复验，不能在同一报告拼接旧轮次。副本删除须单独授权。不要提交实际回执或私有材料。
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
+
+### v1.0.23 候选联验
+
+第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。

@@ -1,0 +1,8 @@
+.proof {font:16px/1.6 system-ui,sans-serif;max-width:38rem;margin:6vh auto;padding:24px;color:#213a39;background:#f4f7f5;border-radius:20px;overflow-wrap:anywhere}
+.proof h1 {margin:.3em 0}
+.proof small {letter-spacing:.13em}
+.proof [role="status"] {font-size:20px;font-weight:600}
+.proof input,.proof button {font:inherit;border:1px solid #1c6157;border-radius:8px;padding:10px 14px;box-sizing:border-box}
+.proof input {display:block;width:100%;margin:8px 0;background:white;color:#162727}
+.proof button {background:#17554d;color:white;margin:6px 12px 0 0;cursor:pointer}
+.proof button:disabled {background:#697c79;cursor:default}

@@ -26,7 +26,7 @@ import { exportAll, importAll, importMarkdownIdeas, projectMarkdown } from './io
 
 import { analyze } from './associations.ts';
 import { getHost, usage, features, markInterrupted, checkInterrupted } from './production.ts';
-import { render, adopt, groupShot, ungroupShot } from './studio.ts';
+import { render, adopt, groupShot, ungroupShot, importCandidate } from './studio.ts';
 markInterrupted();
 const PORT = Number(process.env.API_PORT ?? 5194);
 const DIST = path.resolve('dist');
@@ -299,6 +299,7 @@ route('POST', '/api/canvas/:id/group', async ({req,params}) => groupShot(params[
 route('POST', '/api/canvas/:id/ungroup', async ({req,params}) => ungroupShot(params[0],await json(req)));
 route('POST', '/api/shots/:id/associations', ({params,url}) => analyze(params[0],url.searchParams.get('refresh')==='1'));
 route('POST', '/api/takes/render', async ({ req }) => render(await json(req)));
+route('POST', '/api/takes/manual', async ({ req }) => importCandidate(await json(req)));
 route('POST', '/api/takes/adopt', async ({ req }) => adopt(await json(req)));
 // ---------- 画布 / 生成 ----------
 route('GET', '/api/canvas/:id/sources', ({ params }) => canvasSources(params[0]));

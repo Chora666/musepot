@@ -3,7 +3,6 @@ import { t, tParts, displayPrompt, storedPrompt } from '../i18n';
 import { MusePotProgress, type MusePotSkin } from '../MusePot';
 import { useEffect, useRef, useState } from 'react';
 import { pendingSource, SourceReview } from '../SourceReview';
-import { LongSwitch } from '../LongVideo';
 import { GenerationChoice } from '../ui';
 import { VideoDuration } from '../DurationInput';
 import { useDraft, flushAll } from '../drafts';
@@ -312,7 +311,6 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
         <GenerationChoice label={t('画幅')} options={aspects} value={generationAspect(d.params?.aspect)}
           onChange={aspect=>setD({params:{...d.params,aspect}})}/>
         {isVideo&&<VideoDuration label={t('目标时长（秒）')} value={d.params?.duration} onChange={duration=>setD({params:{...d.params,duration:duration??undefined}})}/>}
-        {isVideo&&!whitebox&&<LongSwitch seconds={d.params?.duration} enabled={d.autoLongVideo} change={autoLongVideo=>setD({autoLongVideo})}/>}
         </>}
     reason={unavailable?'service_unavailable':uploading?'uploading':creating||active||n.data.status==='running'?'running':''}
     disabled={creating || (!!base&&uploading) || !!active || unavailable || n.data.status === 'running'} submit={submit}

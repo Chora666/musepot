@@ -23,7 +23,7 @@ const {handleCallback}=await from('gen');
 const {installHost,markInterrupted,checkInterrupted}=await from('production');
 const {checkTimeline}=await from('editing');
 const {isEditTemplate}=await import('../../prototype/shared/editing.ts');
-const {longFor}=await import('../../prototype/shared/longVideo.ts');
+const {videoWarning}=await import('../../prototype/shared/longVideo.ts');
 const read=id=>readFileSync(join(FILES_DIR,get('files',id).path));
 const hash=id=>digest(read(id));
 const shots=()=>list('shots',{project_id:a.id}).sort((a,b)=>a.sort-b.sort);
@@ -163,7 +163,7 @@ const actions={
       frames:verify(cuts),rejected:[rejected(()=>verify([{...cuts[0],end:25},cuts[1]])),
       rejected(()=>verify([cuts[1]],24)),rejected(()=>verify(cuts,targetFrames+1))]};
   },
-  B11({seconds}){return {eligible:seconds.map(s=>longFor(s))};},
+  B11({seconds}){return {eligible:seconds.map(s=>!videoWarning(s??10,undefined,{video2:true}))};},
   async B12({creationId}){
     const {templateCatalog,readBuiltin,templatePath,templatePreview}=await import('../../prototype/shared/creationTemplates.ts');
     const {appendCandidates}=await from('ai');

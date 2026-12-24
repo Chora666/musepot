@@ -1,6 +1,7 @@
 // The only boundary between the embedded client and the private space action.
 export type Invoke = (input: {payload: string}) => Promise<{result: string}>;
 const chunkSize = 128 * 1024;
+type TransferInit = RequestInit & {onProgress?:(confirmed:number,total:number)=>void};
 type Binary = {id:string; size:number; sha:string; mime:string; name?:string};
 type Reply = {status:number; data?:unknown; error?:string; revision?:number; file?:Binary; missing?:number};
 const hash = async (buffer: ArrayBuffer) => Array.from(
@@ -13,23 +14,45 @@ function reject(status:number, error:string) {
 }
 const valid = (value:unknown):value is number => Number.isSafeInteger(value) && Number(value)>=0;
 
+// Only a lost read can be repeated. Parse and validate the returned receipt outside this helper.
+export async function readOnceMore(read:()=>ReturnType<Invoke>,signal:AbortSignal){
+  signal.throwIfAborted();
+  try { return await read(); }
+  catch(error) {
+    if(signal.aborted||(error instanceof Error&&error.name==='AbortError')||
+        (typeof error==='object'&&error!==null&&'status' in error))throw error;
+    return read();
+  }
+}
+
 export function createTransport(invoke:Invoke, encode:Encode) {
   if(typeof invoke!=='function') throw Error('Missing private workspace action');
   let revision:number|undefined;
   let queue=Promise.resolve();
-  async function rpc(message:object, signal?:AbortSignal|null):Promise<Reply> {
-    signal?.throwIfAborted();
-    const response=invoke({payload:JSON.stringify(message)});
+  async function rpc(message:{op:string;path?:string;[key:string]:unknown}, signal?:AbortSignal|null):Promise<Reply> {
+    const resumable=message.op==='begin'||message.op==='put';
+    const submitting=message.op==='commit'||message.path==='/api/takes/manual';
+    const reading=message.op==='get'||(message.op==='request'&&message.method==='GET');
+    const timeout=AbortSignal.timeout(submitting?60000:30000);
+    const active=signal?AbortSignal.any([signal,timeout]):timeout;
+    active.throwIfAborted();
     let abort: (()=>void)|undefined;
     try {
-      const {result}=await (signal ? Promise.race([response,new Promise<never>((_,fail)=>{
-        abort=()=>fail(signal.reason);
-        signal.addEventListener('abort',abort,{once:true});
-      })]) : response);
+      const send=()=>invoke({payload:JSON.stringify(message)});
+      const response=reading?readOnceMore(send,active):send();
+      const {result}=await Promise.race([response,new Promise<never>((_,fail)=>{
+        abort=()=>fail(active.reason);
+        active.addEventListener('abort',abort,{once:true});
+      })]);
       const reply=JSON.parse(result);
       if(!Number.isInteger(reply?.status)||reply.status<200||reply.status>599||(reply.status>=300&&reply.status<400))throw Error('Invalid space reply');
+      if(!reading&&!resumable&&(reply.status>=500||(reply.status<300&&!valid(reply.revision))))throw Error();
       return reply;
-    } finally { if(abort)signal?.removeEventListener('abort',abort); }
+    } catch(e) {
+      if(!reading&&!resumable)throw new DOMException('提交结果未知，请刷新核对后再决定是否重试。','SaveUnconfirmed');
+      if(resumable&&timeout.aborted)throw Error('分片等待超时。请保留当前文件，再次保存将核对并补传缺片。');
+      throw e;
+    } finally { if(abort)active.removeEventListener('abort',abort); }
   }
   async function read(file:Binary,signal?:AbortSignal|null) {
     if(!file.id||!valid(file.size)||!file.mime||!file.sha)throw Error('Invalid file metadata');
@@ -55,7 +78,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     if(blob.size!==file.size||await hash(await blob.arrayBuffer())!==file.sha)throw Error('Invalid file digest');
     return blob;
   }
-  async function perform(path:string,init:RequestInit) {
+  async function perform(path:string,init:TransferInit) {
     if(!path.startsWith('/api/'))throw Error('Unknown space path');
     const {signal,body}=init;
     const method=init.method??'GET';
@@ -63,7 +86,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     const expected=revision;
     if(write&&expected===undefined)return reject(409,'Reopen the workspace before saving');
     const input={method,path,expected:write?expected:undefined};
-    let message:object;
+    let message;
     if(body!=null&&(typeof body!=='string'||path==='/api/import/markdown')){
       const raw=await new Response(body).blob();
       const mime=new Headers(init.headers).get('content-type')||raw.type||'application/octet-stream';
@@ -74,6 +97,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
       const count=Math.ceil(size/chunkSize);
       if(!id||!Array.isArray(received)||received.some(i=>!valid(i)||i>=count))throw Error('Invalid resume state');
       const done=new Set(received);
+      init.onProgress?.(done.size,count);
       for(let index=0;index<count;index++){
         if(done.has(index))continue;
         const buffer=await raw.slice(index*chunkSize,(index+1)*chunkSize).arrayBuffer();
@@ -82,6 +106,8 @@ export function createTransport(invoke:Invoke, encode:Encode) {
         if(part.status>=400)return reject(part.status,part.error||'Upload failed');
         const ack=part.data as {id:string;index:number;sha:string};
         if(ack.id!==id||ack.index!==index||ack.sha!==digest)throw Error('Invalid chunk receipt');
+        done.add(index);
+        init.onProgress?.(done.size,count);
       }
       message={op:'commit',...input,id,sha,size,mime};
     }else message={op:'request',...input,body:body==null?undefined:JSON.parse(body)};
@@ -89,7 +115,9 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     if(reply.status>=400)return reject(reply.status,reply.error||'Workspace action unavailable');
     if(!valid(reply.revision))throw Error('Missing workspace revision');
     if(write){
-      if(reply.revision!==expected!+1)throw Error('Invalid write receipt');
+      if(reply.revision!==expected!+1){
+        throw new DOMException('提交结果未知，请刷新核对后再决定是否重试。','SaveUnconfirmed');
+      }
       revision=reply.revision;
     } else {
       revision??=reply.revision;
@@ -105,7 +133,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     }
     return reply.status===204?new Response(null,{status:204}):Response.json(reply.data??null,{status:reply.status});
   }
-  return (path:string,init:RequestInit={})=>{
+  return (path:string,init:TransferInit={})=>{
     if(!init.method||init.method==='GET')return queue.then(()=>perform(path,init));
     const response=queue.then(()=>perform(path,init));
     queue=response.then(()=>{},()=>{});

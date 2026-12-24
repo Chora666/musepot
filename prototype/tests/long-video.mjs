@@ -11,6 +11,9 @@ await import('./fixture.mjs');
 const {server}=await import('../server/index.ts');
 if(!server.listening)await once(server,'listening');
 const root='http://127.0.0.1:'+server.address().port;
+const {execFileSync}=await import('node:child_process');
+const {readFileSync}=await import('node:fs');
+const {createHash}=await import('node:crypto');
 after(()=>{server.close()});
 async function api(path,body,status=200){
   const res=await fetch(root+'/api/'+path,{method:body?'POST':'GET',body:JSON.stringify(body)});
@@ -63,9 +66,6 @@ test('计划只读、版本与时长冻结，不接受授权、错误来源或�
     assert.notEqual(plan.sha256[1],p.sha256[1]);
   }
 });
-const {execFileSync}=await import('node:child_process');
-const {readFileSync}=await import('node:fs');
-const {createHash}=await import('node:crypto');
 const jpg=readFileSync('tests/media/0.jpg');
 const path=join(process.env.DATA_DIR,'film.mp4');
 execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=160x90:r=24:d=20','-pix_fmt','yuv420p',path]);
@@ -95,14 +95,14 @@ const service={
 };
 const submit=(data,status)=>api('takes/render',data,status);
 async function wait(id){
-  for(let i=0;i<100;i++){
+  for(let i=0;i<400;i++){
     const row=await api('t/takes/'+id);
     if(row.status!=='running')return row;
     await new Promise(resolve=>setTimeout(resolve,70));
   }
   assert.fail('未回写任务');
 }
-test('服务与授权缺失时无任务，固定与自动制作共用一次确认，终片与审片不符拒收',async()=>{
+test('旧版两种分段请求均不再建任务',async()=>{
   const body={id:crypto.randomUUID(),shot:'shot5',spec:{...spec,label:'镜头',frame:1,seconds:20},options:{...options,events:'',mode:'director'}};
   const before=await api('t/takes');
   const graph=()=>Promise.all(['canvases','canvas_nodes','shots'].map(t=>api('t/'+t)));
@@ -118,31 +118,10 @@ test('服务与授权缺失时无任务，固定与自动制作共用一次确�
   assert.deepEqual(await graph(),initial);
   assert.deepEqual(await api('t/takes'),before);
   installHost(service);
-  const [a,b]=await Promise.all([submit(body),submit(body)]);
-  assert.equal(a.id,b.id);
-  assert.equal((await submit(body)).id,a.id);
+  await submit(body,409);
   await submit({...body,options},409);
-  const result=await wait(a.id);
-  assert.equal(result.status,'done');
-  assert.equal(result.delivery.sha256,sha256);
-  assert.equal(result.delivery.frames,480);
-  assert.equal(log.length,1);
-  assert.equal(log[0].sha256.length,2);
-  assert.equal(log[0].snapshot.operation,'produce');
-  const auto=await submit({...body,id:crypto.randomUUID(),spec:{...body.spec,seconds:undefined}});
-  assert.equal((await wait(auto.id)).status,'done');
-  assert.deepEqual(log.map(d=>d.sha256.length),[2,3,2]);
-  assert.equal(log[2].snapshot.targetFrames,480);
-  assert.equal(log[2].snapshot.durationMode,'auto');
-  for(const delta of [{spec:{...body.spec,seconds:21}},{options},{options:{...body.options,events:'关灯'}}]){
-    const failed=await wait((await submit({...body,...delta,id:crypto.randomUUID()})).id);
-    assert.equal(failed.status,'failed');
-    assert.ok(!failed.file);
-  }
-  installHost({...service,plan:async()=>({seconds:20,targetFrames:450,durationReason:'错误'})});
-  const invalid=await submit({...body,id:crypto.randomUUID(),spec:{...body.spec,seconds:undefined}});
-  assert.equal((await wait(invalid.id)).status,'failed');
-  installHost(service);
+  assert.equal(log.length,0);
+  assert.deepEqual(await graph(),initial);
 });
 test('用量变化须重新确认，普通视频实测与目标分开，恢复不重新派发',async()=>{
   const body={id:crypto.randomUUID(),shot:'shot5',spec:{...spec,label:'镜头',frame:1,seconds:8}};
@@ -160,11 +139,11 @@ test('用量变化须重新确认，普通视频实测与目标分开，恢复�
   assert.equal(calls,1);
   const {markInterrupted,checkInterrupted}=await import('../server/production.ts');
   const {get,update}=await import('../server/db.ts');
-  const long={...body,id:crypto.randomUUID(),options:{...options,events:'',mode:'director'},spec:{...body.spec,seconds:20}};
+  const long={...body,id:crypto.randomUUID()};
   let resolveOriginal;
   let queries=0;
   installHost({...service,produce:async()=>{calls++;return new Promise(r=>{resolveOriginal=r})},
-    productionStatus:async id=>{queries++;assert.equal(id,long.id);return {status:'done',output:await service.produce({directive:{}},()=>{})}}});
+    productionStatus:async id=>{queries++;assert.equal(id,long.id);return {status:'done',output:{jpg,clip}}}});
   await submit(long);
   for(let i=0;i<100&&!resolveOriginal;i++)await new Promise(r=>setTimeout(r,10));
   assert.ok(resolveOriginal);
@@ -172,7 +151,7 @@ test('用量变化须重新确认，普通视频实测与目标分开，恢复�
   await Promise.all([checkInterrupted(long.id),checkInterrupted(long.id)]);
   const recovered=get('takes',long.id);
   assert.equal(recovered.status,'done');
-  assert.equal(recovered.delivery.frames,480);
+  assert.equal(recovered.actual_seconds,20);
   assert.equal(queries,1);
   assert.equal(calls,2);
   resolveOriginal({jpg});
@@ -185,17 +164,66 @@ test('用量变化须重新确认，普通视频实测与目标分开，恢复�
   assert.equal(get('takes',long.id).status,'running');
   await submit({...long,id:crypto.randomUUID()},409);
   update('takes',long.id,{status:'done'});
-  installHost(service);
+  installHost((await import('./fixture.mjs')).fixture);
+});
+test('Video 2 · 10/11/20/30 单次，30+10 续写保留原片，拒绝错来源和重复提交',async t=>{
+  const {fixture}=await import('./fixture.mjs');
+  t.after(()=>installHost(fixture));
+  const jobs=[];
+  const base={...spec,frame:0,label:'海边',mode:'独立'};
+  const body=(seconds,previous)=>({id:crypto.randomUUID(),shot:'shot5',spec:{...base,seconds,previous}});
+  const q={images:0,videos:1,retakes:0,maxClipSeconds:30,fee:null};
+  const media=(seconds,sound)=>execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=160x90:r=24:d='+seconds,
+    ...(sound?['-f','lavfi','-i','sine=frequency=440:duration='+seconds]:[]),
+    '-c:v','libx264','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','-']);
+  // Use finalized MP4s, including a real audio track on only one side of the join.
+  const movie=(seconds,sound)=>{
+    const dest=join(process.env.DATA_DIR,seconds+'.mp4');
+    execFileSync('ffmpeg',['-v','error','-i','pipe:0','-c','copy',dest],{input:media(seconds,sound)});
+    return readFileSync(dest);
+  };
+  const full=movie(30,false),next=movie(10,true);
+  const provider={features:{continuation:true},quote:()=>q,accept:()=>({authorizationId:'test',limits:q}),
+    produce:async({task,directive})=>{assert.equal(directive,undefined);jobs.push(task);return {jpg,clip:task.spec.previous?next:full};}};
+  installHost({...provider,features:{video2:true,continuation:true}});
+  for(const n of [3,10.5,31])await submit(body(n),409);
+  for(const seconds of [10,11,20,30]){
+    const request=body(seconds);
+    const [a,b]=await Promise.all([submit(request),submit(request)]);
+    assert.equal(a.id,b.id);
+    assert.equal((await wait(a.id)).status,'done');
+  }
+  assert.equal(jobs.length,4);
+  const original=await wait(jobs.at(-1).id);
+  const previous={take:original.id,file:original.file};
+  await submit(body(10,previous),409); // 160×90 is invalid for the Video 2 port.
+  installHost(provider);
+  await submit({...body(10,previous),shot:'shot1'},409);
+  await submit(body(10,{...previous,file:'other'}),409);
+  await submit(body(3,previous),409);
+  const extension=body(10,previous);
+  const joined=await wait((await submit(extension)).id);
+  assert.equal(joined.status,'done');
+  assert.equal(joined.actual_seconds,40);
+  assert.notEqual(joined.file,original.file);
+  assert.equal((await wait(original.id)).file,original.file);
+  assert.equal((await submit(extension)).id,joined.id);
+  assert.equal(jobs.length,5);
+  const mismatch=await wait((await submit(body(8,previous))).id);
+  assert.equal(mismatch.status,'failed');
+  assert.equal((await wait(original.id)).file,original.file);
+  installHost({...provider,features:{}});
+  await submit(body(10,previous),409);
+  assert.equal(jobs.length,6);
 });
 for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,568,chromium]]){
-  test('双模式、分镜、画布与快速生成 '+width,async t=>{
+  test('单次确认、分镜、画布与快速生成 '+width,async t=>{
     const browser=await engine.launch();t.after(()=>browser.close());
     const p=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,locale:'zh-CN'});
     p.setDefaultTimeout(6000);
     const btn=(name,scope=p)=>scope.getByRole('button',{name,exact:true});
     const dialog=p.locator('dialog.v-dialog');
     const toggle=p.getByRole('switch',{name:'智能长视频'});
-    const mode=name=>dialog.getByRole('radio',{name});
     let renders=0;
     p.on('request',req=>{if(req.url().endsWith('/api/takes/render'))renders++;});
     const before=(await api('t/takes')).length;
@@ -208,25 +236,18 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,56
     await btn('镜 02',card).click();
     await btn('镜 02 本次目标时长',card).click();
     await dialog.getByLabel('本次目标时长').fill('10');
-    assert.ok(await toggle.isDisabled());
+    assert.equal(await toggle.count(),0);
     await dialog.getByLabel('本次目标时长').fill('25');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await btn('完成',dialog).click();
     await btn('生成视频',card).click();
-    assert.ok(await btn('确认生成').isDisabled());
-    assert.equal(await dialog.locator('input[type=radio]:checked').count(),0);
-    await mode('一镜到底').check();
-    await dialog.getByRole('switch',{name:'自动审片优化'}).click();
-    assert.equal(await dialog.getByRole('switch',{name:'自动审片优化'}).getAttribute('aria-checked'),'true');
-    assert.equal(await dialog.getByRole('switch',{name:'增强视觉一致性'}).getAttribute('aria-checked'),'true');
+    await dialog.getByText(/≤ 1 次视频/).waitFor();
+    assert.equal(await dialog.getByRole('radio').count(),0);
     await capture('long-video');
-    assert.doesNotMatch(await dialog.innerText(),/预览计划|扣费|模拟|未派发|本地样/);
-    await mode('智能导演').check();
-    assert.equal(await dialog.locator('input[type=radio]:checked').count(),1);
     await btn('移除 镜 01',dialog).click();
     await btn('返回修改').click();
     await dialog.getByLabel('秒',{exact:true}).fill('10');
-    assert.ok(await toggle.isDisabled());
+    assert.equal(await toggle.count(),0);
     await btn('核对参数').click();
     await btn('确认生成').waitFor();await btn('关闭',dialog).click();
     const c=await api('t/canvases',{title:'夜班',project_id:'train'});
@@ -236,28 +257,27 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,56
     if(width===1440)await btn('黑暗模式',p.locator('.sidebar')).click();
     await btn('参数').click();
     const seconds=p.getByLabel('目标时长（秒）',{exact:true});
-    await p.locator('.composer-controls .lv-toggle').waitFor();
+    await seconds.waitFor();
     assert.equal(await p.getByRole('radiogroup',{name:'拍摄方式'}).count(),0);
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-checked'),'false');
+    assert.equal(await toggle.count(),0);
+    assert.equal(await toggle.count(),0);
     await p.getByLabel('画幅',{exact:true}).selectOption('9:16');
-    assert.equal(await toggle.getAttribute('aria-checked'),'false');
+    assert.equal(await toggle.count(),0);
     await seconds.fill('5');
     await seconds.fill('');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await p.screenshot({path:'checks/P25-'+width+'.png',animations:'disabled'});
     await seconds.fill('10');
-    assert.equal(await toggle.getAttribute('aria-checked'),'false');
+    assert.equal(await toggle.count(),0);
     assert.equal(await p.getByLabel('参考方式').inputValue(),'全能参考');
     assert.equal(await p.getByLabel('画幅',{exact:true}).inputValue(),'9:16');
     await btn('增加一秒').click();
     assert.equal(await seconds.inputValue(),'11');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await btn('减少一秒').click();
-    assert.equal(await toggle.getAttribute('aria-checked'),'false');
+    assert.equal(await toggle.count(),0);
     await seconds.fill('10.5');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await seconds.fill('31');
     assert.equal(await seconds.inputValue(),'30');
     assert.ok(await btn('增加一秒').isDisabled());
@@ -271,8 +291,6 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,56
     assert.ok(await p.locator('.composer-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().bottom<=el.closest('.inspector').getBoundingClientRect().bottom+1));
     if(width<=540)assert.ok(await p.locator('.composer-controls').evaluate(el=>el.clientHeight<=90));
     await p.locator('.run-generation').click();
-    assert.ok(await btn('确认生成').isDisabled());
-    await mode('智能导演').check();
     await capture('long-director');
     async function confirm(){
       const pending=p.waitForResponse(r=>r.url().endsWith('/api/takes/render'));
@@ -283,7 +301,7 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,56
       await dialog.waitFor({state:'hidden'});
       const result=await wait(task.id);
       assert.equal(result.status,'done');
-      assert.equal(result.delivery.frames,480);
+      assert.equal(result.actual_seconds,result.spec.seconds??3);
     }
     await confirm();
     await p.locator('[data-node="'+n.id+'"] .generation-video').waitFor();
@@ -292,28 +310,99 @@ for(const [width,height,engine] of [[1440,900,chromium],[375,812,webkit],[320,56
     await p.locator('.quick-gen select').first().selectOption('t2v');
     await p.getByLabel('快速提示词').fill('清晨');
     await seconds.fill('20');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await seconds.fill('');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await btn('生成',p.locator('.quick-gen')).click();
-    await mode('智能导演').check();
     await capture('long-auto');
     await btn('返回修改').click();
-    const editSwitch=dialog.getByRole('switch',{name:'智能长视频'});
     await dialog.getByLabel('秒',{exact:true}).fill('8');
-    assert.equal(await editSwitch.getAttribute('aria-checked'),'false');
     await dialog.getByLabel('秒',{exact:true}).fill('18');
-    assert.equal(await editSwitch.getAttribute('aria-checked'),'true');
     await dialog.getByLabel('类型',{exact:true}).selectOption('图片');
     assert.equal(await dialog.getByRole('switch').count(),0);
     await dialog.getByLabel('类型',{exact:true}).selectOption('视频');
     await dialog.getByLabel('秒',{exact:true}).fill('');
-    assert.equal(await editSwitch.getAttribute('aria-checked'),'true');
     await btn('核对参数').click();
-    await mode('智能导演').check();
     await confirm();
     assert.equal(renders,2);
     assert.equal((await api('t/takes')).length,before+2);
     assert.equal((await api('t/canvas_nodes?canvas_id='+c.id)).length,2);
   });
 }
+
+for(const [width,height,engine] of [[1440,900,chromium],[320,568,webkit]]){
+  test('版本页续写、重开与接缝预览 '+width,async t=>{
+    const chosen=async()=>(await api('t/shots/shot1')).chosen;
+    const before=await chosen();
+    const original=await wait((await submit({id:crypto.randomUUID(),shot:'shot1',
+      spec:{...spec,label:'镜 02',frame:1,mode:'独立',seconds:5}})).id);
+    assert.equal(original.status,'done');
+    const browser=await engine.launch();t.after(()=>browser.close());
+    const p=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,locale:'zh-CN'});
+    p.setDefaultTimeout(7500);
+    const dialog=p.locator('dialog.v-dialog');
+    const btn=name=>dialog.getByRole('button',{name,exact:true});
+    const open=async()=>{
+      await p.locator('[data-row=shot1] .v-thumb').click();
+      await dialog.locator('.v-screen').waitFor();
+      const versions=dialog.locator('.v-versions button');
+      if(await versions.count())await versions.last().click();
+      assert.ok(await dialog.evaluate(el=>[el,el.querySelector('footer')].every(x=>x.scrollWidth<=x.clientWidth+1)));
+    };
+    await p.goto(root+'/#/projects/train/script?mode=shots&scene=platform');
+    await open();
+    await btn('续写').click();
+    await dialog.getByLabel('续写提示词').fill('镜头后移，月亮升起');
+    await dialog.getByLabel('秒',{exact:true}).fill('4');
+    await btn('核对参数').click();
+    await dialog.getByText(/≤ 1 次视频/).waitFor();
+    if(process.env.VIDEO_EVIDENCE)await p.screenshot({path:join(process.env.VIDEO_EVIDENCE,'extend-'+width+'.png')});
+    const pending=p.waitForResponse(r=>r.url().endsWith('/api/takes/render'));
+    await btn('确认生成').click();
+    const response=await pending,task=await response.json();
+    assert.equal(response.status(),200,task.error);
+    const result=await wait(task.id);
+    assert.equal(result.status,'done',result.error);
+    assert.equal(result.spec.previous.take,original.id);
+    assert.equal(result.actual_seconds,9);
+    assert.equal((await wait(original.id)).file,original.file);
+    assert.equal(await chosen(),before);
+    await p.reload();
+    await open();
+    await btn('接缝预览').click();
+    await p.waitForFunction(()=>document.querySelector('dialog .v-screen video')?.currentTime>=2.95);
+    assert.equal(await chosen(),before);
+  });
+}
+
+test('三镜只续写中间镜头，采用和撤销不改变前后镜头的文件与版本',async()=>{
+  const shots=(await api('t/shots')).filter(s=>s.project_id==='train'&&!s.deleted_at).sort((a,b)=>a.sort-b.sort).slice(0,3);
+  assert.equal(shots.length,3);
+  const generate=async(shot,previous)=>{
+    const task=await submit({id:crypto.randomUUID(),shot,spec:{...spec,label:'镜头',mode:'独立',frame:1,seconds:4,previous}});
+    const result=await wait(task.id);
+    assert.equal(result.status,'done',result.error);
+    return result;
+  };
+  const chosen=async id=>(await api('t/shots/'+id)).chosen;
+  const versions=async id=>(await api('t/takes')).filter(t=>t.shot_id===id).map(t=>[t.id,t.file,t.status]);
+  for(const {id} of shots){
+    const original=await generate(id);
+    await api('takes/adopt',{shot:id,take:original.id,previous:await chosen(id)??null});
+  }
+  const [first,{id:shot},last]=shots;
+  const neighbors=()=>Promise.all([first,last].map(async({id})=>[await chosen(id),await versions(id)]));
+  const before=await neighbors();
+  const prior=await wait(await chosen(shot));
+  const count=(await versions(shot)).length;
+  const candidate=await generate(shot,{take:prior.id,file:prior.file});
+  assert.equal((await versions(shot)).length,count+1);
+  assert.equal(await chosen(shot),prior.id);
+  const {undoId}=await api('takes/adopt',{shot,take:candidate.id,previous:prior.id});
+  assert.equal(await chosen(shot),candidate.id);
+  assert.deepEqual(await neighbors(),before);
+  await api('takes/adopt',{shot,take:prior.id,previous:candidate.id,undoId});
+  assert.equal(await chosen(shot),prior.id);
+  assert.equal((await wait(prior.id)).file,prior.file);
+  assert.deepEqual(await neighbors(),before);
+});

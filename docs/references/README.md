@@ -1,6 +1,6 @@
 # MusePot 项目参考资料
 
-[工作台架构设计草案](../architecture.md) · 智能长视频的设计依据。实际交接按[安装和调用规则](../../skills/README.md)执行，接入状态以当前宿主实测为准。
+[工作台架构设计草案](../architecture.md) · 智能长视频的设计依据。当前交接按[视频升级方案](../video2-upgrade.md)和 [MUSE](../../MUSE.md) 执行，接入状态以当前宿主实测为准。
 
 [AI 介入点规格模板](AI-intervention-spec-template.md)　·　2026-12-13 收录，保留原文。
 

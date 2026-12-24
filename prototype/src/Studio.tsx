@@ -2,15 +2,15 @@ import { Picture, Movie } from './Media';
 import { t, tn, tParts } from './i18n';
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { Icon, AutoText, Select, GenerationChoice, MoreButton } from './ui';
-import { api, db, fileUrl, q, run, uploadFile, useQuery } from './api';
+import { api, db, fileUrl, invalidate, q, run, uploadFile, useQuery } from './api';
+import { inSpace } from './transport';
 import { flushAll, useDraft } from './drafts';
 import { nav, useRoute, setQuery } from './router';
-import { LongSwitch } from './LongVideo';
-import { longFor } from '../shared/longVideo';
 import { DurationInput, VideoDuration } from './DurationInput';
 import { TemplateButton } from './TemplateButton';
 import { canvasMedia, type Media } from '../shared/canvasInputs';
 import { Dialog, Review, ShotRename, Versions, src, useTakes } from './Takes';
+import { ManualTake } from './ManualTake';
 import { aspects, shotSpec, suggest, number, roles, issue, type Settings, type Role, type Analysis } from '../shared/studio';
 import type { Shot, Project, Take, OutlineNode, Canvas, CanvasNode } from '../shared/model';
 
@@ -144,8 +144,11 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
   const related=spec.refs.filter(r=>r.shot);
   const changed=cover && (smart?cover.spec.refs.some(r=>r.shot&&all.find(x=>x.id===r.shot)?.chosen!==(r.take??null)):
     related.some(r=>cover.spec.refs.some(p=>p.shot===r.shot&&p.take!==r.take)));
-  const longVideo=spec.video&&longFor(spec.seconds,prefs.autoLongVideo);
-  const warning=issue(spec,longVideo);
+  const warning=issue(spec);
+  const manual=useQuery<{generation?:string}>('/api/status').data?.generation==='disconnected';
+  async function handoff(){
+    if(await flushAll())show('manual');
+  }
   const close=()=>{display(undefined);show('');};
   async function review() {
     check(true);
@@ -189,6 +192,7 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
       {!open&&<button className={'v-link'+(changed?' changed':'')} title={t(spec.mode+'关联')} aria-label={t('{shot} 关联', { shot: tParts(spec.label) })} onClick={()=>show('links')}>
         <Icon name={spec.mode==='独立'?'unlink':spec.mode==='指定'?'pin':'link'} size={18}/>{related.length||t(spec.mode)}</button>}
       <MoreButton label={t('{shot} 更多', { shot: tParts(spec.label) })} items={()=>[
+        {label:'手动交接',icon:'download',fn:handoff},
         {label:'分镜改名',icon:'edit',fn:()=>show('name')},
         ...(!open ? [
         {label:'镜头参数',icon:'edit',fn:()=>{toggle();expand(true);}},
@@ -235,26 +239,27 @@ function ShotCard({row,all,takes,details,open,toggle,move,send,preview,boards}:C
       {open?<><Select bare label={t('{shot} 类型', { shot: tParts(spec.label) })} value={spec.video?'视频':'图片'} options={['视频','图片']} onChange={x=>change({video:x==='视频'})}/>
       <GenerationChoice label={t('{shot} 画幅', { shot: tParts(spec.label) })} options={aspects} value={spec.aspect} onChange={aspect=>change({aspect})}/>
       {spec.video&&<button className="v-time" aria-label={t('{shot} 本次目标时长', { shot: tParts(spec.label) })} title={t('本次目标时长')} onClick={()=>show('duration')}>
-        {longVideo?t('长视频'):prefs.target!=null?(prefs.target?tn('{n} 秒',Number(prefs.target)):t('自动')):<Icon name="timer" size={17}/>}</button>}</>:<button className="v-summary" onClick={toggle}>
+        {prefs.target!=null?(prefs.target?tn('{n} 秒',Number(prefs.target)):t('自动')):<Icon name="timer" size={17}/>}</button>}</>:<button className="v-summary" onClick={toggle}>
         {t(spec.video?'视频':'图片')} · {spec.aspect}{spec.video&&prefs.target!=null?' · '+(prefs.target?tn('{n} 秒',Number(prefs.target)):t('自动')):''}
       </button>}
-      <button className={'btn '+(open?'primary':'line')} data-agent-action={open?'shotGenerate':undefined} data-reason={pending?'running':''} disabled={pending} onClick={review}>
+      {manual&&<button className="btn line" onClick={handoff}>{t('手动交接')}</button>}
+      {(!manual||!inSpace())&&<button className={'btn '+(open?'primary':'line')} data-agent-action={open?'shotGenerate':undefined} data-reason={pending?'running':''} disabled={pending} onClick={review}>
         {pending?<span className="spinner" aria-hidden="true"/>:<Icon name={failed?'refresh':'ai'} size={17}/>}
-        {t(pending?history.find(x=>x.status==='running')?.stage||'生成中':failed?'重试':spec.video?'生成视频':'生成图片')}</button>
+        {t(pending?history.find(x=>x.status==='running')?.stage||'生成中':failed?'重试':spec.video?'生成视频':'生成图片')}</button>}
     </div>
     {((validation&&warning)||failed)&&<div className="v-alert" role="alert">{t(warning||'生成失败，请核对后重试')}</div>}
     {panel==='links'&&<Links s={s} all={all} takes={takes} close={close} save={studio=>{display(undefined);patch({studio});}}/>}
     {panel==='name'&&<ShotRename shot={s} label={spec.label} close={close}/>}
+    {panel==='manual'&&<ManualTake shot={s} input={spec} versions={versions} close={close} done={close}/>}
     {(panel==='analyzing'||panel==='analysis-failed')&&<Dialog title={t('智能关联')} close={close}>
       <section>{panel==='analyzing'?<div role="status">{t('正在分析项目')}</div>:<div role="alert">{t('分析失败，请重试或指定关联')}</div>}</section>
       <footer><button className="btn" onClick={close}>{t('取消')}</button>
         {panel==='analysis-failed'&&<button className="btn primary" onClick={()=>show('links')}>{t('关联')}</button>}</footer>
     </Dialog>}
-    {panel==='review'&&<Review analysisRevision={smart?analysis?.revision:undefined} boards={send?undefined:boards} longVideo={longVideo} input={spec} shot={s.id} close={close}/>}
+    {panel==='review'&&<Review analysisRevision={smart?analysis?.revision:undefined} boards={send?undefined:boards} input={spec} shot={s.id} close={close}/>}
     {(panel==='versions'||panel==='latest')&&<Versions items={versions} target={s} newest={panel==='latest'} close={close}/>}
     {panel==='duration'&&<Dialog title={tParts(spec.label)+' · '+t('目标时长（秒）')} close={close}>
       <section><VideoDuration label={t('本次目标时长')} value={spec.seconds} onChange={seconds=>change({target:seconds==null?'':String(seconds)})}/>
-      <LongSwitch seconds={spec.seconds} enabled={longVideo} change={autoLongVideo=>change({autoLongVideo})}/>
       {warning&&<div role="alert">{warning}</div>}</section>
       <footer><button className="btn" onClick={()=>change({target:undefined})}>{t('跟随分镜')}</button><button className="btn primary" disabled={!!warning&&!!spec.prompt} onClick={close}>{t('完成')}</button></footer>
     </Dialog>}
@@ -265,7 +270,9 @@ export function Studio(props:Props) {
   const {project:p,scenes}=props;
   const {query}=useRoute();
   const scene=query.get('scene')||'';
-  const {data}=useQuery<Shot[]>(q('shots',{project_id:p.id}));
+  const shotKey=q('shots',{project_id:p.id});
+  const {data,error,loading}=useQuery<Shot[]>(shotKey);
+  const [adding,setAdding]=useState(false);
   const {data:boards=[]}=useQuery<Canvas[]>(q('canvases',{project_id:p.id}));
   const takes=useTakes();
   const all=[...(data||[])].sort((a,b)=>a.sort-b.sort);
@@ -294,9 +301,13 @@ export function Studio(props:Props) {
     }};
   }
   async function add() {
-    if(!await flushAll())return;
-    const s=await run(db.create('shots',{project_id:p.id,outline_id:scene||null,sort:(all.at(-1)?.sort??0)+1,duration:3}));
-    if(s){select(s.id);setQuery({at:s.id});}
+    if(adding||!data||error||loading)return;
+    setAdding(true);
+    try {
+      if(!await flushAll())return;
+      const s=await run(db.create('shots',{project_id:p.id,outline_id:scene||null,sort:(all.at(-1)?.sort??0)+1,duration:4}));
+      if(s){select(s.id);setQuery({at:s.id});}
+    } finally { setAdding(false); }
   }
   return <>
     <div className="v-tools">
@@ -305,14 +316,15 @@ export function Studio(props:Props) {
       <span className="sub">{tn('{n} 镜', rows.length)} · {tn('{n} 秒', Number(rows.reduce((n,x)=>n+(x.duration||0),0).toFixed(2)))}</span>
       <div className="grow"/>
       <TemplateButton projectId={p.id} scene={scene || undefined} compact />
-      <button className="btn line" onClick={add}><Icon name="plus" size={17}/>{t('加一镜')}</button>
+      {error&&<button className="btn line" onClick={()=>invalidate(shotKey)}>{t('分镜读取失败，重试')}</button>}
+      <button className="btn line" disabled={adding||!data||!!error||loading} onClick={add}><Icon name="plus" size={17}/>{t('加一镜')}</button>
     </div>
     <div className="v-grid">{rows.map((row,i)=><ShotCard key={row.id} {...props} row={row} all={all} takes={takes} open={current===row.id}
       toggle={()=>select(current===row.id?'-':row.id)} boards={boards} {...groupProps(row)} move={async d=>{
         const other=rows[i+d]; if(!other||!await flushAll())return;
         await run(db.reorder('shots',[{id:row.id,sort:other.sort},{id:other.id,sort:row.sort}]));
       }}/>)}</div>
-    {data&&!rows.length&&<div className="empty">{t('本场还没有分镜')}</div>}
+    {data&&!error&&!rows.length&&<div className="empty">{t('本场还没有分镜')}</div>}
 
   </>;
 }

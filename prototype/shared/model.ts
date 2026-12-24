@@ -1,32 +1,7 @@
-// 共享数据模型：前后端同用。后端据此生成 SQLite 表；前端据此做类型。
+// 前后端共用行类型。服务端按 install/records.mjs 的列定义建表。
 export type ColType = 'text' | 'int' | 'real' | 'json' | 'bool';
 
-/** 每张表都隐含 id / created_at / updated_at / deleted_at（软删除，可撤销）。 */
-export const TABLES = {
-  idea_categories: { name: 'text', color: 'text', sort: 'real' },
-  ideas: { text: 'text', title: 'text', category: 'text', status: 'text', pinned: 'bool', tags: 'json', images: 'json', audio: 'text', scope_project_id: 'text' },
-  idea_links: { a_id: 'text', b_id: 'text' },
-  project_ideas: { project_id: 'text', idea_id: 'text', note: 'text' },
-  series: { title: 'text', logline: 'text' },
-  projects: { direction: 'json', series_id: 'text', title: 'text', type: 'text', stage: 'text', cover: 'text', overview: 'json', story: 'text', source_idea_id: 'text', last_opened_at: 'int', resume: 'json' },
-  story_versions: { project_id: 'text', story: 'text' },
-  outline_nodes: { project_id: 'text', sort: 'real', title: 'text', location: 'text', characters: 'text', event: 'text', emotion: 'text', function: 'text', duration: 'real', idea_ids: 'json', collapsed: 'bool' },
-  script_elements: { project_id: 'text', outline_id: 'text', sort: 'real', kind: 'text', text: 'text' },
-  shots: { title: 'text', canvas_group: 'json', studio: 'json', chosen: 'text', project_id: 'text', sort: 'real', duration: 'real', visual: 'text', shot_size: 'text', camera_move: 'text', action: 'text', dialogue: 'text', sound: 'text', music: 'text', transition: 'text', ai_prompt: 'text', note: 'text', sound_asset_ids: 'json', outline_id: 'text', review_token: 'text' },
-  bible_entries: { owner_type: 'text', owner_id: 'text', section: 'text', title: 'text', body: 'text', images: 'json' },
-  assets: { kind: 'text', title: 'text', body: 'text', tags: 'json', files: 'json' },
-  canvases: { title: 'text', project_id: 'text', viewport: 'json' },
-  canvas_nodes: { canvas_id: 'text', type: 'text', x: 'real', y: 'real', w: 'real', h: 'real', title: 'text', data: 'json', origin_key: 'text', source_snapshot: 'json' },
-  canvas_edges: { canvas_id: 'text', from_id: 'text', to_id: 'text', kind: 'text', ord: 'int', reference: 'json' },
-  gen_tasks: { canvas_id: 'text', node_id: 'text', mode: 'text', status: 'text', input: 'json', error: 'text', attempts: 'int', provider: 'text', result_node_ids: 'json' },
-  takes: { from_shot: 'bool', shot_id: 'text', node_id: 'text', chat_id: 'text', canvas_id: 'text', output_id: 'text', file: 'text', poster: 'text', spec: 'json', status: 'text', options: 'json', stage: 'text', delivery: 'json', actual_seconds: 'real', expected: 'json', checkpoint: 'json' },
-  files: { name: 'text', mime: 'text', size: 'int', path: 'text', sha256: 'text' },
-  // 侧栏 Muse 对话：对话不按画布分开；消息里的引用是发送时的快照
-  conversations: { title: 'text', mode: 'text' },
-  messages: { memory: 'json', context: 'json', conversation_id: 'text', role: 'text', text: 'text', refs: 'json', status: 'text', stage: 'text', task_id: 'text', request_id: 'text', reply_to: 'text', reply: 'json', applied: 'json', error: 'text' },
-} as const satisfies Record<string, Record<string, ColType>>;
-
-export type TableName = keyof typeof TABLES;
+export type TableName = keyof RowMap;
 
 interface Base { id: string; created_at: number; updated_at: number; deleted_at: number | null }
 
@@ -96,7 +71,7 @@ export type ChatMode = 'chat' | 'long-take' | 'director';
 /** 回复里的生成提议：只是提议，确认卡确认后才派发。refs 是用户那条消息里引用的序号，只取有图片的 */
 export interface ChatProposal {
   prompt: string; seconds: number | null; aspect: string; refs: number[];
-  /** 服务端按时长估算的段数（自动时长为 null）与是否走智能长视频 */
+  /** 保留旧分段提议。新提议恒为单次生成 */
   segments: number | null; long: boolean;
   state?: 'cancelled';
 }

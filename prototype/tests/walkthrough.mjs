@@ -476,7 +476,7 @@ for(const width of [1440,390]){
     await card.waitFor();
   });
 
-  test('W5 智能长视频确认 '+width,async t=>{
+  test('W5 单次视频确认 '+width,async t=>{
     const takes=(await api('t/takes')).length;
     const p=await page(t,width,'/projects/train/script?mode=shots&scene=platform');
     const card=p.locator('[data-row=shot2]'),dialog=p.locator('dialog.v-dialog');
@@ -484,12 +484,11 @@ for(const width of [1440,390]){
     await btn(card,'镜 03').click();
     await btn(card,'镜 03 本次目标时长').click();
     await dialog.getByLabel('本次目标时长').fill('25');
-    assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await toggle.count(),0);
     await btn(dialog,'完成').click();
     await btn(card,'生成视频').click();
-    assert.ok(await btn(dialog,'确认生成').isDisabled());
-    assert.equal(await dialog.locator('input[type=radio]:checked').count(),0);
-    await dialog.getByRole('radio',{name:'一镜到底'}).check();
+    await dialog.getByText(/≤ 1 次视频/).waitFor();
+    assert.equal(await dialog.getByRole('radio').count(),0);
     assert.ok(await btn(dialog,'确认生成').isEnabled());
     await btn(dialog,'关闭').click();
     await dialog.waitFor({state:'hidden'});

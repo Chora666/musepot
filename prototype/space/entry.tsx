@@ -1,31 +1,86 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { revision } from '../../version.json';
 import { mountProgress } from '../install/view.mjs';
-import type { Encode, Invoke } from './bridge';
+import { readOnceMore, type Encode, type Invoke } from './bridge';
 
 export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
-  // Loading the workspace also migrates drafts. Defer the whole module until delivery.
+  // Never rebind a trial document to production, even after delivery in another tab.
   const Workspace = lazy(async () => {
     const { createWorkspace } = await import('./workspace');
     return { default: createWorkspace(invoke, encode) };
   });
-  async function read() {
-    const { result } = await invoke({payload:JSON.stringify({op:'installation',version:revision})});
-    const { status, data } = JSON.parse(result);
-    if (status !== 200 || data?.version !== revision) throw Error('Installation status unavailable');
-    return data;
-  }
+  let session: {personal:boolean;hash:string;build:string;component:typeof Workspace} | undefined;
   return function MusePotSpace() {
     const host = useRef<HTMLDivElement>(null);
     const [ready, setReady] = useState(false);
+    const [trial, setTrial] = useState<typeof Workspace | null>(null);
+    const [banner, setBanner] = useState('');
+    const [back, setBack] = useState('');
     useEffect(() => {
-      if (ready) return;
+      if (ready || trial) return;
       const element = host.current!;
       const root = element.shadowRoot ?? element.attachShadow({mode:'open'});
       root.innerHTML = markup;
-      return mountProgress(root, read, () => setReady(true));
-    }, [ready]);
+      let build = session?.build;
+      let synchronized = false;
+      async function read(signal: AbortSignal) {
+        const { result } = await readOnceMore(()=>invoke({payload:JSON.stringify({op:'installation',version:revision})}),signal);
+        signal.throwIfAborted();
+        const { status, data } = JSON.parse(result);
+        const empty = status === 503 && data?.phase === 'awaitingSync' && data.entryReady === false && !synchronized;
+        if ((!empty && (status !== 200 || data?.phase === 'awaitingSync')) ||
+            data?.version !== revision || typeof data.build !== 'string' || !/^mp-[a-f0-9]{64}$/.test(data.build) ||
+            (build && data.build !== build)) throw Error('Installation status unavailable');
+        build = data.build;
+        if (!empty) synchronized = true;
+        return data;
+      }
+      async function startCheck() {
+        if (!build || synchronized) throw Error('Check unavailable');
+        const { result } = await invoke({payload:JSON.stringify({
+          op:'ownerCheck',version:revision,build,confirm:'save-owner-check'
+        })});
+        if (JSON.parse(result).status !== 201) throw Error('Check not confirmed');
+      }
+      async function record(checkedAt:number, previous:string|null) {
+        if (!build || !synchronized) throw Error('Record unavailable');
+        const { result } = await invoke({payload:JSON.stringify({
+          op:'ownerInstall',version:revision,build,checkedAt,previous,
+          confirm:previous===null?'initialize-ledger':'confirm-readback'
+        })});
+        if (JSON.parse(result).status !== 201) throw Error('Write not confirmed');
+      }
+      const workspaceCall=(hash:string,mode:string,personal:boolean,request?:unknown) => {
+        if(!build || !synchronized) throw Error('Trial unavailable');
+        return invoke({payload:JSON.stringify({op:personal?'ownerPrivate':'ownerTrial',version:revision,build,hash,mode,request})});
+      };
+      return mountProgress(root, read, () => session ? false : setReady(true), startCheck, record, {
+        async call(hash:string,mode:string,personal=false) {
+          const {result}=await workspaceCall(hash,mode,personal);
+          const reply=JSON.parse(result);
+          if(reply.status!==(mode==='status'?200:201))throw Error('Trial not confirmed');
+          return reply.data;
+        },
+        enter(hash:string,label:string,returnText:string,personal=false) {
+          setBanner(label);
+          setBack(returnText);
+          if(!build || (session && (session.personal!==personal || session.hash!==hash || session.build!==build))) throw Error('Reopen space');
+          session ??= {personal,hash,build,component:lazy(async()=>{
+            const {createWorkspace}=await import('./workspace');
+            return {default:createWorkspace(({payload})=>workspaceCall(hash,'rpc',personal,JSON.parse(payload)),encode)};
+          })};
+          setTrial(session.component);
+        }
+      });
+    }, [ready,trial]);
+    if (trial) {
+      const Trial = trial;
+      return <div key="trial" className="mp-trial">
+        <aside><span>{banner}</span><button type="button" onClick={()=>setTrial(null)}>{back}</button></aside>
+        <Suspense fallback={null}><Trial /></Suspense>
+      </div>;
+    }
     return ready ? <Suspense fallback={null}><Workspace /></Suspense> :
-      <div hidden ref={host} />;
+      <div key="installer" hidden ref={host} />;
   };
 }

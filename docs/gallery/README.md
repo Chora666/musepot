@@ -136,6 +136,8 @@ Captured in the local prototype with simulated services and mobile browser emula
 
 ## 07 Multi-segment video
 
+> Archived interface. See the [current video workflow](../video2-upgrade.md) for single clips and extensions.
+
 [![From a timeline to one clip](../showcase/en-video.gif)](../showcase/en-video.gif)
 
 | Automatic duration | Set a 20-second duration |

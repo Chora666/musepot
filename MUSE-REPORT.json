@@ -1,13 +1,15 @@
 {
-  "version": "1.0.22",
+  "version": "1.0.23",
+  "bootstrap": null,
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "4fb4cd4dbadfa831470d55ae746eb6532c79aef4b6c64e19b1da5afc5b12eae2",
+    "digest": "65cb51cee7b9ea81d3ba4ba90d5e20675df3b3485a0e7175dda835e4e914b467",
     "received": false,
     "verified": false,
+    "ownerPage": null,
     "blocked": ""
   },
   "backend": {
@@ -1377,7 +1379,7 @@
     {
       "id": "MP-054",
       "step": "3.2",
-      "name": "智能长视频开关",
+      "name": "按服务时长确认",
       "checks": [
         "F7",
         "LV20",
@@ -1391,7 +1393,7 @@
     {
       "id": "MP-055",
       "step": "3.2",
-      "name": "确认时单选制作模式",
+      "name": "按镜头确认",
       "checks": [
         "F7",
         "LV2",
@@ -1407,8 +1409,9 @@
     {
       "id": "MP-056",
       "step": "3.2",
-      "name": "自动规划成片时长",
+      "name": "自动时长建议",
       "checks": [
+        "F7",
         "LV20",
         "desktop/long-auto.png",
         "mobile/long-auto.png"
@@ -1420,7 +1423,7 @@
     {
       "id": "MP-057",
       "step": "3.3",
-      "name": "分段规划与后台委托",
+      "name": "视频续写",
       "checks": [
         "LV3",
         "LV4",
@@ -1435,7 +1438,7 @@
     {
       "id": "MP-080",
       "step": "3.3",
-      "name": "长视频质检档位与续拍判断",
+      "name": "续写能力与前片核验",
       "checks": [
         "I1",
         "LV1",
@@ -1448,8 +1451,9 @@
     {
       "id": "MP-058",
       "step": "3.3",
-      "name": "一镜到底续段",
+      "name": "从前片续写",
       "checks": [
+        "T16",
         "LV12",
         "LV13",
         "LV16",
@@ -1463,8 +1467,9 @@
     {
       "id": "MP-059",
       "step": "3.3",
-      "name": "接缝修复与正常速度审片",
+      "name": "接缝预览与版本回退",
       "checks": [
+        "T16",
         "LV14",
         "LV15",
         "LV17",
@@ -1478,14 +1483,15 @@
     {
       "id": "MP-060",
       "step": "3.3",
-      "name": "智能导演与人物连续性",
+      "name": "智能导演逐镜规划",
       "checks": [
+        "T18",
         "LV5",
         "LV7",
         "LV8",
         "LV9",
-        "desktop/long-director.png",
-        "mobile/long-director.png"
+        "desktop/muse-gen.png",
+        "mobile/muse-gen.png"
       ],
       "implementation": "",
       "readback": "",
@@ -1494,8 +1500,9 @@
     {
       "id": "MP-061",
       "step": "3.3",
-      "name": "导演动作因果与物体轨迹",
+      "name": "导演动作与接点复核",
       "checks": [
+        "T16",
         "LV10",
         "LV11"
       ],
@@ -1506,7 +1513,7 @@
     {
       "id": "MP-062",
       "step": "3.3",
-      "name": "长片成品交付",
+      "name": "续写组合版回看",
       "checks": [
         "LV6",
         "T16"
@@ -1670,6 +1677,18 @@
         "mobile/still-cut.png",
         "en/desktop/still-cut.png",
         "en/mobile/still-cut.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-093",
+      "step": "3.3",
+      "name": "手动交接与导回",
+      "checks": [
+        "F6",
+        "F14"
       ],
       "implementation": "",
       "readback": "",
@@ -1914,7 +1933,12 @@
       "reviewVerified": false,
       "mediaVerified": false,
       "writebackVerified": false,
+      "originalVerified": false,
+      "joinVerified": false,
+      "dispatchCount": null,
       "segments": null,
+      "sourceFrames": null,
+      "addedSeconds": null,
       "targetFrames": null,
       "actualFrames": null
     },

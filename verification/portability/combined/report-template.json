@@ -1,0 +1,40 @@
+{
+  "version": "1.0.23",
+  "environment": null,
+  "manifestSha256": null,
+  "sdkVersion": null,
+  "sdkTypecheck": null,
+  "buildAlias": null,
+  "scopeDigest": null,
+  "entryReady": null,
+  "dispatchCount": null,
+  "audit": null,
+  "owner": null,
+  "backend": [],
+  "media": [],
+  "accessRevoked": null,
+  "durableRecheck": null,
+  "generatedModel": null,
+  "quotaAttribution": null,
+  "trustedHostCallback": null,
+  "evidence": {
+    "inventory": null,
+    "identity": null,
+    "build": null,
+    "transactions": null,
+    "dbReopens": null,
+    "blobIsolation": null,
+    "blobReopen": null,
+    "dispatch": null,
+    "revocation": null
+  },
+  "blocked": [],
+  "untested": [
+    "real generation",
+    "model version",
+    "quota and billing",
+    "delegation and task recovery",
+    "trusted callback",
+    "production writeback"
+  ]
+}

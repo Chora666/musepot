@@ -42,14 +42,18 @@ test('staged server modules import independently and capture rejects edited sour
   const cli=(...args)=>execFileSync(process.execPath,['tools/space-source.mjs',...args],{stdio:'pipe'});
   cli('stage',dir);
   const manifest=JSON.parse(readFileSync(join(dir,'manifest.json')));
-  assert.deepEqual(manifest.server.map(f=>f.path),['progress.mjs','sync.mjs','services.mjs']);
+  assert.deepEqual(manifest.server.map(f=>f.path),['progress.mjs','sync.mjs','services.mjs','records.mjs','uploads.mjs','business.mjs']);
   assert.deepEqual(JSON.parse(cli('capture-server',dir)),manifest.server);
   for(const {path} of manifest.server){
     assert.ok(!manifest.files.some(f=>f.path.endsWith('/'+path)));
     await import(pathToFileURL(join(dir,path)).href);
   }
-  writeFileSync(join(dir,'services.mjs'),'');
-  assert.throws(()=>cli('capture-server',dir),/services.mjs/);
+  for(const {path} of manifest.server){
+    const file=join(dir,path),bytes=readFileSync(file);
+    writeFileSync(file,'');
+    assert.throws(()=>cli('capture-server',dir),error=>error.message.includes(path));
+    writeFileSync(file,bytes);
+  }
 });
 
 test('same-session writes serialize and stale or missing revisions cannot advance the client',async()=>{

@@ -1,5 +1,5 @@
 // 画布：一键上画布 + 生成任务派发 / 回调 / 重试
-import { clipError, durationError, longFor } from '../shared/longVideo.ts';
+import { clipError } from '../shared/longVideo.ts';
 import { aspects, generationAspect, modelPrompt, shotSpec } from '../shared/studio.ts';
 import { isMediaCard, invalidInputs, remapMentions, withMentions } from '../shared/canvasInputs.ts';
 import { resolveInputs, checkFiles } from './inputs.ts';
@@ -137,12 +137,12 @@ function buildInput(node: CanvasNode): GenInput {
   return {mode,params,userPrompt,prompt:withMentions(userPrompt,refs),references,whitebox};
 }
 
-function validate(input: GenInput, longVideo=false): string | null {
+function validate(input: GenInput): string | null {
   const duration = input.params.duration;
   if (input.params.aspect!==undefined&&!aspects.includes(input.params.aspect)) return '画幅不可用';
   if (input.mode==='first_last'||input.references.some(r=>r.role!=='ref')) return '请使用普通参考';
   if (outType(input.mode)==='video') {
-    const error=(longVideo?durationError:clipError)(duration);
+    const error=clipError(duration);
     if(error)return error;
   }
   const imgs = input.references.filter((r) => r.url && (r.type === 'image' || r.type === 'video'));
@@ -165,7 +165,7 @@ function readyNode(nodeId: string) {
 export function previewTask(nodeId: string) {
   const node = readyNode(nodeId);
   const input = buildInput(node);
-  const error = validate(input,longFor(input.params.duration,node.data.autoLongVideo));
+  const error = validate(input);
   if (error) throw Object.assign(new Error(error), { status: 400 });
   return input;
 }

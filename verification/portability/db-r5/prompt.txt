@@ -1,0 +1,12 @@
+沿用当前 Muse 账号和私人对话，只离线复测附件 {zip}。原探针保持暂停。
+ZIP 应为 {size} 字节，SHA-256 为
+{sha}
+
+1. 核对整包长度、摘要与路径安全。解压到全新临时目录，确认 9 个普通文件，按 SHA256SUMS 校验其余 8 个文件。校验不符即停止。
+2. 原样分别运行以下命令，预期 38 项和 1 项通过、0 跳过。第二项真实等待约 120 秒，超时记中断。
+node --experimental-sqlite --test verify.test.mjs
+node --experimental-sqlite --test elapsed.test.mjs
+3. 在另一个临时目录沿用上轮已有的真实 SDK、Drizzle、React、schema 和客户端 API 生成方式，分别严格核型服务端和客户端。核对 Viewer 的 TS2339、proof、startContext、expectedRun 和 Web Crypto 类型。禁止用模拟声明、旧 API 或放宽类型替代。缺依赖记未测。
+4. 一次回传 Node、SDK、TypeScript 版本、两组测试及核型的命令、脱敏输出、退出码。核对私钥是否仅留页面内存、RPC 有无旧 token、错签或重放能否重复写、旧页面能否误关新运行。区分离线结果和宿主未知项。
+
+不改原件、不填 target.ts、不联网安装、不打开或改动任何空间、不构建部署、不调用宿主动作、不迁移或写宿主存储、不发卡、分享或交付。不启动或关闭原探针，不让我点击。完成后停止。

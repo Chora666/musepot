@@ -6,18 +6,18 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.22</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.23</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
 
-Write a scene, plan the shots and cut a film with Muse in your private workspace. No external API keys or per-model setup required.
+Write a scene, plan the shots and cut a film with Muse in your private workspace. The default installation needs no external API key. The optional [Video 2 server adapter](docs/generation-api.md) is off by default and requires separate API access and billing.
 
-**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Download the full handoff ZIP](https://github.com/Chora666/musepot/releases/download/v1.0.22/MusePot-v1.0.22.zip)
+**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Download the full handoff ZIP](https://github.com/Chora666/musepot/releases/download/v1.0.23/MusePot-v1.0.23.zip)
 
 - [Storyboard and canvas](#storyboard-and-canvas) · Carry the raincoat and lighting from one shot to the next.
 - [Agent on the canvas](#agent-on-the-canvas) · Pick a suggestion and Muse connects it to the source.
-- [Multi-segment video](#multi-segment-video) · Approve a sequence once and get one finished clip.
+- [Video generation and extension](#video-generation-and-extension) · Generate one shot or extend a clip you want to keep.
 - [Smart editing](#smart-editing) · Describe a cut in plain language and keep every version.
 
 **[Project home](docs/gallery/en/project-home.png)** puts Canvas and Shots on the first row, with Writing and Materials below. The project tabs follow the same order.
@@ -56,15 +56,13 @@ Select the platform still and press `M` to ask Muse. Like the idea of filming a 
 
 Use the [canvas navigator](docs/showcase/en-navigator.png) at the top right to see your current view. Click the map or drag the frame to move. Tap the percentage to reset zoom to 100%. On phones the map starts [collapsed](docs/showcase/en-m-navigator.png) and closes after you move.
 
-### Multi-segment video
+### Video generation and extension
 
 > Make this a 20-second shot.
 
-Muse proposes three segments for this shot. Check the timeline and estimated usage before you confirm. **One-take** follows Xiaoyu as she looks up in one continuous movement. **AI director** can cut from the ticket to her face, then across the tracks. Both deliver a single video.
+With a compatible provider, make a 20-second clip in one request. Use a prompt for an uninterrupted tracking shot. Choose **AI director** in chat to plan individual shots and generate only the one you need.
 
-![Review a 20-second timeline with three segments, select AI director and receive a single clip in chat](docs/showcase/en-video.gif)
-
-**Auto** starts with Smart Long Video on. You can turn it off. A fixed duration of up to 10 seconds uses standard generation. Longer durations enable Smart Long Video automatically, up to 30 seconds.
+Open a video version and choose **Extend** to add footage. Confirm the extra seconds, preview the join and choose which version to use. Availability depends on your workspace. The separate Meta Model API stays off by default.
 
 ### Smart editing
 
@@ -85,6 +83,12 @@ Connect images and videos to an **Edit node**. A linked note can supply the brie
 - **Library** · Organize character stills, locations, props and sounds by use. Collect a favorite take from the storyboard or canvas to use in the next shot.
 
 ![Xiaoyu’s character entry and yellow raincoat stills alongside locations, props and sounds in the library](docs/showcase/en-library.png)
+
+### Make a shot with Muse chat
+
+Open the shot’s **More → Manual handoff**. Choose an image, a video or a continuation. Describe each reference and save the files in order. In a Space, confirm each download in the dialog. Copy the instructions and attach the files yourself in Muse chat. If copying is blocked, press ⌘C or Ctrl+C on the selected text, or touch and hold it on mobile. For a continuation, include the previous clip and request only the next segment.
+
+Return to the same shot, preview the result and save it as a candidate. Review it before adopting it. The original stays available. This workflow sends nothing automatically. Check the [Space file limits](docs/space-install.md#手动导回的文件限制) before making a clip.
 
 ## Continue on your phone
 
@@ -108,9 +112,27 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 ## Set up MusePot in Muse
 
-Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. Blue means passed, amber means limited and red means failed. When you see “Waiting for your confirmation”, return to the private Muse chat to respond. During the first installation, opening or refreshing the space shows progress. Choose **Reconnect** if updates stop. The studio opens automatically once handover is confirmed.
+**For personal use**, see the [quick start in Chinese](docs/private-install.md). Attach the full ZIP or all numbered ZIP parts, then paste the matching 安装提示词.txt into one private chat. Complete setup on the owner page. Keep the original space to reopen your projects. Image and video work uses manual handoff and file import.
 
-**Use the repository link or the full v1.0.22 ZIP.** If you attach the full ZIP, Muse should use it directly. The builder needs the [original frontend files and three server modules](docs/space-install.md) and must return both JSON records. First-time installation testers can copy the [test prompt in Chinese](docs/zero-history.txt), which includes the repository link and instructions for documenting permission requests.
+**For platform verification and handover**, leave private installation unconfirmed. Use release links only once the matching version is published.
+
+In a new private space, verify the build label, check the box and select **Run setup check** once. Reopen and compare the saved time. You can explicitly authorize an assistant to operate your signed-in owner page. Record who acted and the scope of consent. Stop here for a check only. If you also authorize two installation records, select **Authorize first installation record**, copy receipt 1, then confirm the readback. Copy receipt 2, close and reopen the space and copy again. Return all three receipts in the original private chat. If copying is blocked, copy the selected text manually. Progress stays at 0% and the studio remains closed. After an interruption, refresh to read the result without resubmitting.
+
+For a new v1.0.23 space, check all three receipts, choose **Set up private workspace**, read the terms, check the box and select **Confirm private installation**. Reopen the same space and select **Open private workspace** to continue your projects. This owner-only choice persists without a time limit and cannot switch to platform delivery in place. Generation stays off. Platform verification is tracked separately. You may skip the trial. Seal any existing trial and reopen before installing. See the [private installation guide](docs/space-install.md#私人安装).
+
+For a short trial before choosing private installation, verify the receipts and obtain separate consent before selecting **Review private trial**. The one-time trial lasts 60 minutes. Use fictional data only. Follow the [trial checklist](docs/space-install.md#私有试用) to test Quick start, reopen and seal. Sealing is permanent. Samples stay separate from the production workspace. **Back to setup** stays on the page. If you see **Workspace ready** after an authorized handover, close and reopen the space before using it.
+
+“Waiting for the first update” means the private installation ledger has no records yet. Check the server build label with Muse in the original chat. Refreshing only reads progress.
+
+Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. Blue means passed, amber means limited and red means failed. When you see “Waiting for your confirmation”, return to the private Muse chat to respond. During the first installation, opening or refreshing the space shows progress. Choose **Reconnect** if updates stop. The studio opens automatically once handover is confirmed. The report appears after the first successful sync. If updates stop, the page labels the last synced progress. Select Reconnect to try again.
+
+**Use the repository link or the full v1.0.23 ZIP.**
+
+**If you see an execution-risk warning, return to the original private chat.** Processing the package can run untrusted code. Review the source, version, warning and proposed action. You can stop and keep your progress. Muse can resume at the paused step only with your explicit consent and platform permission. Keep the existing space and upload. See the [confirmation procedure in Chinese](docs/space-install.md#执行风险确认).
+
+The full release includes [prebuilt Hatch wiring](docs/space-install.md#hatch-安装). New v1.0.23 private installs store images and videos up to 32 MiB in chunks. Older two-table spaces keep the 192 KiB file limit. Business snapshots remain limited to 512 KiB. With verified chunk storage in both spaces, the server can transfer images and videos up to 32 MiB each. If a chunk times out, save the same file again. If the final save is unconfirmed, refresh and check the candidates first.
+
+If you attach the full ZIP, Muse should use it directly. The builder needs the [original frontend files and six server modules](docs/space-install.md) and must return both JSON records. First-time installation testers can copy the [test prompt in Chinese](docs/zero-history.txt), which includes the repository link and instructions for documenting permission requests.
 
 Send this to Muse in your main chat. Muse opens a private side chat for installation and verification. It reuses the same chat for that task. You can also start in a private side chat. If Muse cannot read the repository, [install from an attachment](#install-from-an-attachment).
 
@@ -118,11 +140,17 @@ Send this to Muse in your main chat. Muse opens a private side chat for installa
 https://github.com/chora666/musepot
 
 Open one private side chat to install MusePot. Reuse it for this task. If already in a private side chat, continue here.
-Pin tag v1.0.22. Start with MUSE.md and follow the feature map
+If you or the builder receive an execution-risk warning, pause and explain the risk, current progress and next action here.
+Resume only with my explicit consent and platform permission. Verify the same package and target first. Do not repeat a build.
+Pin tag v1.0.23. Start with MUSE.md and follow the feature map
 to build MusePot in my private space, visible only to me.
+Use the matching ZIP's hatch/ files for the UI, private actions and storage.
+Verify the originals and the installed build per docs/space-install.md. Configure only the copy of target.ts.
 Use the bundled server modules for progress sync and service routing.
+Keep the workspace locked pending independent handover approval. Exclude all test controls.
 Use samples only in an isolated copy. Wire all available writing, Agent,
-image, video, transcription, editing and long-video services during setup.
+image, video and editing services. Prioritize reference images and video generation.
+Check video extension separately. Transcription and dictation are optional.
 Follow ACCEPTANCE.md in an isolated copy. Stop before any live call, delegation or charge.
 Check read-only answers and multi-step tasks separately. Verify delegation scope and callback identity.
 Report evidence, missing connections and untested features separately.
@@ -132,11 +160,11 @@ publicly or enabling automatic updates.
 
 ### Install from an attachment
 
-1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.22, about 90 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.22/MusePot-v1.0.22.zip). If Muse has already pinned another version, use the matching ZIP on the [Releases page](https://github.com/Chora666/musepot/releases).
-2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or cannot be extracted, use the [single-file Markdown guide for v1.0.22](https://github.com/Chora666/musepot/releases/download/v1.0.22/MusePot-v1.0.22.md) for preflight only. Installation still requires the matching source files.
+1. If Muse cannot open the repository link, [download the full handoff ZIP (v1.0.23, about 90 MB)](https://github.com/Chora666/musepot/releases/download/v1.0.23/MusePot-v1.0.23.zip). If Muse has already pinned another version, use the matching ZIP on the [Releases page](https://github.com/Chora666/musepot/releases).
+2. Upload the ZIP as is in the chat where you sent the setup instructions. If the ZIP is too large or cannot be extracted, use the [single-file Markdown guide for v1.0.23](https://github.com/Chora666/musepot/releases/download/v1.0.23/MusePot-v1.0.23.md) for preflight only. Installation still requires the matching source files.
 3. Send this follow-up message to Muse.
 
-> Please install MusePot using the materials I provided. Start with MUSE.md, check the version and follow my original instructions. If setup is underway, resume from the last verified step. List any missing files or sections by name.
+> Please install MusePot using the materials I provided. If you or the builder receive an execution-risk warning, pause and explain the risk. Wait for my explicit consent and platform permission before continuing. Start with MUSE.md, check the version and follow my original instructions. If setup is underway, verify the existing space and resume at the first unfinished step. List any missing files or sections by name.
 
 The `-Backend.zip` package contains verification tools only. It cannot install the studio on its own.
 
@@ -155,6 +183,8 @@ Live generation requires a [Muse integration](docs/generation-api.md).
 ## Documentation
 
 [Build guide](MUSE.md) · [Feature map](docs/feature-map.md) · [Product spec](HANDOFF.md) · [Acceptance checklist](ACCEPTANCE.md) · [Backend verification](verification/README.md)
+
+[Muse workspace field tests](https://github.com/Chora666/musepot/blob/main/docs/muse-space-field-tests.md) · Setup results, hands-on tests and open questions (Chinese, with an English summary).
 
 <details>
 <summary>Development, maintenance and tests</summary>

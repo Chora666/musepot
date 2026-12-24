@@ -1,0 +1,9 @@
+请仅用本次附件，在当前账号首次安装 MusePot 私人工作台。我授权新建一个仅本人可见、独立存储的私有空间，不进侧栏，最多构建一次。平台可能自动展示空间卡片。不要访问旧空间、迁移数据、分享、交付、主动发卡、自动更新、申请密钥、调用生成或其他外部服务。
+
+你和构建器在任何阶段遇到 execution-risk 或提示注入警告，都要停在原步骤，说明风险、实际命中或未知、已完成操作与剩余构建次数。每次等我本人明确同意且平台允许后，核对同包同目标再继续。不得代答或预先确认。缺卷、重复、链接、越界路径、摘要不符或首个错误均停止。仅在独立空目录处理。构建结果未知时只查原回执，不重试。
+
+核对完整 ZIP 的提交号注释与 version.json 中的版本，记录实际提交号。只用附件中的 v1.0.23，按 MUSE.md 和 docs/space-install.md 的 Hatch 安装核对原件。在解压根用 Node 24 依次运行 node tools/space-host.mjs verify hatch 和 node tools/space-source.mjs stage STAGE，STAGE 必须是全新目录。只走私人安装，不执行 zero-history、正式同步或交付流程。离线模拟与平台证明分列。缺独立平台证明只阻止正式验收，不替代私人安装所需的身份、隔离及构建核对。
+
+核实全新空库及沙箱分离，迁移只建 mp_installation、mp_owner_check、mp_transfer_parts 三张空表。只装 hatch 原件，仅在工程副本 target.ts 填可信 slug 与原 tag。唯一公开动作 musepot，不部署 acceptance。项目严格核型、verify 与 measure before 通过后构建一次，再 measure after 和 signoff。回报私有打开路径、完整标签、两库三表行数、安装页和缺项，私存 profile、四份实测清点及原始签收。
+
+构建后停下。我本人在所有者页面执行自检、两笔账本及私人安装。你和构建器均不得代点、代写或开启试用。收到我按顺序发回的三份安装回执及首开、重开观察后，按安装页证据核对保存 first.json、second.json、reopen.json 和 owner-page.json，运行同版 node tools/muse-check.mjs --bootstrap EVIDENCE。缺观察就问我，不补造。核对通过后告诉我如何确认私人安装。保持 entryReady=false，私人安装与平台验收分开报告。

@@ -1,0 +1,4 @@
+CREATE TABLE mp_workbench_lab (
+  id INTEGER PRIMARY KEY CHECK(id=1), scope TEXT NOT NULL, state TEXT NOT NULL,
+  expires INTEGER NOT NULL, ledger TEXT NOT NULL, seq INTEGER NOT NULL, body TEXT NOT NULL
+);

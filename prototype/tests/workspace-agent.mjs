@@ -259,20 +259,19 @@ test('GA1 live button reasons from the editor, omit removed references',async t=
   assert.deepEqual(seen.at(-1).data.context.selected,[]);
   assert.deepEqual(seen.at(-1).data.refs,[]);
 });
-test('GA1 duration switch explains the actual disabled state',async t=>{
+test('GA1 retired duration switch never advertised',async t=>{
   const p=await open(t,false,'/canvas/'+canvas.id+'?focus='+b.id);
   await p.locator('[data-node="'+b.id+'"]').click({position:{x:50,y:45}});
   const duration=p.locator('.node-composer input.duration');
   respond=()=>({text:'已读取时长'});
   let n=0;
-  for(const [seconds,reason] of [['10','fixed_short'],['20','fixed_long'],['','']]){
+  for(const seconds of ['10','20','']){
     await duration.fill(seconds);
     await duration.blur();
     await say(p,'为什么智能长视频不能点？');
     await p.locator('.muse-tx').nth(n++).waitFor();
     const button=seen.at(-1).data.context.buttons.find(b=>b.key==='longVideo');
-    assert.equal(button.reason,reason);
-    assert.equal(button.enabled,!reason);
+    assert.equal(button,undefined);
   }
 });
 test('GA1 page changes, agent input excludes unrelated pages and library items',async t=>{

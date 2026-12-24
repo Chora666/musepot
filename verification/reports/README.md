@@ -1,5 +1,9 @@
 # 后台回执协议 · 1.0.19
 
+MP-070 核对动作参数。带 `probeChallenge` 的 begin、putChunk、commit、read、export、audit 仅测试路由与缺证拒绝。即使六项均返回应用状态 412，也不得登记为可执行职责。保留宿主原始 schema，应用请求和结果摘要单列，缺独立平台记录时禁止正式写入。
+
+准备好同一轮计划和 receipts 下的 platform.json、guard.json 后，先运行 `python3 verification/scripts/sidechat.py readiness 计划.json receipts` 列出缺口。缺证保留 null。诊断只读且不能替代 preflight，授权、日志和平台来源仍需独立核查。各独立事件的 log 必须指向不同的调用记录，同一日志文件须细分到不同记录别名。
+
 文件均在本轮私有 receipts/ 内。执行电脑保留原始脱敏 JSON 和动作日志。禁止写入真实作品、账号、链接、路径、密钥或平台内部标识。所有摘要均用小写十六进制 SHA-256。只读平台资料来自宿主实际清单。空间业务结果须由真实动作产生。若平台不返回完整元信息，可由执行电脑在保存时加上已核实的运行标识和日志引用，保留原始来源，禁止改动业务结果。
 
 ## 共同字段
@@ -56,7 +60,7 @@ id 为 B01 或 B07。按解码字节计算摘要，片长与导入相同，末�
 | B08 | beforeSuccess 迟到回执后的结果数，results 该任务的结果节点数，edges 对应输出边数，status 规范为 succeeded 或 failed，original 最终结果原件 SHA-256 |
 | B09 | afterDisconnect 首次查询断网后版本状态，queries 实际原任务查询次数，sameTask 是否始终查询同一 ID，versionsAdded 相对放入预置任务前的版本增量，status 最终版本状态，original 原件 SHA-256。使用 running、done、failed |
 | B10 | templateAccepted 按 edit.templates 逐项读回单选校验，六个有效字符串通过，未知值、数组拒绝。只核对输入，完整规则组合另验 F10。frames 为半开区间 end 减 start 再扣与下一段重叠的总帧数，按整数帧核算。rejected 依次为首段 end 改为 25、只留第二段而仍要求两源且目标改为 24 帧、原单目标改为 45 帧的拒绝结果。stillFrames 用 stillCuts 的两张图按序静态粗剪 2 秒，stillRejected 依次测试倒序、首图 overlap 改为 1 且次图 end 改为 31，净帧仍为 48 也要拒绝 |
-| B11 | eligible 为 seconds 数组每项能否开启智能长视频的布尔值。本项只核时长门槛，自动规划与固定时长委托另验 LV20 |
+| B11 | eligible 为 seconds 数组每项能否单次提交 Video 2 的布尔值。null 先建议 10 秒，核对 4–30 整秒。服务可用性和授权另验 |
 | B12 | ready 为有效双语模板总数，revision 为选中版本。previewOnly 表示预览和取消后均无写入。added 依次为剧本行、镜头、节点增量。matched 核对采纳的原文和画面，seconds 回读镜头时长 |
 | B13 | imageMatches 比对读出的图片与 A 原始文件。rejected 依次为旧版本、无读图能力、引用镜 01 错件的拒绝结果 |
 | B14 | isolated 核对 A 不变。stored 为 B 回读的题材与风格 ID。stages 依次核对剧本只取叙事和调度、分镜只取视觉和运镜声音。automatic 为清空偏好后 CT-012 推荐风格，不写回 |

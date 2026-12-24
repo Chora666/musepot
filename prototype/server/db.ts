@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { isEditTemplate } from '../shared/editing.ts';
-import { TABLES, type TableName, type RowMap, type ColType } from '../shared/model.ts';
+import { TABLES, DEFAULTS as defaults } from '../install/records.mjs';
+import { type TableName, type RowMap, type ColType } from '../shared/model.ts';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data');
 export const FILES_DIR = path.join(DATA_DIR, 'files');
@@ -31,21 +32,7 @@ for (const [name, cols] of Object.entries(TABLES)) {
 db.exec('CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files(sha256)');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_node_origin ON canvas_nodes(canvas_id, origin_key) WHERE origin_key IS NOT NULL AND deleted_at IS NULL');
 
-const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
-  ideas: { text: '', category: '其他', status: '未整理', pinned: false, tags: [], images: [] },
-  projects: { title: '未命名项目', type: '其他', stage: '概念', overview: {}, story: '' },
-  outline_nodes: { title: '', location: '', characters: '', event: '', emotion: '', function: '', idea_ids: [], collapsed: false },
-  script_elements: { kind: 'action', text: '' },
-  shots: { visual: '', shot_size: '', camera_move: '', action: '', dialogue: '', sound: '', music: '', transition: '', ai_prompt: '', note: '', sound_asset_ids: [] },
-  bible_entries: { title: '', body: '', images: [] },
-  assets: { title: '', body: '', tags: [], files: [] },
-  canvases: { title: '未命名画布' },
-  canvas_nodes: { title: '', data: {}, w: 260, h: 180 },
-  canvas_edges: { kind: 'ref', ord: 0 },
-  gen_tasks: { status: 'queued', attempts: 0, result_node_ids: [] },
-  conversations: { title: '新对话', mode: null },
-  messages: { text: '', refs: [], status: 'pending', applied: {} },
-};
+const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = defaults;
 
 export const isTable = (t: string): t is TableName => Object.hasOwn(TABLES, t);
 

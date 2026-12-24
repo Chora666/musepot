@@ -91,6 +91,33 @@ def archive(path, project_id, marker):
                 foreignContent=any(marker.encode() in data for data in entries.values()))
 
 
+def readiness(platform, roles, plan):
+    required = {'business','inspect','begin','putChunk','commit','read','export','audit'}
+    problems = ['role.'+r for r in sorted(required - set(roles.values()))]
+    for action in platform.get('actions', []) if roles else []:
+        properties = action['schema'].get('properties')
+        if isinstance(properties, dict) and 'probeChallenge' in properties:
+            problems.append('probe-only.' + action['name'])
+    if not set(roles.values()) <= required | {'inject'}:
+        problems.append('unclassified-action')
+    for key, expected in [('kind','fullstack'),('shared',False),('slugAlias',plan['target']),
+                          ('connectors',[]),('publicWebRead',False),('externalDispatch',False)]:
+        value = platform.get(key)
+        if type(value) is not type(expected) or value != expected:
+            problems.append(key)
+    for key in ('storageAlias','buildSource','isolationEvidence'):
+        value = platform.get(key)
+        if not isinstance(value, str) or value.strip().lower() in ('','unknown','null','n/a'):
+            problems.append(key)
+    try:
+        created = datetime.fromisoformat(str(platform.get('createdAt')).replace('Z','+00:00'))
+        if not created.tzinfo or created > datetime.fromisoformat(plan['createdAt'].replace('Z','+00:00')):
+            problems.append('createdAt')
+    except (TypeError, ValueError):
+        problems.append('createdAt')
+    return problems
+
+
 def collect(plan, folder, meta, mode, key=None, source=None):
     def receipt(name):
         path = folder / (name+'.json')
@@ -108,20 +135,38 @@ def collect(plan, folder, meta, mode, key=None, source=None):
         require(len(set(a['name'] for a in rows)) == len(rows), '动作名重复')
         return {a['name']: a['role'] for a in rows}
 
+    if mode == 'readiness':
+        # A missing platform attachment must not conceal a missing guard.
+        # Existing malformed or mismatched originals still fail verification.
+        absent = [name for name in ('platform','guard')
+                  if not (folder / (name+'.json')).exists() and not (folder / (name+'.json')).is_symlink()]
+        platform = {} if 'platform' in absent else receipt('platform')[0]
+        try:
+            roles = actions(platform)
+        except (ValueError, KeyError, TypeError):
+            roles = {}
+        missing = [name+'.json' for name in absent] + readiness(platform, roles, plan)
+        if not roles:
+            missing.append('actions.schema')
+        try:
+            guard, _ = receipt('guard')
+        except (ValueError, KeyError, TypeError):
+            guard = {}
+        for key in ('private','isolated','empty','dispatchDisabled'):
+            if guard.get(key) is not True:
+                missing.append('guard.'+key)
+        try:
+            collect(plan, folder, meta, 'preflight')
+        except (ValueError, KeyError, TypeError):
+            missing.append('preflight')
+        return dict(scope='diagnostic-only', blockers=missing)
     platform, inventory = receipt('platform')
     roles = actions(platform)
-    required = {'business','inspect','begin','putChunk','commit','read','export','audit'}
-    require(required <= set(roles.values()) <= required | {'inject'}, '动作职责不完整或有未分类入口')
-    require(platform['kind'] == 'fullstack' and platform['shared'] is False and
-            platform['slugAlias'] == meta['target'] and platform['connectors'] == [] and
-            platform['publicWebRead'] is False and platform['externalDispatch'] is False,
-            '副本可见性、标识或外部能力异常')
-    require(all(isinstance(platform[k], str) and platform[k].strip() for k in
-                ('storageAlias','buildSource','isolationEvidence','createdAt')), '缺少隔离和构建来源')
-    require(datetime.fromisoformat(platform['createdAt'].replace('Z','+00:00')) <=
-            datetime.fromisoformat(plan['createdAt'].replace('Z','+00:00')), '副本创建时间晚于计划')
+    problems = readiness(platform, roles, plan)
+    require(not problems, '平台预检缺项或冲突 ' + ', '.join(problems))
     sample = load(ROOT / 'docs/reference-data.json')
     sequence = 0
+    logs = set()
 
     def event(name, allowed):
         nonlocal sequence
@@ -129,6 +174,8 @@ def collect(plan, folder, meta, mode, key=None, source=None):
         require(row['inventorySha256'] == inventory and type(row['seq']) is int and row['seq'] > sequence
                 and roles.get(row['action']) in allowed and isinstance(row['log'], str) and row['log'].strip(),
                 name+' 动作、日志、顺序或清单绑定错误')
+        require(row['log'].strip() not in logs, name+' 动作日志重复')
+        logs.add(row['log'].strip())
         sequence = row['seq']
         proof = {k: row[k] for k in ('action','seq','log')}
         return row, dict(**proof, receiptSha256=digest)
@@ -191,6 +238,8 @@ def collect(plan, folder, meta, mode, key=None, source=None):
                 require(imports['inventorySha256'] == inventory and roles.get(imports['action']) == 'commit'
                         and type(imports['seq']) is int and g['seq'] < imports['seq'] < r['seq']
                         and isinstance(imports['log'], str) and imports['log'].strip(), '导入回执错位')
+                require(imports['log'].strip() not in logs, '导入动作日志重复')
+                logs.add(imports['log'].strip())
                 snapshot = json.loads(data)
                 project = check_import(imports, sample, snapshot)
                 proof['importSha256'] = digest
@@ -239,8 +288,8 @@ def main():
                               files=observed['files'], sha256=config['sha256'])))
         sys.exit(0)
     receive = len(sys.argv) in (5,6) and sys.argv[1]=='receive' and sys.argv[4] in ('B01','B07')
-    if not receive and (len(sys.argv) != 4 or sys.argv[1] not in ('prepare','native','collect','preflight','pending')):
-        sys.exit('用法 python3 verification/scripts/sidechat.py selftest|rehearse 或 prepare|native|preflight|pending|collect 计划.json 目录 或 receive 计划.json 目录 B01|B07 [落盘文件]')
+    if not receive and (len(sys.argv) != 4 or sys.argv[1] not in ('prepare','native','collect','readiness','preflight','pending')):
+        sys.exit('用法 python3 verification/scripts/sidechat.py selftest|rehearse 或 prepare|native|readiness|preflight|pending|collect 计划.json 目录 或 receive 计划.json 目录 B01|B07 [落盘文件]')
     plan = json.load(sys.stdin) if sys.argv[2]=='-' else load(Path(sys.argv[2]))
     require(plan['suite']==suite_hash() and plan['environment']=='muse-isolated' and plan['revision']==load(ROOT/'version.json')['revision']
             and plan['input']==load(ROOT/'verification/fixtures/input.json')
@@ -253,6 +302,8 @@ def main():
     else:
         result = collect(plan, Path(sys.argv[3]), meta, sys.argv[1], *sys.argv[4:])
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if sys.argv[1] == 'readiness' and result['blockers']:
+            sys.exit(2)
         if sys.argv[1] == 'pending' and not result['complete']:
             sys.exit(2)
 

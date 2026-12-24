@@ -1,0 +1,18 @@
+{
+  "environment": null,
+  "version": "1.0.23",
+  "manifestSha256": null,
+  "buildAlias": null,
+  "storeAlias": null,
+  "identityEvidence": null,
+  "isolationEvidence": null,
+  "transactionEvidence": null,
+  "reopenEvidence": null,
+  "dispatchEvidence": null,
+  "entryReady": null,
+  "dispatchCount": null,
+  "testAccessRevoked": null,
+  "phases": [],
+  "blocked": [],
+  "untested": []
+}

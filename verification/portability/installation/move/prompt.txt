@@ -1,0 +1,7 @@
+请只离线复核随附的 MusePot v1.0.23 Move Candidate。它是未提交的完整候选包，{bytes} 字节，SHA-256 {sha}。请勿使用历史版本替代。只在独立临时目录工作，禁止打开、新建、修改或重建空间，禁止真实服务、外发、密钥、分享和交付。
+核对归档大小、摘要、安全路径和完整 SHA256SUMS。用 Node 24 在解压根逐条执行并保留首错。
+node tools/space-host.mjs verify hatch
+node acceptance/capture.mjs acceptance/host
+node --experimental-sqlite acceptance/check.mjs acceptance
+node --experimental-sqlite acceptance/move.mjs hatch offline --product
+最后一条使用包内预编译模块和临时双库，虚构授权、交付和 HTTP 响应仅在本地内存中模拟。核对完整参考项目 44 条记录含 6 份附件、435710 字节、重开重放拒绝 409、Video 2 模拟 POST/GET/GET、外部调用 0。仅在依赖已离线存在时，用临时项目对未改动的 hatch 两端做严格核型，target.ts 保持空白。回传版本、退出码、脱敏输出和缺项。不得将本轮记为真实空间写测、真实生成、正式验收或授权交付。完成即停。

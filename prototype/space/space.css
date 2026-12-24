@@ -8,3 +8,14 @@
 }
 .space-save span { flex:1 1 200px; min-width:0; overflow-wrap:anywhere; }
 .space-save button { min-height:40px; }
+.v-dialog[open]:has(> .space-save) { display:flex; flex-direction:column; }
+.v-dialog > div:first-child { min-height:0; }
+.v-dialog > .space-save.toast {
+  position:static; transform:none; width:100%; flex:none; flex-direction:row;
+  max-height:35dvh; overflow:auto; animation:none;
+}
+
+.mp-trial {height:100dvh;display:grid;grid-template-rows:44px minmax(0,1fr)}
+.mp-trial>aside {position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 12px;background:#1a305b;color:#fff;font:600 13px/1.3 system-ui}
+.mp-trial>aside button {color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px;font:inherit;white-space:nowrap}
+.mp-trial #mp-space .app {height:100%}

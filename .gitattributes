@@ -1,0 +1,4 @@
+# Keep historical field results out of the installation archive.
+/docs/muse-space-field-tests.md export-ignore
+# The disposable host experiment has its own allowlisted kit.
+/verification/portability export-ignore

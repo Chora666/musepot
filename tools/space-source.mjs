@@ -20,7 +20,7 @@ import { bytesToBase64 } from '@hatch/space-sdk/client';
 export default createMusePot(input => api.musepot(input), bytesToBase64, ${JSON.stringify(markup)});
 `;
 const item=(path,bytes)=>({path,bytes:bytes.length,sha256:sha(bytes)});
-const serverFiles=['progress.mjs','sync.mjs','services.mjs'];
+const serverFiles=['progress.mjs','sync.mjs','services.mjs','records.mjs','uploads.mjs','business.mjs'];
 const install=join(root,'prototype/install');
 function serverInventory(dir){
   return serverFiles.map(path=>{
@@ -78,16 +78,20 @@ export function checkInventory(files,expected=sources().files){
     if(row?.bytes!==f.bytes||row.sha256!==f.sha256)throw Error('原件缺失或已改写 '+f.path);
   }
 }
-export const checkpoints=['homeAgent','projectCards','canvasMenu','templateCT002','reopen'];
-export function verifyFrontend(report,folder,receivedOnly=false){
+export const checkpoints=['homeAgent','projectCards','canvasMenu','templateCT002','reopen','business'];
+export function verifyFrontend(report,folder,receivedOnly=false,compiled=false){
   const receipt=JSON.parse(readFileSync(join(folder,'frontend-receipt.json'),'utf8'));
   if(receipt.revision!==revision||receipt.target!==report.target||(!receivedOnly&&receipt.build!==report.build)||
      receipt.entry!==entry||receipt.digest!==sources().digest)throw Error('前端回执版本、目标、构建或入口不符');
   checkInventory(receipt.received);
   checkInventory(receipt.serverReceived,serverInventory(install));
   if(receivedOnly)return;
-  checkInventory(receipt.built);
-  checkInventory(receipt.serverBuilt,serverInventory(install));
+  if(compiled){
+    if(receipt.built?.length!==0||receipt.serverBuilt?.length!==0)throw Error('编译挂载不得混填原件');
+  }else{
+    checkInventory(receipt.built);
+    checkInventory(receipt.serverBuilt,serverInventory(install));
+  }
   const seen=new Set();
   for(const key of ['transfer','mount','actions',...checkpoints]){
     const evidence=receipt.evidence?.[key];
