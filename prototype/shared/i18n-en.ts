@@ -1,5 +1,8 @@
 // 键为界面中文原文，值为英文，按来源文件分组。新增 t()/tn() 文案时在这里补英文，prototype/tests/i18n.mjs 会检查缺词。值含「|」时为单数|复数。
 export const EN: Record<string, string> = {
+  "正在创建项目…": "Creating project…",
+  "项目创建失败，请检查连接后再试。": "Could not create the project. Check your connection and try again.",
+  "项目保存结果未确认，请重开工作台核对项目列表。": "Save unconfirmed. Reopen the workspace and check the project list.",
   "手动交接": "Manual handoff",
   "手动续写": "Extend manually",
   "手动导回": "Imported manually",

@@ -53,7 +53,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.23'};
+  const read={op:'installation',version:'1.0.24'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

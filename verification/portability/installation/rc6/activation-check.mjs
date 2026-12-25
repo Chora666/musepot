@@ -8,7 +8,7 @@ import {steps} from '../prototype/install/progress.mjs';
 import {fixture} from './mock.mjs';
 assert.deepEqual(process.argv.slice(2),['hatch','offline','--product']);
 const dir=mkdtempSync(join(tmpdir(),'rc6-activation-')),file=join(dir,'test.sqlite');
-const version='1.0.23',build=JSON.parse(readFileSync('hatch/binding.json')).tag;
+const {tag:build,revision:version}=JSON.parse(readFileSync('hatch/binding.json'));
 let f=fixture(file);
 const observer=new DatabaseSync(file,{readOnly:true});
 const call=async q=>JSON.parse((await f.act('musepot',{payload:JSON.stringify(q)})).result);

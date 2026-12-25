@@ -27,7 +27,13 @@ test('私人安装分卷按字节重组，提示词锁定同包并保留本人�
   assert.deepEqual(Buffer.concat(blocks), input);
   assert.deepEqual(read('fixture.zip'), input);
   const text = read(prompt).toString();
+  for (const path of parts) {
+    const sha = createHash('sha256').update(read(path)).digest('hex');
+    assert.ok(text.split('\n').includes(sha + '  ' + basename(path)));
+  }
   for (const term of ['fixture.zip', '24000001', createHash('sha256').update(input).digest('hex'),
-    'execution-risk', '最多构建一次', '不得代点', '--bootstrap', 'entryReady=false']) assert.ok(text.includes(term), term);
+    'execution-risk', '最多构建一次', '不得代点', '安装并进入私人工作台', '逐步验收或试用',
+    '不重试写入', '--bootstrap', 'entryReady=false']) assert.ok(text.includes(term), term);
+  assert.match(read(guide).toString(), /安装并进入私人工作台/);
   assert.match(read(guide).toString(), /确认私人安装/);
 });

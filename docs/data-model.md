@@ -1,8 +1,10 @@
 # 数据模型
 
+一键私人安装复用 mp_owner_check、mp_installation 和原有条件更新，不新增迁移。项目与手动候选可由空间客户端为单次新建指定 16 位小写十六进制 ID，服务端拒绝已占用含回收的 ID。旧客户端仍由服务端生成 ID。只读复核要求工作台修订恰好加一，且同一行的 ID 和关键业务字段相符。文件沿用上传 ID 和 SHA-256。
+
 Hatch 安装页仅追加服务端构建标签和脱敏服务分类。awaitingSync 是空表的只读提示，不能作为账本阶段写入。syncReport 复读和校验既有 ledger，不新增表或迁移。
 
-Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.23 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
+Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.24 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
 
 新装 Hatch 的 mp_installation 另有 attempts、calibration（整数，初始 0）和 service_receipt（可空文本）。验收层以当前快照序号和未到期的活动状态为条件，只允许一次校准和一次回执落库。封存后只读。只保留虚构参数的摘要与计数，不落原参数、密钥或原始错误。旧安装不重放建表。
 
@@ -36,9 +38,9 @@ Hatch 小型存储使用 prototype/install/hatch/schema.sql。mp_owner_check 保
 
 试用只允许在全新私有副本的锁定账本第 2 笔后开启，要求正式业务为空、服务未派发。数据库时钟限制 3600 秒。每次业务读写在 SQL 内核对所属范围、自检时间、锁定账本原文、未到期且未封存，写入同时比对 trial_seq。永久封存只写 trial_sealed，试用数据不并入正式行。
 
-v1.0.23 只在全新空库执行三表结构。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
+v1.0.24 只在全新空库执行三表结构。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
 
-v1.0.23 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
+v1.0.24 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
 
 ## 项目归属图
 

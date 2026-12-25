@@ -24,7 +24,10 @@ export async function importMedia(page,narrow,snap,clip){
   const preview=dialog.locator('video');
   await preview.waitFor();
   if(narrow)await preview.evaluate(v=>v.play()).catch(err=>console.log(err.message));
-  try { await save.click({timeout:15000}); }
+  try {
+    await save.click({trial:true,timeout:15000});
+    await save.evaluate(el=>{el.click();el.click();});
+  }
   catch(e){
     await snap('preview-failed');
     console.log(await dialog.innerText(),await preview.evaluate(v=>[v.readyState,v.error?.message,v.networkState]));
@@ -38,7 +41,20 @@ export async function verifyDownload(page,narrow,snap,clip){
   await page.locator('.resume-banner').click();
   await page.locator('.v-shot .v-thumb').click();
   const dialog=page.getByRole('dialog');
-  await dialog.locator('video').first().waitFor({state:'attached'});
+  const player=dialog.locator('video').first();
+  await player.waitFor({state:'attached'});
+  await player.evaluate(async video=>{
+    const until=Date.now()+30000;
+    while(!video.error&&video.readyState<1&&Date.now()<until)
+      await new Promise(resolve=>setTimeout(resolve,100));
+    if(video.error||!Number.isFinite(video.duration)||video.duration<=0)throw Error('Missing video metadata');
+    await video.play();
+    const start=video.currentTime;
+    while(video.currentTime===start&&Date.now()<until)
+      await new Promise(resolve=>setTimeout(resolve,100));
+    video.pause();
+    if(video.currentTime===start)throw Error('Playback stalled');
+  });
   await dialog.getByRole('button',{name:/^(下载…|Download…|保存|Save)$/}).click();
   const panel=page.locator('.space-save');
   await panel.waitFor({timeout:30000});

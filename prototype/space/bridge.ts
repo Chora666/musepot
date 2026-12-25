@@ -29,9 +29,26 @@ export function createTransport(invoke:Invoke, encode:Encode) {
   if(typeof invoke!=='function') throw Error('Missing private workspace action');
   let revision:number|undefined;
   let queue=Promise.resolve();
-  async function rpc(message:{op:string;path?:string;[key:string]:unknown}, signal?:AbortSignal|null):Promise<Reply> {
+  type Message={op:string;path?:string;[key:string]:unknown};
+  async function rpc(message:Message, signal?:AbortSignal|null):Promise<Reply> {
+    const media=message.op==='get'||(message.op==='request'&&message.method==='GET'&&message.path?.startsWith('/api/files/'));
+    if(!media)return attempt(message,signal,true);
+    // Both metadata and each part get one fresh deadline after a transient fault.
+    const transient=[408,500,502,503,504];
+    try{
+      const reply=await attempt(message,signal,false);
+      if(!transient.includes(reply.status))return reply;
+    }catch(error){
+      if(signal?.aborted||error instanceof SyntaxError||
+        (error instanceof Error&&error.name==='AbortError')||
+        (error instanceof Error&&error.message==='Invalid space reply')||
+        (typeof error==='object'&&error!==null&&'status' in error&&!transient.includes(Number(error.status))))throw error;
+    }
+    return attempt(message,signal,false);
+  }
+  async function attempt(message:Message, signal:AbortSignal|null|undefined, retryRead:boolean):Promise<Reply> {
     const resumable=message.op==='begin'||message.op==='put';
-    const submitting=message.op==='commit'||message.path==='/api/takes/manual';
+    const submitting=message.op==='commit'||message.path==='/api/takes/manual'||(message.method==='POST'&&message.path==='/api/t/projects');
     const reading=message.op==='get'||(message.op==='request'&&message.method==='GET');
     const timeout=AbortSignal.timeout(submitting?60000:30000);
     const active=signal?AbortSignal.any([signal,timeout]):timeout;
@@ -39,7 +56,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     let abort: (()=>void)|undefined;
     try {
       const send=()=>invoke({payload:JSON.stringify(message)});
-      const response=reading?readOnceMore(send,active):send();
+      const response=reading&&retryRead?readOnceMore(send,active):send();
       const {result}=await Promise.race([response,new Promise<never>((_,fail)=>{
         abort=()=>fail(active.reason);
         active.addEventListener('abort',abort,{once:true});
@@ -87,6 +104,7 @@ export function createTransport(invoke:Invoke, encode:Encode) {
     if(write&&expected===undefined)return reject(409,'Reopen the workspace before saving');
     const input={method,path,expected:write?expected:undefined};
     let message;
+    let lookup:{table:string;id:string;matches:(row:Record<string,unknown>)=>boolean}|undefined;
     if(body!=null&&(typeof body!=='string'||path==='/api/import/markdown')){
       const raw=await new Response(body).blob();
       const mime=new Headers(init.headers).get('content-type')||raw.type||'application/octet-stream';
@@ -110,8 +128,31 @@ export function createTransport(invoke:Invoke, encode:Encode) {
         init.onProgress?.(done.size,count);
       }
       message={op:'commit',...input,id,sha,size,mime};
-    }else message={op:'request',...input,body:body==null?undefined:JSON.parse(body)};
-    const reply=await rpc(message,signal);
+      if(path.startsWith('/api/files?'))lookup={table:'files',id,matches:r=>
+        r.size===size&&r.mime===mime&&r.sha256===sha};
+    }else{
+      const fields=body==null?undefined:JSON.parse(body);
+      const project=path==='/api/t/projects';
+      if(method==='POST'&&fields&&(project||path==='/api/takes/manual')){
+        const id=crypto.randomUUID().replaceAll('-','').slice(0,16);
+        lookup={table:project?'projects':'takes',id,matches:r=>project
+          ?r.title===fields.title&&r.type===(fields.type??'其他')&&r.series_id===(fields.series_id??null)
+          :r.file===fields.file&&r.shot_id===fields.shot&&r.stage==='手动导回'&&r.status==='done'};
+      }
+      message={op:'request',...input,body:fields,createId:lookup?.id};
+    }
+    let reply:Reply;
+    try{
+      reply=await rpc(message,signal);
+    }catch(error){
+      if(!lookup||signal?.aborted||!(error instanceof DOMException&&error.name==='SaveUnconfirmed'))throw error;
+      // A revision increment alone could belong to another tab. Match the exact record as well.
+      const probe=await rpc({op:'request',method:'GET',path:'/api/t/'+lookup.table+'/'+lookup.id},signal)
+        .catch(()=>{throw error;});
+      const row=probe.data as Record<string,unknown>;
+      if(probe.status!==200||probe.revision!==expected!+1||row?.id!==lookup.id||!lookup.matches(row))throw error;
+      reply=probe;
+    }
     if(reply.status>=400)return reject(reply.status,reply.error||'Workspace action unavailable');
     if(!valid(reply.revision))throw Error('Missing workspace revision');
     if(write){

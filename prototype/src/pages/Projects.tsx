@@ -1,7 +1,7 @@
 import { Picture } from '../Media';
 import { t } from '../i18n';
 import { CaptureButton } from './QuickCapture';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { db, fileUrl, q, useQuery } from '../api';
 import { lastOpened, resumeLabel, resumeLink, shotsLink, useRecentProjects } from '../resume';
 import { nav } from '../router';
@@ -115,19 +115,37 @@ function NewProjectSheet({ state, onClose, series }: { state: { series_id: strin
   const [type, setType] = useState('创意短视频');
   const [sid, setSid] = useState('');
   const [key, setKey] = useState<unknown>(null);
-  if (state !== key) { setKey(state); setSid(state?.series_id ?? ''); }
+  const creating=useRef(false);
+  const [failure,setFailure] = useState('');
+  const [uncertain,setUncertain] = useState(false);
+  if (state !== key) { setFailure(''); setKey(state); setSid(state?.series_id ?? ''); }
   const open = !!state;
   const [busy,setBusy] = useState(false);
   const [importing,setImporting] = useState(false);
+  async function create(){
+    if (busy || uncertain || creating.current) return;
+    creating.current=true;
+    setBusy(true);
+    setFailure('');
+    try {
+      const p=await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: sid || null, last_opened_at: Date.now() });
+      setTitle(''); setSid(''); onClose(); nav('/projects/' + p.id);
+    } catch (e) {
+      if(e instanceof DOMException && e.name==='SaveUnconfirmed')setUncertain(true);
+      else setFailure(t('项目创建失败，请检查连接后再试。'));
+    } finally { creating.current=false; setBusy(false); }
+  }
   return (
     <Sheet open={open} onClose={()=>{if(!busy){setImporting(false);onClose();}}}>
       <div className="h2" style={{ marginBottom: 12 }}>{importing?t('导入项目交接包'):t('新项目')}</div>
       <div className="stack">
         {!importing&&<>
-        <div><label className="label">{t('名称')}</label><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名项目')} /></div>
+        <div><label className="label">{t('名称')}</label><input className="input" disabled={busy||uncertain} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('未命名项目')} /></div>
         <div><label className="label">{t('类型')}</label><Select value={type} options={PROJECT_TYPES} onChange={setType} /></div>
         {series.length > 0 && <div><label className="label">{t('系列（可空）')}</label><Select value={sid} options={[['', '无（独立作品）'], ...series.map((s) => [s.id, s.title] as [string, string])]} onChange={setSid} /></div>}
-        <button className="btn primary" disabled={busy} onClick={async () => { const p = await db.create('projects', { title: title.trim() || t('未命名项目'), type, series_id: sid || null, last_opened_at: Date.now() }); setTitle(''); setSid(''); onClose(); nav('/projects/' + p.id); }}>{t('创建')}</button>
+        <button className="btn primary" disabled={busy||uncertain} onClick={create}>{busy?t('正在创建项目…'):t('创建')}</button>
+        {uncertain?<div role="alert">{t('项目保存结果未确认，请重开工作台核对项目列表。')}</div>:
+          failure&&<div role="alert">{failure}</div>}
         </>}
         {!state?.series_id && <ProjectImport close={()=>{setImporting(false);onClose();}} busy={busy} setBusy={setBusy} importing={importing} toggle={setImporting}/>}
       </div>

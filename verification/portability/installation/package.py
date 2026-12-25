@@ -11,7 +11,9 @@ here = Path(__file__).resolve().parent
 repo = here.parents[2]
 variants = {('--review-fix1',): 'ReviewFix1', ('--review',): 'Review', ('--proof',): 'Proof', ('--signoff',): 'Signoff', (): 'Paired', ('--platform',): 'Platform', ('--admission',): 'Admission', ('--move',): 'Move'}
 rc = {('--rc1',): 'RC1', ('--rc2',): 'RC2', ('--rc3',): 'RC3', ('--rc4',): 'RC4', ('--rc5',): 'RC5', ('--rc6',): 'RC6', ('--rc7',): 'RC7', ('--rc8',): 'RC8'}.get(tuple(sys.argv[1:]))
-name = 'MusePot-v1.0.23-' + (rc if rc else variants[tuple(sys.argv[1:])] + '-Candidate')
+private = sys.argv[1:] == ['--private-rc']
+version = json.loads((repo/'version.json').read_text())['revision']
+name = 'MusePot-v'+version+'-' + ('RC1' if private else rc or variants[tuple(sys.argv[1:])]+'-Candidate')
 out = repo.parent
 
 def run(*cmd, cwd=repo):
@@ -26,6 +28,7 @@ for mode in ('--cached', '--others'):
         if not path or path.startswith('verification/portability/') or path == 'docs/muse-space-field-tests.md':
             continue
         if mode == '--others' and not (path.startswith('prototype/install/hatch/') or path in {
+            'docs/installation/one-click-1280.png','docs/installation/one-click-375.png','tests/private-resilience.test.mjs',
             'docs/video2-upgrade.md','prototype/server/continuation.ts',
             'prototype/src/ManualTake.tsx','prototype/tests/manual-take.mjs',
             'docs/installation/first-sync-1440.png','docs/installation/first-sync-320.png',
@@ -51,11 +54,14 @@ for mode in ('--cached', '--others'):
             raise ValueError('Review new source: ' + path)
         files[path] = repo / path
 report = json.loads((repo/'MUSE-REPORT.json').read_bytes())
-assert report['version']=='1.0.23' and report==json.loads(run('node','tools/muse-check.mjs','--template'))
+assert report['version']==version and report==json.loads(run('node','tools/muse-check.mjs','--template'))
 bundle = run('node','tools/muse-check.mjs','--bundle')
 with TemporaryDirectory() as tmp:
     kit = Path(tmp)
-    print(run('node', here/'prepare.mjs', tmp, *(['--proof'] if '--proof' in sys.argv else [])).decode().strip())
+    if private:
+        run('node','tools/space-host.mjs','build',kit/'hatch')
+    else:
+        print(run('node', here/'prepare.mjs', tmp, *(['--proof'] if '--proof' in sys.argv else [])).decode().strip())
     for src in kit.rglob('*'):
         if src.is_file():
             files[src.relative_to(kit).as_posix()] = src
@@ -77,7 +83,7 @@ with TemporaryDirectory() as tmp:
     archive = kit/(name+'.zip')
     sums = []
     with ZipFile(archive,'w',compression=ZIP_DEFLATED) as z:
-        z.comment = b'PRIVATE CANDIDATE 1.0.23' + ((' '+rc).encode() if rc else b'') + b' / uncommitted / base only ' + run('git','rev-parse','HEAD').strip()
+        z.comment = ('PRIVATE CANDIDATE '+version).encode() + ((' '+rc).encode() if rc else b'') + b' / uncommitted / base only ' + run('git','rev-parse','HEAD').strip()
         for path, src in sorted(files.items()):
             assert src.is_file() and not src.is_symlink() and not Path(path).is_absolute() and '..' not in Path(path).parts
             data = src.read_bytes()
@@ -89,7 +95,20 @@ with TemporaryDirectory() as tmp:
         unpack = kit/'check'
         z.extractall(unpack)
     assert run('node','tools/muse-check.mjs','--bundle',cwd=unpack)==bundle
-    run('node','tools/space-host.mjs','verify','hatch',cwd=unpack)
+    verified = json.loads(run('node','tools/space-host.mjs','verify','hatch',cwd=unpack))
+    assert verified['revision']==version and not verified['configured']
+    if private:
+        (out/(name+'.zip')).write_bytes(archive.read_bytes())
+        (out/(name+'.md')).write_bytes(bundle)
+        run('node','--input-type=module','-e',
+            "import {writePrivateKit} from './tools/private-kit.mjs'; await writePrivateKit(...process.argv.slice(1));",
+            str(out),name)
+        prompt = out/(name+'-安装提示词.txt')
+        header = prompt.read_text().split('\n\n',1)[0]
+        body = (here/'private-rc.txt').read_text().format(version=version, tag=verified['tag'])
+        prompt.write_text(header+'\n\n'+body)
+        print(name, verified['tag'], archive.stat().st_size, digest(archive.read_bytes()))
+        sys.exit(0)
     run('node','acceptance/capture.mjs','acceptance/host',cwd=unpack)
     print(run('node','--experimental-sqlite','acceptance/check.mjs','acceptance',cwd=unpack).decode().strip())
     if rc or '--move' in sys.argv:

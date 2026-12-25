@@ -6,10 +6,10 @@ import {join} from 'node:path';
 import {fixture} from './mock.mjs';
 
 assert.deepEqual(process.argv.slice(2),['hatch','offline','--product']);
-const build=JSON.parse(readFileSync('hatch/binding.json')).tag;
+const {tag:build,revision:version}=JSON.parse(readFileSync('hatch/binding.json'));
 const tmp=mkdtempSync(join(tmpdir(),'musepot-owner-'));
 const file=join(tmp,'owner.sqlite');
-const read={op:'installation',version:'1.0.23'};
+const read={op:'installation',version};
 const save={op:'ownerCheck',version:read.version,build,confirm:'save-owner-check'};
 let f;
 const call=async(q,v)=>JSON.parse((await f.act('musepot',{payload:JSON.stringify(q)},v)).result);

@@ -79,6 +79,6 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
 
-### v1.0.23 候选联验
+### v1.0.24 候选联验
 
 第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。

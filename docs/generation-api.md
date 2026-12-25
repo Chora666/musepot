@@ -1,12 +1,14 @@
 # 生成任务接口
 
-v1.0.23 私人媒体走文件接口。分片表可读时按 128 KiB 传输大于 192 KiB、至多 32 MiB 的受支持图片和视频。版本下载和保存前片均通过空间读取并核验字节。4 秒为手动新增分镜初值，指定不合规时长须先修正。上述操作不派发生成请求。
+空间业务请求仅 POST /api/t/projects 和 /api/takes/manual 可附顶层 createId。提交结果不明时，按该 ID 读取 projects 或 takes，核对修订及项目名称、类型、系列或候选镜头、文件、来源与完成状态。文件提交按上传 ID 核对大小、类型及摘要。不符则保留未确认状态。只读恢复不派发生成任务。
 
-Hatch 的安装摘要与工作台 /api/status 返回 services。candidates 按当前 SDK 可组装的分支列出，不能据此推断授权、模型、额度或真实接通。direct 仅表示已挂载直连，本候选为空。manual 列出 referenceImage、video、longVideo，交付后走手动交接和成片导回。读取状态、自检和 ownerInstall 的两笔受限记录均不派发。ownerChecked 的列表取自当前只读请求，缺 SDK 方法时相应候选不出现，不推断订阅额度。转写与听写不影响自检。
+v1.0.24 私人媒体走文件接口。分片表可读时按 128 KiB 传输大于 192 KiB、至多 32 MiB 的受支持图片和视频。版本下载和保存前片均通过空间读取并核验字节。4 秒为手动新增分镜初值，指定不合规时长须先修正。上述操作不派发生成请求。
 
-v1.0.23 的 ownerPrivate 使用 version、build、hash 与 mode。install-private 仅在明确确认后发送，status 返回业务序号、计数、摘要与本次读取标识，rpc 仅接受 request、begin、put、get、commit。参数不接受权限、平台回执或派发开关。安装与项目操作不启用生成或计费。
+Hatch 的安装摘要与工作台 /api/status 返回 services。candidates 按当前 SDK 可组装的分支列出，不能据此推断授权、模型、额度或真实接通。direct 仅表示已挂载直连，本候选为空。manual 列出 referenceImage、video、longVideo，进入私人工作台或完成交付后可手动交接和导回成片。读取状态、自检和 ownerInstall 的两笔受限记录均不派发。ownerChecked 的列表取自当前只读请求，缺 SDK 方法时相应候选不出现，不推断订阅额度。转写与听写不影响自检。
 
-v1.0.23 私有试用沿用 musepot 动作。ownerTrial 绑定 version、build 和锁定账本第 2 笔 hash。status 只读摘要，start-60m 和 seal 各限一次，rpc 仅转交 request、begin、put、get、commit，使用独立试用快照且无服务和交付适配。禁止用试用请求验证真实推理或生成。
+v1.0.24 的 ownerPrivate 使用 version、build、hash 与 mode。install-private 仅在明确确认后发送，status 返回业务序号、计数、摘要与本次读取标识，rpc 仅接受 request、begin、put、get、commit。参数不接受权限、平台回执或派发开关。安装与项目操作不启用生成或计费。
+
+v1.0.24 私有试用沿用 musepot 动作。ownerTrial 绑定 version、build 和锁定账本第 2 笔 hash。status 只读摘要，start-60m 和 seal 各限一次，rpc 仅转交 request、begin、put、get、commit，使用独立试用快照且无服务和交付适配。禁止用试用请求验证真实推理或生成。
 
 ## 手动导回与直连分开验收
 
@@ -227,6 +229,6 @@ MP-063 先以原始字节 POST /api/files?name=编码文件名，Content-Type �
 - **成片上画布**：任务 done 后 POST /api/chat/:id/apply-take（可选 canvas_id、x、y）在一个事务里新建视频卡（data.origin「muse」，300×220），把任务的 node_id、canvas_id 指向新卡，从引用的原卡连一条参考线，记录 applied.take。重复调用返回已建的卡。unapply-take 回收该卡及连线并清掉记录，任务仍指向这张卡。上画布与撤销都不派发。
 - 参考原型的 tests/fixture.mjs 用离线桩实现 chat、chatStatus 和单次生成，保留旧版审片样本供回归，只供测试与演示，正式服务不加载。
 
-## v1.0.23 独立验收与六项媒体适配（待入库）
+## v1.0.24 独立验收与六项媒体适配（待入库）
 
 prototype/install/hatch/media.mjs 的 mediaProviders 默认空。可信服务端按请求号 resolve 授权，绑定项目、分支、规范化 mediaRequest 和素材版本。claim 须在派发前原子复核授权与完整任务并防重，只有成功后才可 send。转写传已授权文件，听写转单声道小端 PCM16，参考图按序映射文件，普通视频与前片续写各生成一份 Video 2 请求，剪辑保留帧区间。拼接、回写与计费各自需要运行证明。 模拟接收不计生产通过。

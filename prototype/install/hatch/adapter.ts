@@ -17,10 +17,10 @@ export async function owner(ctx:Ctx){
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.23"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.24"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.23",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.24",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});

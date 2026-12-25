@@ -32,8 +32,8 @@ function identity(data){
  $('#identity code').textContent=data.build;
  const count=data.services?.candidates?.length;
  $('#identity div').textContent=Number.isInteger(count)?t(
-   '检测到 '+count+' 项候选服务，尚未验证调用。参考图、视频和续写可在交付后手动交接。',
-   count+' candidate services detected. Calls are unverified. Reference images, video and extensions use manual handoff after delivery.'):'';
+   '检测到 '+count+' 项候选服务，尚未验证调用。私人工作台支持参考图、视频和续写的手动交接。',
+   count+' candidate services detected. Calls are unverified. The private workspace supports manual handoff for reference images, video and extensions.'):'';
 }
 let submitted=false;
 const ownerBox=$('#owner');
@@ -71,6 +71,94 @@ function addCopy(value,caption,parent=ownerBox){
  parent.append(copy,field);
 }
 const attempted=new Set();
+let installing=false;
+function offerPrivate(data){
+ const start=document.createElement('button');
+ start.type='button';
+ start.textContent=t('安装并进入私人工作台','Install and open private workspace');
+ const manual=document.createElement('details'),summary=document.createElement('summary');
+ summary.textContent=t('逐步验收或试用','Step-by-step verification or trial');
+ manual.append(summary,...ownerBox.childNodes);
+ ownerBox.replaceChildren(start,manual);
+ start.onclick=async()=>{
+   if(submitted||installing||document.hidden||ownerBox.hidden||!ownerBox.contains(start)||!request)return;
+   submitted=installing=start.disabled=true;
+   clearTimeout(timer);
+   request.abort();
+   const controller=request=new AbortController();
+   const signal=controller.signal;
+   const deadline=setTimeout(()=>controller.abort(),90000);
+   const status=document.createElement('output');
+   ownerBox.replaceChildren(status);
+   const active=()=>{
+     if(signal.aborted||request!==controller||document.hidden||!ownerBox.contains(status))throw Error();
+   };
+   const step=async(label,operation)=>{
+     active();
+     status.textContent=label;
+     const result=await Promise.race([operation(),cancelled]);
+     active();
+     return result;
+   };
+   const cancelled=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
+   function verify(value){
+     if(value?.build!==data.build||value.version!==data.version||value.entryReady!==false||
+        value.sample||value.services?.direct?.length!==0)throw Error();
+   }
+   const readBack=async()=>{
+     const value=await step(t('正在核对保存结果…','Checking saved state…'),()=>read(signal));
+     verify(value);
+     return value;
+   };
+   try{
+     verify(data);
+     await step(t('正在自检…','Checking workspace…'),startCheck);
+     const check=await readBack(),at=check.checkedAt;
+     if(check.phase!=='ownerChecked'||check.canInitialize!==true||!Number.isSafeInteger(at)||at<=0)throw Error();
+     const ids=new Set();
+     const unique=id=>{
+       if(!/^[a-f0-9]{64}$/.test(id)||ids.has(id))throw Error();
+       ids.add(id);
+     };
+     let previous=null,first;
+     for(const seq of [1,2]){
+       attempted.add(previous);
+       await step(t('正在保存记录 ','Saving record ')+seq+' / 2',()=>record(at,previous));
+       const result=await readBack(),b=result.bootstrap;
+       if(result.phase!=='awaitingConfirmation'||result.privateInstalled||result.recordCount!==seq||
+          result.current!==0||result.rows?.length!==10||result.rows.some(r=>r.state==='done')||
+          b?.seq!==seq||b.checkedAt!==at||!Number.isSafeInteger(b.startedAt)||b.startedAt<at||
+          !/^[a-f0-9]{64}$/.test(b.hash)||b.hash===previous||
+          (seq===1?b.confirmedAt!==null:b.startedAt!==first||!Number.isSafeInteger(b.confirmedAt)||b.confirmedAt<first))throw Error();
+       unique(b.readId);
+       previous=b.hash;
+       first=b.startedAt;
+     }
+     const hash=previous;
+     const unused=await step(t('正在核对试用状态…','Checking trial status…'),()=>trial.call(hash,'status'));
+     if(unused?.state!=='unused'||unused.build!==data.build||unused.version!==data.version||
+        unused.ledgerHash!==hash||unused.entryReady!==false)throw Error();
+     unique(unused.readId);
+     attempted.add('private');
+     await step(t('正在安装私人工作台…','Installing private workspace…'),()=>trial.call(hash,'install-private',true));
+     const saved=await step(t('正在核对私人工作台…','Checking private workspace…'),()=>trial.call(hash,'status',true));
+     if(saved?.state!=='private'||saved.build!==data.build||saved.version!==data.version||
+        saved.ledgerHash!==hash||saved.entryReady!==false||saved.seq!==0||saved.projects!==0||
+        saved.canvases!==0||!/^[a-f0-9]{64}$/.test(saved.digest))throw Error();
+     unique(saved.readId);
+     trial.enter(hash,t('私人工作台 · 平台未验收','Private · Not platform verified'),t('返回安装页','Back to setup'),true);
+     dispose();
+   }catch{
+     if(request===controller){
+       status.textContent=t('安装尚未确认，请重开核对已保存的步骤。不要重复提交。','Setup unconfirmed. Reopen to check saved steps. Do not resubmit.');
+       $('#notice').hidden=true;
+     }
+   }finally{
+     clearTimeout(deadline);
+     installing=false;
+   }
+ };
+}
 function addRecord(checkedAt,previous){
  if(!record)return;
  const action=document.createElement('button'),status=document.createElement('output');
@@ -272,6 +360,12 @@ function showOwner(data){
    if(data.canInitialize)addRecord(data.checkedAt,null);
    return;
  }
+ const quick=record&&trial&&startCheck&&!submitted&&data.phase==='awaitingSync'&&data.ownerCheckAvailable===true;
+ if(quick){
+   $('#heading').textContent=t('安装私人工作台','Set up private workspace');
+   $('#notice').textContent=t('请核对下方构建标签。点击后自动自检并保存两笔记录。此空间将固定为私人模式，不能转为平台交付。项目长期保留，生成服务关闭。',
+     'Check the build below. Installation runs a check and saves two records. This space stays private and cannot switch to platform delivery. Projects persist. Generation stays off.');
+ }
  if(ownerBox.childElementCount)return;
  const label=document.createElement('label'),agree=document.createElement('input');
  const start=document.createElement('button'),status=document.createElement('output');
@@ -282,7 +376,9 @@ function showOwner(data){
  start.disabled=true;
  agree.onchange=()=>{start.disabled=submitted||!agree.checked;};
  start.onclick=async()=>{
-   if(submitted||!agree.checked||ownerBox.hidden)return;
+   if(submitted||!agree.checked||ownerBox.hidden||!ownerBox.contains(start))return;
+   const quick=ownerBox.querySelector(':scope > button');
+   if(quick)quick.disabled=true;
    submitted=start.disabled=agree.disabled=true;
    status.textContent=t('正在保存，等待读回…','Saving and waiting for readback…');
    let timeout;
@@ -297,6 +393,7 @@ function showOwner(data){
    }
  };
  ownerBox.append(label,start,status);
+ if(quick)offerPrivate(data);
 }
 function hideOwner(){
  ownerBox.hidden=true;
@@ -362,6 +459,7 @@ function render(data){
  }));
 }
 async function refresh(){
+ if(installing){if(document.hidden)request?.abort();return;}
  clearTimeout(timer);
  request?.abort();
  if(document.hidden)return;

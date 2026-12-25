@@ -1,14 +1,16 @@
 # MusePot 功能与实现对照表
 
-MP-001、002、084 的 I1/I2、L1 新装入口见[私人安装简版](private-install.md)。发行工具从同一完整 ZIP 生成网页分卷和带整包摘要的[安装提示词](private-install.txt)。用户核对三份账本回执后自行决定是否固定为私人模式。
+MP-001、002、084 的 I1/I2、L1 新装入口见[私人安装简版](private-install.md)。发行工具从同一完整 ZIP 生成网页分卷和带整包摘要的[安装提示词](private-install.txt)。本地修订沿用 MP-084。新空间真实所有者可明确选择「安装并进入私人工作台」，自检、两笔账本及固定私人模式各写一次，每步独立读取。试用、平台交付和逐步验收保留原入口。自动读回不得充作关闭重开证明。
 
-v1.0.23 沿用 MP-084、032、047、070、093。全新私人库使用 install/hatch/schema.sql 三表。用 35 片视频核对断点续传、提交、重开与版本下载，旧两表库维持原限额。space/bridge.ts 和 space/entry.tsx 仅补读，写入无回执须人工核对。Studio.tsx 新镜头 4 秒，ManualTake.tsx 保留旧镜头剪辑时长。
+MP-011、040、051、093 的新建项目、手动导回和文件提交在响应不明时按唯一标识和预期修订只读复核。禁止重放未知写入。分片读取限次恢复，拒绝身份、摘要或片序不符。见 ACCEPTANCE.md 私人安装与弱网复测。
+
+v1.0.24 沿用 MP-084、032、047、070、093。全新私人库使用 install/hatch/schema.sql 三表。用 35 片视频核对断点续传、提交、重开与版本下载，旧两表库维持原限额。space/bridge.ts 和 space/entry.tsx 不自动重放写入。未确认的写入仍须人工核对。Studio.tsx 新镜头 4 秒，ManualTake.tsx 保留旧镜头剪辑时长。
 
 MP-001、002、084 的 I1/I2 在 install/hatch/adapter.ts、space/entry.tsx 和 install/view.mjs 核对所有者、完整构建标签、空账本与断线、服务端同步及复读。MP-048、049、057、093 在 install/hatch/core.mjs 区分 SDK 候选与手动交接，核对导回和续写。参见[安装页核对](space-install.md#安装页核对)。
 
 MP-001、002、084 的 I1/I2 覆盖[执行风险确认](space-install.md#执行风险确认)。安装者与构建器都要保留暂停点，核实用户选择、包和目标后再决定能否续装。
 
-v1.0.23 收尾优先核实 MP-048 参考图生成和 MP-049 普通视频生成。MP-026 两条语音服务可延期，缺失时保留手输和已有内容，分别记录限制。详见[媒体验收顺序](generation-api.md#媒体验收顺序)。
+v1.0.24 收尾优先核实 MP-048 参考图生成和 MP-049 普通视频生成。MP-026 两条语音服务可延期，缺失时保留手输和已有内容，分别记录限制。详见[媒体验收顺序](generation-api.md#媒体验收顺序)。
 
 [Muse Video 2 升级方案](video2-upgrade.md)记录本轮调整。单次生成优先，续写逐段确认，智能导演按需分镜，取消「一镜到底」独立模式。MP-054–062 按新流程调整，宿主生产能力另验。
 
@@ -26,9 +28,9 @@ MP-070 的 Hatch 服务适配见 install/hatch/adapter.ts 的 nativeBindings。M
 
 安装必须接通可用服务，验收止于真实调用之前。第 0 轮把 [服务接线表](generation-api.md#安装接线与零派发验收) 交给构建器，先明确 13 项的处理分支、隔离副本和截停位置。第 2 轮核对 MP-026、035、037，第 3 轮核对 MP-048、049、057、063、068、085、088，第 4 轮按 MP-070 对照同一生效构建的 services、功能回读和生产检查。正式入口 403 只证明门禁。MP-063 普通问答与 MP-085 多步委托分开取证，委托隔离与回调身份未核实的分支保持关闭。
 
-MP-084 的 v1.0.23 私人安装沿用 I1、L1。新空间的真实所有者完成两笔记录并重开后可明确选择长期私人工作台。试用必须未开始或已封存。服务端复算账本并以条件更新将空业务库从 locked 转为 private，按所有者、目标、版本、构建及第二笔摘要保护读写。只在私人通道使用持久业务数据，不导入试用数据。私人模式不原地转为平台交付，entryReady 仍为 false。核对安装、保存及重开三份私人回执，不计入正式进度。平台验收保留独立路径，见[私人安装](space-install.md#私人安装)。
+MP-084 的 v1.0.24 私人安装沿用 I1、L1。可在新空间一次选择长期自用，或逐步完成两笔记录并重开后再选择私人模式。试用必须未开始或已封存。服务端复算账本并以条件更新将空业务库从 locked 转为 private，按所有者、目标、版本、构建及第二笔摘要保护读写。只在私人通道使用持久业务数据，不导入试用数据。私人模式不原地转为平台交付，entryReady 仍为 false。核对安装、保存及重开三份私人回执，不计入正式进度。平台验收保留独立路径，见[私人安装](space-install.md#私人安装)。
 
-MP-084 的 Hatch 首装允许本人或明示受托者使用真实所有者会话确认一次自检，服务端在独立 mp_owner_check 表记录时间与作用域，另一次只读请求核对持久记录并列出当前候选、手动交接和直连状态。自检不产生正式进度。另行确认可在锁定账本用 ownerInstall 记录两项第 0 轮事实。按首笔、追加、重开三份回执复算，递归排序对象键，保留数组顺序。另获授权可在锁定的第二笔后进入一次 60 分钟私有试用，沿用工作台与业务处理器，使用独立试用字段。核对项目和画布重开、封存及过期拒写。画布和首页在同一文档返回安装页，重新读取账本。安装者接续前必须核对两笔原始记录，已开始的试用须封存。服务端在宿主锁内分别核对同步授权、独立验收和交付批准，重新打开正式页面读回，不能用试用记录代替。试用不授权正式入口、服务或交付。正式验收仍需在真实事件追加前后两次回读正式入口，核对同步和交付的调用方身份。MP-070 只接受同构建有效输入抵达实际调用边界的证据，参数错误、资源不存在、服务关闭等拒绝单列。MP-063 普通问答与 MP-088 摘要须分别直连推理并同步返回。MP-088 在隔离副本预置已完成的虚构历史以触发摘要。
+MP-084 的 Hatch 逐步验收允许本人或明示受托者使用真实所有者会话确认一次自检，服务端在独立 mp_owner_check 表记录时间与作用域，另一次只读请求核对持久记录并列出当前候选、手动交接和直连状态。自检不产生正式进度。另行确认可在锁定账本用 ownerInstall 记录两项第 0 轮事实。按首笔、追加、重开三份回执复算，递归排序对象键，保留数组顺序。另获授权可在锁定的第二笔后进入一次 60 分钟私有试用，沿用工作台与业务处理器，使用独立试用字段。核对项目和画布重开、封存及过期拒写。画布和首页在同一文档返回安装页，重新读取账本。安装者接续前必须核对两笔原始记录，已开始的试用须封存。服务端在宿主锁内分别核对同步授权、独立验收和交付批准，重新打开正式页面读回，不能用试用记录代替。试用不授权正式入口、服务或交付。正式验收仍需在真实事件追加前后两次回读正式入口，核对同步和交付的调用方身份。MP-070 只接受同构建有效输入抵达实际调用边界的证据，参数错误、资源不存在、服务关闭等拒绝单列。MP-063 普通问答与 MP-088 摘要须分别直连推理并同步返回。MP-088 在隔离副本预置已完成的虚构历史以触发摘要。
 
 MP-070 的完整候选验收同时核对同一安装中的 B01–B16、六个前端检查点与服务封存记录。后台固定样本使用独立试验表，前端测量只取隔离页面。三者不代替正式交付授权。
 
@@ -59,7 +61,7 @@ MP-085 的多步聊天在服务端通过两次结构化推理生成受限查询�
 
 MP-001、002、004、040、070、084 的前后台联测沿用 I1、I2 与既有 B01–B16。用同一候选版的安装视图、工作台、桥接和业务模块核对进度回读、真实界面保存、重开与关闭。实验授权与正式交付分离。开发仓库入口为 `verification/portability/workbench/`。封存后按[网页操作](../verification/portability/installation/owner.md)只读准备原件，再手动下载。以浏览器实际落盘及独立比对为准。
 
-v1.0.23 沿用 B01–B16 与原 MP 编号。小型私有工作区可由 `records.mjs` 的 `conditionalStore` 在宿主单行条件更新上执行同一业务路由。未授权、版本冲突、超出 512 KiB 快照或写入异常均不发布草稿。隔离验证见 `verification/portability/business/`，与安装报告的宿主通过证据分开。
+v1.0.24 沿用 B01–B16 与原 MP 编号。小型私有工作区可由 `records.mjs` 的 `conditionalStore` 在宿主单行条件更新上执行同一业务路由。未授权、版本冲突、超出 512 KiB 快照或写入异常均不发布草稿。隔离验证见 `verification/portability/business/`，与安装报告的宿主通过证据分开。
 
 MP-002、004、040、070 的 R3 专项试验仅验证小型隔离样本的带版本条件更新、单记录撤权及四次媒体取证。未纳入安装清单，不能替代 I1、B01–B16 或正式后台事务证明。
 
@@ -79,7 +81,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
 | MP-001 | 0 | 私人旁聊接管安装与目标核实 | MUSE.md IMPLEMENTATION-PRINCIPLES.md docs/space-install.md prototype/space/entry.tsx | server/production.ts#features tools/space-source.mjs | 主聊自动新建或续用唯一私人旁聊，旁聊直接接单，核对账号、唯一空间、存储、读写和委托能力 | 核实接单回执，不重复建聊或建空间，边界不明停止写入，缺能力单列 | 无 | I1 S1 |
-| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html prototype/space/entry.tsx | prototype/install/progress.mjs prototype/install/sync.mjs prototype/install/view.mjs tools/muse-check.mjs | Hatch 空账本允许本人或明确受托操作已登录所有者页自检，单独授权后按固定事件初始化账本、确认读回并重开核对，首装各入口铺满视口，按交流语言展示同一账本的十步进度，待确认时暂停动画并提示返回 Muse 对话，可单独开启隔离试用，正式工作台仅在宿主核验交付后加载 | 返工、断线、摘要与账本不符或状态缺失不放行，无法同步时在同一私人旁聊回报 | install | I1 L1 |
+| MP-084 | 0 | 安装进度与旁聊回退 | prototype/install/index.html prototype/space/entry.tsx | prototype/install/progress.mjs prototype/install/sync.mjs prototype/install/view.mjs tools/muse-check.mjs | Hatch 新装可由所有者直接选择一键私人安装。逐步验收允许本人或明确受托操作已登录所有者页自检，单独授权后按固定事件初始化账本、确认读回并重开核对，首装各入口铺满视口，按交流语言展示同一账本的十步进度，待确认时暂停动画并提示返回 Muse 对话，可单独开启隔离试用，正式工作台仅在宿主核验交付后加载 | 返工、断线、摘要与账本不符或状态缺失不放行，无法同步时在同一私人旁聊回报 | install | I1 L1 |
 | MP-089 | 0 | 安装加速与正常安装回退 | prototype/install/index.html | tools/install-plan.mjs verification/scripts/sidechat.py | 私人旁聊核实能力后分工准备，主代理验收回执，唯一构建者按原十步写入 | 缺能力直接正常安装，异常停用加速并按原账本续做，回读与验收不减项 | install | I1 L1 |
 | MP-002 | 0 | 核定安装或升级版本 | UPGRADE.md | version.json | 固定来源、修订、数据与规则版本，核对构建器收件、原件摘要、实际入口及生效证据 | 不得混版、照摘要重写或用重复回执代替验收 | 无 | I2 |
 | MP-003 | 0 | 加载工作台内置规则 | skills/README.md | version.json skills/musepot-editor/SKILL.md skills/manifest.json tools/video-workbench.mjs | 当前工作台核对模式、正文与摘要，剪辑规则另核 | 缺件或摘要不符停用对应模式，不全局安装 | 无 | LV1 I1 |
@@ -97,7 +99,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | 编号 | 步骤 | 功能与入口 | 前端或规范 | 服务或规则 | 数据归属与应见结果 | 异常与回读 | 图 | 验收 |
 |---|---|---|---|---|---|---|---|---|
 | MP-010 | 1.3 | 快速创作 | src/pages/Home.tsx | server/index.ts#/api/projects/quick-create server/db.ts#tx prototype/install/business.mjs | 自动编号并一次保存项目与首张画布，直接进入 | 连点不重复，失败不留半个项目 | quick-create | F14 |
-| MP-011 | 1.3 | 新建项目与系列 | src/pages/Projects.tsx | server/index.ts | 独立作品可不选系列，有系列时可切回独立 | 空系列不显示多余选择框 | projects | F2 |
+| MP-011 | 1.3 | 新建项目与系列 | src/pages/Projects.tsx prototype/space/bridge.ts | server/index.ts prototype/install/business.mjs | 创建防连点，响应不明只读核对。独立作品可不选系列，有系列时可切回独立 | 空系列不显示多余选择框 | projects | F2 |
 | MP-012 | 1.3 | 项目筛选、列表与封面视图 | src/pages/Projects.tsx | src/api.ts | 类型、状态与列表视图可切换，封面占位同宽 | 无图、坏图时标题仍对齐 | projects projects-grid | F16 F2 |
 | MP-013 | 1.3 | 项目重命名与归档 | src/pages/Projects.tsx src/pages/Project.tsx | server/index.ts | 两处菜单更新同一项目，引用 ID 不变 | 刷新核对同名项目和旧链接 | project-export project-home | F14 S3 |
 | MP-014 | 1.3 | 项目内画布、分镜、写作、资料 | src/pages/Project.tsx | src/router.ts src/resume.ts | 首页四张等大像素卡，上排画布、分镜，下排写作、资料，页签同序，继续创作直达上次位置 | 切项目不串画布和选中状态 | project-home project-canvases | F14 T8 F26 |
@@ -140,7 +142,7 @@ B01 核对导入会话、两轮 ID 对照与独立回读，B07 复算原始 ZIP�
 | MP-038 | 2 | 指定关联 | src/Studio.tsx | server/associations.ts#currentReferences server/studio.ts#render | 手选分镜并分配用途，跟随或固定版本 | 切换模式和确认页临时移除不改原关联 | interactions/context confirm | F12 T9 |
 | MP-078 | 2 | 独立创作 | src/Studio.tsx | server/associations.ts | 只保留本镜与主动附件，不自动带入背景 | 切回指定关联时原选择还在 | interactions/context | F12 |
 | MP-039 | 2 | 素材列表与筛选 | src/pages/Library.tsx | server/index.ts | 按媒体形式、用途和检索词组合查询 | 空库不混入样本，项目范围可复核 | library-empty library | F9 F14 F25 |
-| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx src/Media.tsx | server/files.ts prototype/space/bridge.ts prototype/install/uploads.mjs | 空间上传按块用宿主 SDK 编码，添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
+| MP-040 | 2 | 素材详情与附件管理 | src/pages/Library.tsx src/Media.tsx | server/files.ts prototype/space/bridge.ts prototype/install/uploads.mjs | 空间下载遇瞬时故障限次补读，上传按块用宿主 SDK 编码，添加、查看或移除附件，保留顺序与标签 | 失败可重试，共享文件仍可读 | library-detail library-scene library-prop library-reference | F9 |
 | MP-041 | 2 | 画布和分镜预览入库 | src/SaveReference.tsx src/Takes.tsx | server/files.ts#saveReference prototype/install/business.mjs | 将选定版本原件存为参考，复用文件 | 并发点按不重复，不可读时不报成功 | library-saved video-preview | F13 |
 | MP-042 | 2 | 回收站与恢复 | src/pages/DataPanel.tsx | server/recovery.ts#recycle server/recovery.ts#recover prototype/install/business.mjs | 保留删除状态及关联，按对象恢复 | 恢复不串项目，检查孤儿引用 | 无 | S3 |
 | MP-043 | 2 | 整库备份与导入 | src/pages/DataPanel.tsx | server/archive.ts server/io.ts | 在隔离库核对 JSON、ZIP、附件及合并 | 坏包或冲突不覆盖原数据 | 无 | S3 U2 |

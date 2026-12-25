@@ -40,6 +40,7 @@ export function ManualTake({shot,input,versions,close,done,extend}:{
   const [file,choose]=useState<File>();
   const [url,preview]=useState('');
   const [ready,loaded]=useState(false);
+  const submitting=useRef(false);
   const [saving,busy]=useState(false);
   const [progress,report]=useState('');
   const [uncertain,lock]=useState(false);
@@ -78,7 +79,8 @@ export function ManualTake({shot,input,versions,close,done,extend}:{
     if(text.current?.value===handoff)setCopyNote('已复制交接内容');
   }
   async function save(){
-    if(!file||saving||uncertain||warning||!ready)return;
+    if(!file||saving||submitting.current||uncertain||warning||!ready)return;
+    submitting.current=true;
     busy(true);fail('');
     try{
       report(t('准备上传'));
@@ -102,6 +104,7 @@ export function ManualTake({shot,input,versions,close,done,extend}:{
     }catch(e){
       const message=(e as Error).message;
       if(e instanceof DOMException&&e.name==='SaveUnconfirmed')lock(true);
+      else submitting.current=false;
       if(inSpace()&&e instanceof ApiError&&e.status===413){
         fail(message==='Upload size limit'
           ?'文件超出当前空间上限。请保留原件，将副本压缩至 192 KiB 以内或改选小文件。'

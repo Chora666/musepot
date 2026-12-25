@@ -24,7 +24,7 @@ const parents={
   canvas_edges:{canvas_id:'canvases',from_id:'canvas_nodes',to_id:'canvas_nodes'},gen_tasks:{node_id:'canvas_nodes'}
 };
 
-function database(tx){
+function database(tx,createId){
   async function live(t,id){
     check(typeof id==='string'&&id.length>0,400,'Missing record id');
     const row=await tx.get(t,id);
@@ -38,7 +38,12 @@ function database(tx){
     check(same(saved,row),500,'Record not persisted');
     return saved;
   }
-  function insert(t,data,id=newId()){
+  async function insert(t,data,id){
+    if(id===undefined&&createId?.table===t){
+      id=createId.value;
+      check(!await tx.get(t,id),409,'Record already exists');
+    }
+    id??=newId();
     const now=Date.now();
     const empty=Object.fromEntries(Object.keys(TABLES[t]).map(k=>[k,TABLES[t][k]==='bool'?false:null]));
     return save(t,{...empty,...DEFAULTS[t],...data,id,created_at:now,updated_at:now,deleted_at:null});
@@ -467,7 +472,15 @@ export function businessAction(scope,store,{maxBytes=200*1024*1024}={}){
       check(['request','begin','put','commit','get'].includes(q?.op),400,'Invalid business operation');
       return await store.transaction(scope,async tx=>{
         check(tx.entryReady===true,403,'Workspace unavailable');
-        const db=database(tx);
+        // Bind a single new row to a desktop recovery read. Never overwrite an existing or deleted row.
+        let createId;
+        if(q.createId!==undefined){
+          const table=q.path==='/api/t/projects'?'projects':q.path==='/api/takes/manual'?'takes':null;
+          check(q.op==='request'&&q.method==='POST'&&table&&typeof q.createId==='string'&&
+            /^[a-f0-9]{16}$/.test(q.createId),400,'Invalid create id');
+          createId={table,value:q.createId};
+        }
+        const db=database(tx,createId);
         const revision=(await tx.get('_meta','revision'))??0;
         check(Number.isSafeInteger(revision)&&revision>=0,500,'Invalid revision');
         const write=q.op==='commit'||(q.op==='request'&&q.method!=='GET');
