@@ -2,6 +2,7 @@
 // an immutable grant and claim the exact prepared job atomically before sending.
 import {requireValue as check} from './records.mjs';
 import {video2Request} from './video2.mjs';
+import {prepareMedia} from './services.mjs';
 
 export const mediaKinds=['transcribe','dictation','referenceImage','video','longVideo','editing'];
 
@@ -47,4 +48,40 @@ export function mediaProviders(ports={}){
     };
   }
   return providers;
+}
+
+// Optional Model API edits. The host claims the exact request, then validates
+// and stores the returned WebP privately. No key or base64 enters the canvas.
+export function image2Api({enabled=false,apiKey,transport,jobs}={}){
+  if(enabled!==true)return null;
+  check(typeof apiKey==='string'&&/^\S+$/.test(apiKey)&&typeof transport==='function'&&
+    ['resolve','claim','save'].every(k=>typeof jobs?.[k]==='function'),503,'Image provider unavailable');
+  const model='muse-image-2.0';
+  const sizes={'16:9':'2048x1152','9:16':'1152x2048','1:1':'1600x1600','4:3':'1536x1152','3:4':'1152x1536'};
+  const port=mediaProviders({referenceImage:{
+    resolve:key=>jobs.resolve(key),claim:job=>jobs.claim(job),
+    async send({requestId,body}){
+      let result;
+      try{
+        const response=await transport('https://api.meta.ai/v1/images/edits',{
+          method:'POST',redirect:'error',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},
+          body:JSON.stringify(body)
+        });
+        if(response?.ok===true&&!response.redirected)result=await response.json();
+      }catch{check(false,502,'Image transport failed');}
+      const data=result?.data;
+      check(Array.isArray(data)&&data.length===1&&typeof data[0]?.b64_json==='string'&&
+        data[0].b64_json.length>0,502,'Invalid image response');
+      return jobs.save(requestId,data[0].b64_json);
+    }
+  }}).referenceImage;
+  return {...port,prepare(request,key,grant){
+    check(grant?.model===model,403,'Unapproved image model');
+    const job=port.prepare(prepareMedia('referenceImage',request,grant),key,grant);
+    const {images,prompt,ratio}=job.body;
+    check(images.length<=10,422,'Too many reference images');
+    const roles=images.flatMap((image,i)=>image.use?['Image '+(i+1)+': '+image.use]:[]);
+    return {...job,body:{model,prompt:[prompt,...roles].join('\n'),...(ratio?{size:sizes[ratio]}:{}),
+      output_format:'webp',images:images.map(({fileId})=>({file_id:fileId}))}};
+  }};
 }

@@ -3,13 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ApiError, api, dataChanged, db, invalidate } from './api';
 import { Sheet } from './ui';
 import { toast } from './ui-store';
+import { inSpace } from './transport';
 import type { RowMap, TableName } from '../shared/model';
 
 type Fields = Record<string, unknown>;
 type Draft = {
   table: TableName; id: string; base: Fields; patch: Fields;
   timer?: number; saving?: Promise<boolean>; error?: string; conflict?: Fields; volatile?: boolean;
-  stored?: string; revision?: number;
+  stored?: string; revision?: number; unconfirmed?:boolean;
 };
 const prefix = 'musepot:pending:';
 const pending = new Map<string, Draft>();
@@ -18,6 +19,58 @@ let version = 0;
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 const emit = () => { version++; listeners.forEach(fn => fn()); };
 const keyOf = (d: Draft) => prefix + d.table + ':' + d.id;
+
+// The host can recreate its iframe on reload. Retain only the pending fields in
+// this tab, separated by the verified installation. Never replay a recovered write.
+let draftKey:CryptoKey|undefined;
+let slot='', checkpointed=false, sequence=0;
+function encode(bytes:Uint8Array){
+  let binary='';
+  for(const byte of bytes)binary+=String.fromCharCode(byte);
+  return btoa(binary);
+}
+async function checkpoint(){
+  if(!draftKey)return;
+  const current=++sequence;
+  checkpointed=false;
+  try{
+    if(!pending.size){window.sessionStorage.removeItem(slot);return;}
+    const rows=[...pending.values()].map(({table,id,base,patch})=>({table,id,base,patch}));
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=new TextEncoder().encode(JSON.stringify(rows));
+    const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},draftKey,data);
+    if(sequence!==current)return;
+    const bytes=new Uint8Array(12+sealed.byteLength);
+    bytes.set(iv);bytes.set(new Uint8Array(sealed),12);
+    window.sessionStorage.setItem(slot,encode(bytes));
+    checkpointed=true;
+  }catch{
+    if(sequence===current)toast('本机草稿无法写入，请保持页面打开并尽快联网保存','err');
+  }
+  if(sequence===current&&[...pending.values()].some(d=>d.error))emit();
+}
+
+export async function restorePrivateDrafts(hash:string){
+  if(slot||!inSpace()||!hash)return;
+  window.addEventListener('beforeunload',event=>{
+    if(pending.size&&!checkpointed){event.preventDefault();event.returnValue=true;}
+  });
+  try{
+    // This separates installs in a shared origin. The ledger is not an access token.
+    const derive=(purpose:string)=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(purpose+hash));
+    slot=prefix+encode(new Uint8Array(await derive('slot:')));
+    draftKey=await crypto.subtle.importKey('raw',await derive('draft:'),'AES-GCM',false,['encrypt','decrypt']);
+    const saved=window.sessionStorage.getItem(slot);
+    if(!saved)return;
+    const bytes=Uint8Array.from(atob(saved),c=>c.charCodeAt(0));
+    const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},draftKey,bytes.subarray(12));
+    for(const {table,id,base,patch} of JSON.parse(new TextDecoder().decode(raw))){
+      const d:Draft={table,id,base,patch,unconfirmed:true,error:'已恢复未同步草稿，请先核对。'};
+      pending.set(keyOf(d),d);
+    }
+    checkpointed=!!pending.size;
+  }catch{toast('无法读取本机草稿，请检查浏览器存储设置','err');}
+}
 
 function persist(d: Draft) {
   const { table, id, patch, base } = d;
@@ -34,6 +87,7 @@ function persist(d: Draft) {
     if (!d.volatile) toast('本机草稿无法写入，请保持页面打开并尽快联网保存', 'err');
     d.volatile = true;
   }
+  void checkpoint();
   d.revision = version + 1;
   emit();
 }
@@ -47,7 +101,7 @@ function schedule(d: Draft, ms: number) {
 function flush(d: Draft): Promise<boolean> {
   clearTimeout(d.timer);
   if (d.saving) return d.saving;
-  if (d.conflict) return Promise.resolve(false);
+  if (d.conflict||d.unconfirmed) return Promise.resolve(false);
   d.saving = (async () => {
     try {
       while (pending.get(keyOf(d)) === d) {
@@ -63,12 +117,13 @@ function flush(d: Draft): Promise<boolean> {
       }
       return true;
     } catch (e) {
-      d.error = e instanceof ApiError ? e.message : '连接中断';
+      d.unconfirmed=e instanceof DOMException&&e.name==='SaveUnconfirmed';
+      d.error = d.unconfirmed?'保存回执未确认，请先核对草稿。':e instanceof ApiError ? e.message : '连接中断';
       if (e instanceof ApiError && e.status === 409) {
         const row = await api<Fields>(`/api/t/${d.table}/${d.id}`).catch(() => null);
         if (row) d.conflict = row;
       }
-      if (!d.conflict && (!(e instanceof ApiError) || e.status >= 500)) schedule(d, 5000);
+      if (!d.unconfirmed && !d.conflict && (!(e instanceof ApiError) || e.status >= 500)) schedule(d, 5000);
       d.revision = version + 1;
       emit();
       return false;
@@ -127,16 +182,16 @@ export function SaveIssues() {
   const failed = [...pending.values()].filter(d => d.error);
   if (!failed.length) return null;
   return <>
-    <button className="btn line" style={{ position: 'fixed', right: 12, top: 'calc(var(--safe-t) + 8px)', zIndex: 75, background: 'var(--bg2)', color: 'var(--danger)' }} onClick={() => setOpen(true)}>
+    <button className="btn line" style={{ position: 'fixed', right: 12, top: 'calc(var(--safe-t) + var(--workspace-bar, 0px) + 8px)', zIndex: 75, background: 'var(--bg2)', color: 'var(--danger)' }} onClick={() => setOpen(true)}>
       {t('保存失败')} · {t(failed.some(d => d.conflict) ? '处理冲突' : '查看草稿')}
     </button>
     <Sheet open={open} onClose={() => setOpen(false)}>
       <h2 className="h2">{t('未同步的草稿')}</h2>
       {failed.map(d => <section key={keyOf(d)} className="section">
-        <p>{t(d.error ?? '')} · {t(d.volatile ? '仅在当前页面' : '已存到本机')}</p>
+        <p>{t(d.error ?? '')} · {t(checkpointed?'已在本页暂存，关闭前请复制':d.volatile || inSpace() ? '仅在当前页面' : '已存到本机')}</p>
         {Object.keys(d.patch).map(k => <div key={k}>
           <div className="label">{t('本机')} · {k}</div>
-          <textarea className="textarea" readOnly value={format(d.patch[k])} />
+          <textarea className="textarea" rows={inSpace()?6:undefined} readOnly value={format(d.patch[k])} />
           {d.conflict && <><div className="label">{t('服务器')}</div><textarea className="textarea" readOnly value={format(d.conflict[k])} /></>}
         </div>)}
         <div className="row wrap">
@@ -145,6 +200,7 @@ export function SaveIssues() {
               for (const k of Object.keys(d.base)) d.base[k] = d.conflict[k];
               d.conflict = undefined;
             }
+            d.unconfirmed=false;
             void flush(d);
           }}>{t(d.conflict ? '用本机版本覆盖' : '重试保存')}</button>
           <button className="btn" onClick={() => {

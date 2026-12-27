@@ -287,7 +287,7 @@ export async function buildHost(dest){
     copy(join(base,'workbench.d.mts'),join(client,'workbench.d.mts'));
     copy(join(base,'schema.sql'),join(kit,'schema.sql'));
     for(const f of ['port.mjs','main.mjs'])copy(join(base,f),join(dir,f));
-    for(const f of ['core.mjs','video2.mjs','media.mjs','migration.mjs'])copy(join(base,f),join(folder,f));
+    for(const f of ['core.mjs','video2.mjs','media.mjs','migration.mjs','generation.mjs'])copy(join(base,f),join(folder,f));
     // Keep the product's source projection. A cold cache preserves prior selections.
     const projection=read(join(root,'prototype/server/sources.ts'),'utf8').match(/export const short[^]*?(?=type Key =)/)?.[0];
     assert(projection?.includes('function canvasSources(canvasId: string)'));

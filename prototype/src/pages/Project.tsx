@@ -15,7 +15,8 @@ import { pickIdea, toCanvas } from '../pickers';
 import { CaptureButton, QuickCapture } from './QuickCapture';
 import { DownloadButton } from '../DownloadButton';
 import { downloadProject } from '../download';
-import { CanvasList } from './Canvas';
+import { CanvasList, ReadStage } from './Canvas';
+import { inSpace } from '../transport';
 import { HomeEntryGlyph, MusePotLoader } from '../MusePot';
 import { toast } from '../ui-store';
 import { BIBLE_SECTIONS, OVERVIEW_FIELDS, PROJECT_STAGES, PROJECT_TYPES, SCRIPT_KINDS, SHOT_SIZES } from '../../shared/labels';
@@ -86,7 +87,9 @@ export function RenameProject({ project, close }: { project: Project; close: () 
 }
 
 export function ProjectPage({ id, tab }: { id: string; tab: string }) {
-  const { data: original, error } = useQuery<Project>(`/api/t/projects/${id}`);
+  const projectPath='/api/t/projects/'+id;
+  const result=useQuery<Project>(projectPath);
+  const { data: original, error }=result;
   const [p, edit] = useDraft('projects', original);
   const { query, backToCanvas } = useRoute();
   const [menu, setMenu] = useState(false);
@@ -97,6 +100,7 @@ export function ProjectPage({ id, tab }: { id: string; tab: string }) {
   const sections = shotsMode || home || tab === 'canvases' ? null : WRITING.some(([key]) => key === tab) ? WRITING : MATERIALS;
   const active = sections ? sections[0][0] : shotsMode ? 'shots' : tab;
   const resume = query.has('resume') && original ? position(id, original.resume) : undefined;
+  if (!p && inSpace()) return <ReadStage path={projectPath} result={result} label={t('项目')} back="/projects"/>;
   if (!p && error) return <div className="page empty">{error}</div>;
   if (p?.deleted_at) return <div className="page empty">{t('项目已移到回收站')}</div>;
   if (!p) return <MusePotLoader page />;

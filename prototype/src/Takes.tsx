@@ -1,5 +1,5 @@
-import { Picture } from './Media';
-import { ManualTake } from './ManualTake';
+import { Picture, useMedia, useInterruptedMedia, retryInterruptedMedia } from './Media';
+import { ManualTake, cover } from './ManualTake';
 import { t, tn, tParts, tMention, displayPrompt, storedPrompt } from './i18n';
 import { usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
@@ -7,7 +7,7 @@ import { VideoDuration } from './DurationInput';
 import { videoWarning, type Features, type Quote } from '../shared/longVideo';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { api, db, ApiError, fileUrl, invalidate, q, useQuery } from './api';
+import { api, db, ApiError, fileUrl, invalidate, q, uploadFile, useQuery } from './api';
 import { nav } from './router';
 import { ClipPlayer } from './CanvasVideo';
 import { SaveReference } from './SaveReference';
@@ -81,8 +81,186 @@ export function ShotRename({shot,label,close}:{shot:Shot;label:string;close:()=>
   </Dialog>;
 }
 
-export function Review({boards,analysisRevision,input,shot,node,close,quick:template,done,remix=false,version,retryOf}:{
-  analysisRevision?:string; boards?:import('../shared/model').Canvas[];
+type SpaceQuote=Quote&{native?:boolean;reference?:boolean;agent?:boolean};
+type SpaceResult={id:string;node:string;stage:string;url?:string;mime:string;bytes:number;take?:Take;sha?:string;previous?:{id:string;sha:string}};
+const resultIssue={
+  waiting:'智能体处理中。画布会自动核对原任务，关闭后可重开继续。',
+  blocked:'智能体未能交回可验证的文件。请查看任务状态，勿重复生成。',
+  wrongAction:'回调动作与本任务不符，未导入。',
+  missingBlob:'已收到回执，但未找到对应的私有文件。请稍后核对。',
+  lostTask:'宿主已找不到原任务。可核对并导回暂存文件，保留平台未确认标记。',
+  unconfirmed:'已找到私有文件，但平台未确认任务完成。可单独导回，保留平台未确认标记。',
+  unknown:'原任务暂无可核对的文件回执，请勿重复生成。',
+  invalid:'宿主返回的文件信息不完整或不匹配，未导入。',
+  unsaved:'宿主已返回文件信息，但回执保存未确认。请核对原任务。',
+  unavailable:'暂时无法读取原任务的文件信息，请保留原任务。',
+  address:'已取得文件信息，无法确认文件的同源地址。',
+  read:'已取得文件信息，暂时无法读取原文件。',
+  mismatch:'已取得文件信息，文件大小或类型不符，未导入。',
+  decode:'已取得文件信息，文件解码失败，未导入。',
+  upload:'已取得文件信息，工作台文件保存未确认。',
+  attach:'文件已保存，候选写入未确认。请重开核对原任务。'
+};
+type ResultIssue=keyof typeof resultIssue;
+
+type Progress=(s:ResultIssue,sha?:string)=>void;
+const collecting=new Map<string,{operation:Promise<Take>;listen:(step:Progress)=>void}>();
+function collectSpaceResult(id:string,node:string,video:boolean,step:Progress,recover?:string){
+  const key=node+':'+id;
+  const active=collecting.get(key);
+  if(active){active.listen(step);return active.operation;}
+  // A manual check can join the automatic read. Both callers need the same failure stage.
+  const listeners=[step];
+  let latest:Parameters<Progress>|undefined;
+  const operation=readSpaceResult(id,node,video,(...args)=>{
+    latest=args;
+    for(const notify of listeners)notify(...args);
+  },recover).finally(()=>collecting.delete(key));
+  collecting.set(key,{operation,listen(notify){
+    listeners.push(notify);
+    if(latest)notify(...latest);
+  }});
+  return operation;
+}
+
+export function useRecoverImages(canvas:string){
+  useEffect(()=>{
+    if(!inSpace())return;
+    let closed=false;
+    let timer:number|undefined;
+    let active=false,again=false,errors=0;
+    const failures=new Map<string,number>();
+    const stopped=new Set<string>();
+    async function recover(){
+      const tasks=await api<{id:string;node:string;agent?:boolean;video?:boolean}[]>('/api/gen/pending/'+canvas);
+      errors=0;
+      let more=false;
+      for(const {id,node,video} of tasks){
+        if(closed)return;
+        if(stopped.has(id)||(failures.get(id)??0)>3)continue;
+        let issue:ResultIssue|undefined;
+        try{
+          await collectSpaceResult(id,node,!!video,s=>{issue=s;});
+          failures.delete(id);
+          invalidate('/api/t/takes','/api/t/gen_tasks','/api/t/canvas_nodes','/api/t/canvas_edges');
+          const key='musepot:studio:pending:node:'+node;
+          try{if(localStorage.getItem(key)===id)localStorage.removeItem(key);}catch{}
+        }catch(e){
+          if(issue==='waiting'){
+            failures.delete(id);
+            more=true;
+          }else if(e instanceof ApiError&&![408,500,502,503,504].includes(e.status)){
+            stopped.add(id);
+          }else if(issue==='upload'&&e instanceof DOMException&&e.name==='UploadInterrupted'){
+            // Only uncommitted parts can resume on the next explicit wake.
+            failures.set(id,4);
+          }else if(!issue||['missingBlob','unavailable','address','read','unknown','unconfirmed','lostTask'].includes(issue)){
+            const count=(failures.get(id)??0)+1;
+            failures.set(id,count);
+            if(count<=3)more=true;
+          }else{
+            // Never replay an uncertain commit or attach, or accept an unconfirmed file.
+            stopped.add(id);
+          }
+        }
+      }
+      return more;
+    }
+    async function start(){
+      if(active){again=true;return;}
+      active=true;
+      const more=await recover().catch(()=>++errors<=3);
+      active=false;
+      if(closed)return;
+      if(again){again=false;void start();}
+      else if(more)timer=window.setTimeout(start,8000);
+    }
+    function wake(){
+      window.clearTimeout(timer);
+      errors=0;
+      failures.clear();
+      void start();
+    }
+    function visible(){if(document.visibilityState==='visible')wake();}
+    const events=['musepot-agent','online','focus','pageshow'];
+    for(const event of events)window.addEventListener(event,wake);
+    document.addEventListener('visibilitychange',visible);
+    start();
+    return ()=>{
+      closed=true;
+      window.clearTimeout(timer);
+      for(const event of events)window.removeEventListener(event,wake);
+      document.removeEventListener('visibilitychange',visible);
+    };
+  },[canvas]);
+}
+
+async function readSpaceResult(id:string,node:string,video:boolean,step:Progress,recover?:string){
+  const result=await api<SpaceResult>('/api/gen/result/'+id);
+  if(result.id!==id||result.node!==node)throw Error();
+  if(result.stage==='saved'&&result.take?.id===id&&result.take.node_id===node&&result.take.status==='done')return result.take;
+  if(result.stage==='lostTask'||result.stage==='unconfirmed'){
+    if(!recover||recover!==result.sha){step(result.stage,result.sha);throw Error();}
+  }else if(result.stage!=='ready'){
+    step(Object.hasOwn(resultIssue,result.stage)?result.stage as ResultIssue:'unavailable');
+    throw Error();
+  }
+  step('address');
+  // The host intercepts a literal relative path even in an opaque sandbox.
+  if(!result.url||/[\s\\?#]/.test(result.url)||result.bytes>32*1024*1024)throw Error();
+  if(!/^\.\/blobs\/[A-Za-z0-9_-][A-Za-z0-9._~=-]*$/.test(result.url)){
+    const url=new URL(result.url);
+    if(url.origin!==location.origin||url.protocol!=='https:'||url.username||url.password||
+       !url.pathname.includes('/blobs/'))throw Error();
+  }
+  step('read');
+  const response=await fetch(result.url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
+  if(!response.ok)throw Error('暂时无法读取生成文件');
+  const raw=await response.blob();
+  step('mismatch');
+  if(raw.size!==result.bytes||!result.mime.startsWith(video?'video/':'image/')||
+     (raw.type!==result.mime&&(video||raw.type&&raw.type!=='application/octet-stream')))
+    throw Error('生成文件与回执不一致');
+  const blob=raw.type===result.mime?raw:raw.slice(0,raw.size,result.mime);
+  if(!video){
+    const h=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+    const header=Array.from(h,b=>String.fromCharCode(b)).join('');
+    const type=header.startsWith('RIFF')&&header.slice(8)==='WEBP'?'image/webp':
+      header.startsWith('\x89PNG\r\n\x1a\n')?'image/png':header.startsWith('\xff\xd8\xff')?'image/jpeg':'';
+    if(type!==result.mime)throw Error();
+  }
+  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),
+    b=>b.toString(16).padStart(2,'0')).join('');
+  if(result.sha&&result.sha!==sha)throw Error();
+  step('decode');
+  let frame:Blob|undefined,seconds:number|undefined;
+  if(video){
+    const player=document.createElement('video');
+    player.muted=true;
+    const src=URL.createObjectURL(blob);
+    try{
+      await new Promise<void>((ok,fail)=>{
+        const timer=setTimeout(()=>fail(Error('视频读取超时')),20000);
+        player.onloadeddata=()=>{clearTimeout(timer);ok();};
+        player.onerror=()=>{clearTimeout(timer);fail(Error('视频解码失败'));};
+        player.src=src;
+      });
+      seconds=player.duration;
+      frame=await cover(player);
+    }finally{URL.revokeObjectURL(src);}
+  }else{
+    const decoded=await createImageBitmap(blob);
+    decoded.close();
+  }
+  step('upload');
+  const file=result.previous?.sha===sha?result.previous:await uploadFile(blob,'MusePot-'+id+(EXT[blob.type]??''));
+  const poster=frame?(await uploadFile(frame,'poster.jpg')).id:undefined;
+  step('attach');
+  return api<Take>('/api/takes/attach',{body:{id,node,file:file.id,poster,seconds,sha,recover}});
+}
+
+export function Review({boards,pendingJob,analysisRevision,input,shot,node,close,quick:template,done,remix=false,version,retryOf}:{
+  pendingJob?:string;analysisRevision?:string; boards?:import('../shared/model').Canvas[];
   retryOf?:string; input:Spec;shot?:string;node?:string;close:()=>void;quick?:(video:boolean)=>Pick<CanvasNode,'canvas_id'|'title'|'x'|'y'|'w'|'h'>;done?:(task:Take)=>void;remix?:string|false;version?:number
 }) {
   const draft=remix&&!input.previous?'musepot:studio:remix:'+remix:'';
@@ -107,31 +285,61 @@ export function Review({boards,analysisRevision,input,shot,node,close,quick:temp
   const chooseBoard=spec.video&&boards&&boards.length>1;
   const destination=chooseBoard?(board||boards[0].id):undefined;
   const receipt='musepot:studio:pending:'+(quick?'canvas:'+quick.canvas_id:node?'node:'+node:remix?'remix:'+remix:'shot:'+shot);
-  const [pending]=useState(()=>{try{return localStorage.getItem(receipt);}catch{return null;}});
+  const [pending]=useState(()=>{try{return pendingJob||localStorage.getItem(receipt);}catch{return pendingJob??null;}});
   const [key,setKey]=useState<string>(()=>pending || crypto.randomUUID());
   const [sending,busy]=useState(false);
   const [unknown,check]=useState(!!pending);
+  const [staged,setStaged]=useState<string>();
   function forget(){
     try { if(localStorage.getItem(receipt)===key) localStorage.removeItem(receipt); } catch {}
   }
   const submitting=useRef(false);
   const [error,fail]=useState('');
   const [edit,editing]=useState(!!remix && !pending);
-  const usage=useQuery<Quote>(unknown||edit?null:'/api/usage/'+(spec.previous?'long':spec.video?'video':'image'));
-  const warning=issue(spec)||(!edit&&features?.[spec.video?'video':'image']===false?'当前工作台不支持此生成方式':'')||
+  const usage=useQuery<SpaceQuote>(unknown||edit?null:'/api/usage/'+(spec.previous?'long':spec.video?'video':'image'));
+  const branch=spec.video?'video':spec.refs.some(r=>r.file)?'referenceImage':'image';
+  const space=inSpace()&&!!node;
+  const agent=space&&!!usage.data?.agent&&(branch==='video'?!usage.data.native:branch==='referenceImage'&&!usage.data.reference);
+  const unavailable=branch==='video'?'此空间没有视频直连接口。可回到分镜使用手动交接。':
+    branch==='referenceImage'?'此空间不支持带图生成，参考图已保留。':'此空间没有可用的文生图接口。';
+  const warning=issue(spec)||(!edit&&inSpace()?
+    !node?'请在画布的图片或视频节点中预览生成':usage.data&&!agent&&!(branch==='referenceImage'?usage.data.reference:usage.data.native)?unavailable:'':
+    !edit&&features?.[spec.video?'video':'image']===false?'当前工作台不支持此生成方式':'')||
     (spec.video?videoWarning(spec.seconds,usage.data,features,!!spec.previous):'');
   function removeRef(item:Ref){
     set(reviseSpec(spec,spec.refs.filter(r=>r!==item)));
   }
-  async function submit() {
+  async function submit(recover?:string) {
     if (submitting.current || (!unknown && (!usage.data || warning))) return;
     submitting.current=true;
+    setStaged(undefined);
     busy(true);
     let dispatched=false;
+    let issue:ResultIssue|undefined;
     try {
       if (!await flushAll()) throw new Error('请先处理未保存的内容');
       let task:Take;
-      if(unknown) {
+      if(space&&node){
+        if(!unknown){
+          try{localStorage.setItem(receipt,key);}catch{unsaved(true);}
+          dispatched=true;
+          const accepted=await api<SpaceResult>('/api/takes/render',{body:{id:key,node,branch,confirm:agent?'delegate-once':'generate-once',quote:usage.data,spec}});
+          check(true);
+          if(accepted.id!==key||accepted.node!==node)throw Error();
+          if(accepted.stage==='waiting'){
+            forget();
+            window.dispatchEvent(new Event('musepot-agent'));
+            close();
+            return;
+          }
+          if(accepted.stage!=='ready'){
+            issue=accepted.stage==='invalid'||accepted.stage==='unsaved'?accepted.stage:'unknown';
+            throw Error();
+          }
+          issue='unavailable';
+        }
+        task=await collectSpaceResult(key,node,spec.video,(s,sha)=>{issue=s;if(sha)setStaged(sha);},recover);
+      }else if(unknown) {
         task=await api<Take>('/api/t/takes/'+key,{signal:AbortSignal.timeout(8000)});
       } else {
         try { localStorage.setItem(receipt,key); } catch { unsaved(true); }
@@ -140,23 +348,28 @@ export function Review({boards,analysisRevision,input,shot,node,close,quick:temp
       }
       forget();
       invalidate('/api/t/takes','/api/t/canvas_nodes','/api/t/canvas_edges');
-      if(unknown && JSON.stringify(spec)!==JSON.stringify(task.spec)) {
+      if(!space && unknown && JSON.stringify(spec)!==JSON.stringify(task.spec)) {
         setKey(crypto.randomUUID()); check(false); fail('上次任务已提交'); return;
       }
       if(draft)try{localStorage.removeItem(draft);}catch{}
       done?.(task); close();
     } catch (e) {
-      if(unknown&&e instanceof ApiError&&e.status===404){forget();check(false);fail('未找到任务，可重新确认');}
+      if(space&&(unknown||issue||dispatched&&(!(e instanceof ApiError)||e.status>=500))){
+        check(true);
+        fail(issue?resultIssue[issue]:'暂未确认结果。请重新打开工作台核对原任务，不要重复生成。');
+      }
+      else if(unknown&&e instanceof ApiError&&e.status===404){forget();check(false);fail('未找到任务，可重新确认');}
       else if(unknown || (dispatched&&(!(e instanceof ApiError)||e.status>=500))){check(true);fail('提交状态未知');}
       else {if(dispatched){forget();invalidate('/api/usage/','/api/status');}fail(e instanceof ApiError&&e.status===404?'生成服务版本已更新，请刷新页面':(e as Error).message);}
     } finally {
+      if(space)invalidate('/api/t/gen_tasks');
       if(shot&&spec.video)invalidate('/api/t/shots','/api/t/canvases','/api/t/canvas_nodes','/api/canvas/');
       submitting.current=false;busy(false);
     }
   }
-  const canEdit = !retryOf && (!!shot || !!node || !!quick);
+  const canEdit = !space && !retryOf && (!!shot || !!node || !!quick);
   const caption=version?spec.label.match(/^(镜|Shot) \d+/)?.[0]??spec.label.replace(/( · (再创作|Remix))+$/,''):spec.label;
-  const title = t(spec.previous?'续写':edit ? (remix?'再创作':'本次生成') : '确认生成')+' · '+tParts(caption);
+  const title = t(space&&unknown?'核对生成结果':spec.previous?'续写':edit ? (remix?'再创作':'本次生成') : '确认生成')+' · '+tParts(caption);
   return <Dialog title={title+(version?' · '+t('基于 V{n}', { n: version }):'')} close={()=>{if(!sending)close();}}>
     <section className="v-stack">
       {suggest&&<span className="sub">{t('自动建议 10 秒，可返回修改')}</span>}
@@ -192,12 +405,15 @@ export function Review({boards,analysisRevision,input,shot,node,close,quick:temp
       {spec.whitebox&&<div className="v-line">{spec.whitebox.points.map(p=>
         <span key={p.id} title={Math.round(p.x*100)+'%, '+Math.round(p.y*100)+'%'}>{p.label} · {p.angle}°</span>)}</div>}
       {!!spec.refs.length && <div><ReferenceCounts refs={spec.refs}/>
-        {spec.refs.map((r,i)=><RefRow key={i} item={r} remove={unknown||sending||retryOf?undefined:()=>removeRef(r)}/>)}</div>}
-      {!edit&&!unknown&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
-      {(warning||error||volatile)&&<div role="alert">{t(warning||error||'草稿仅在当前页面')}</div>}
+        {spec.refs.map((r,i)=><RefRow key={i} item={r} remove={space||unknown||sending||retryOf?undefined:()=>removeRef(r)}/>)}</div>}
+      {!edit&&!unknown&&!warning&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
+      {space&&!unknown&&!warning&&usage.data&&<div className="sub">{t(agent?'将提示词及以上参考交给 Muse 智能体。参考图提供原件，智能体可在 20 分钟内按任务读取。无法核对原件时停止。它可能读取账号上下文并消耗额度。画布会自动核对并保存候选。模型和费用未知。':'确认后将发送提示词和所列参考。宿主未说明模型版本、额度归属与费用。')}</div>}
+      {space&&unknown&&<div className="sub">{t('已有生成任务，只核对并保存结果，不会再次调用生成。')}</div>}
+      {(warning||error||volatile)&&<div role="alert">{t(error||warning||'草稿仅在当前页面')}</div>}
+      {staged&&unknown&&<button className="btn line" disabled={sending} onClick={()=>submit(staged)}>{t('核对并导回暂存文件')}</button>}
     </section>
     <footer><button className="btn line" disabled={sending} onClick={()=>canEdit&&!edit&&!unknown?editing(true):close()}>{t(unknown?'关闭':canEdit&&!edit?'返回修改':'取消')}</button>
-      <button className="btn primary" disabled={sending||(!unknown&&(!!warning||(!edit&&(!usage.data))))} onClick={()=>edit?editing(false):submit()}>{t(sending?'处理中…':unknown?'核对状态':edit?'核对参数':'确认生成')}</button></footer>
+      <button className="btn primary" disabled={sending||(!unknown&&(!!warning||(!edit&&(!usage.data))))} onClick={()=>edit?editing(false):submit()}>{t(sending?'处理中…':unknown?'核对状态':edit?'核对参数':agent?'确认委托 Muse':'确认生成')}</button></footer>
   </Dialog>;
 }
 
@@ -208,6 +424,10 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
   const {data:file}=useQuery<import('../shared/model').FileRow>(canvas&&!take.spec.video&&take.file?'/api/t/files/'+take.file:null);
   const [broken,setBroken]=useState<string>();
   const [attempt,reload]=useState(0);
+  const path=take.file&&!take.fileMissing?fileUrl(take.file)+(inSpace()&&!attempt?'':'?v='+attempt):undefined;
+  const preview=useMedia(path);
+  const interrupted=useInterruptedMedia(path);
+  const failed=!!path&&interrupted||preview==='data:,'||!!preview&&broken===preview;
   const [confirm,ask]=useState(false);
   const [error,fail]=useState('');
   const [busy,lock]=useState(false);
@@ -231,7 +451,7 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
   const adopted=old?.id===take.id;
   const output=take.node_id?all.filter(x=>x.node_id===take.node_id).findIndex(x=>x.id===take.id)+1:0;
   const version=owner?all.filter(x=>x.shot_id===take.shot_id&&x.status==='done').findIndex(x=>x.id===take.id)+1:0;
-  const context=[output?t('画布输出 {n}', { n: output }):'',version?tParts(label)+' V'+version:'',take.stage==='手动导回'?t('手动导回'):'',adopted?t('已采用'):''].filter(Boolean).join(' · ');
+  const context=[output?t('画布输出 {n}', { n: output }):'',version?tParts(label)+' V'+version:'',take.stage==='手动导回'?t('手动导回'):take.stage==='暂存导回 · 平台未确认'?t('暂存导回 · 平台未确认'):'',adopted?t('已采用'):''].filter(Boolean).join(' · ');
   async function locate(){
     if(!take.canvas_id||!take.node_id||!s||!await flushAll())return;
     const node=await api<import('../shared/model').CanvasNode>('/api/t/canvas_nodes/'+take.node_id).catch(()=>null);
@@ -270,12 +490,16 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
           {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} src={fileUrl(item.file)} poster={src(item)}/>:<Picture src={src(item)}/>}
           <figcaption>{t(i?'新版本':'当前采用')}</figcaption>
         </figure>)}</div> :
-        <div className="v-screen">{take.fileMissing?t('附件缺失'):broken===take.file?
-          <button className="btn" onClick={()=>{setBroken(undefined);reload(n=>n+1);}}><Icon name="refresh"/>{t('重新加载')}</button>
-          :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={fileUrl(take.file)+'?v='+attempt} autoPlay loop onError={()=>setBroken(take.file)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
-          :<Picture key={take.file} src={fileUrl(take.file)+'?v='+attempt} onError={()=>setBroken(take.file)} alt={tParts(take.spec.label)}/>}</div>}
+        <div className="v-screen">{take.fileMissing?t('附件缺失'):preview==='data:,'?t('媒体读取失败'):failed?
+          <button className="btn" onClick={()=>{
+            if(interrupted)retryInterruptedMedia(true,path);
+            else {setBroken(undefined);reload(n=>n+1);}
+          }}><Icon name="refresh"/>{t('重新加载')}</button>
+          :!preview?<span role="status" className="sub">{t('正在加载…')}</span>
+          :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={preview} autoPlay loop onError={()=>setBroken(preview)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
+          :<Picture key={take.file} src={preview} onError={()=>setBroken(preview)} alt={tParts(take.spec.label)}/>}</div>}
       <div className="v-line version-actions"><span className="sub grow">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (!take.spec.previous && take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
-        {!confirm&&take.file&&!take.fileMissing&&broken!==take.file&&<SaveReference key={take.file} file={take.file}
+        {!confirm&&take.file&&!take.fileMissing&&!failed&&<SaveReference key={take.file} file={take.file}
           title={(owner?.title||take.spec.label)+(items.length>1?' · V'+(items.indexOf(take)+1):'')}/>}
         {take.fileMissing?null:inSpace()||file?<DownloadButton url={fileUrl(take.file)} name={file?take.spec.label+(EXT[file.mime]??''):''}/>:<a href={fileUrl(take.file)+'?download=1'} download className="btn"><Icon name="download" size={16}/>{t('下载')}</a>}</div>
       {!confirm && items.length>1 && <div className="v-versions">{items.map((v,i)=><button key={v.id} aria-pressed={take.id===v.id} onClick={()=>{choose(v.id);measured(0);setPick(undefined);fail('');}}>

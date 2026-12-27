@@ -9,6 +9,68 @@ import {createHash} from 'node:crypto';
 import {stage,sources} from '../tools/space-source.mjs';
 import {buildHost,verify,verifyCompiled,measure} from '../tools/space-host.mjs';
 import {steps} from '../prototype/install/progress.mjs';
+import {transformSync} from 'esbuild';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+test('host client typechecks against fetch with the Bun preconnect property',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mp-sdk-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  cpSync('prototype/install/hatch/client.tsx',join(dir,'App.tsx'));
+  cpSync('prototype/install/hatch/workbench.d.mts',join(dir,'workbench.d.mts'));
+  writeFileSync(join(dir,'host.d.ts'),`
+    declare namespace fetch { function preconnect(url: string | URL): void }
+    declare module "react" { export type ComponentType = () => unknown }
+    declare module "*server/src/actions" { export const Actions:{musepot:unknown} }
+    declare module "*api" { export const api:Client }
+    interface Client { musepot(input:{payload:string}):Promise<{result:string}> }
+    declare module "@hatch/space-sdk/client" {
+      export function createActionClient<T>(options:{fetch:typeof globalThis.fetch}):Client
+    }`);
+  execFileSync(process.execPath,[fileURLToPath(new URL('../node_modules/typescript/bin/tsc',import.meta.url)),
+    '--noEmit','--strict','--noUncheckedIndexedAccess','--verbatimModuleSyntax','--noUnusedParameters',
+    '--module','esnext','--moduleResolution','bundler','--target','es2022','App.tsx','host.d.ts'],{cwd:dir,stdio:'inherit'});
+});
+
+test('private client cancels only the stalled SDK request and preserves the SDK envelope',async()=>{
+  const {code}=transformSync(readFileSync('prototype/install/hatch/client.tsx','utf8'),{loader:'tsx',format:'cjs'});
+  const sent=[],pending=[];
+  const modules={
+    './api':{api:{musepot:(...args)=>args}},
+    './workbench.mjs':{createApp:api=>api},
+    './workbench.css':{},
+    '@hatch/space-sdk/client':{createActionClient:({fetch})=>({async musepot(input){
+      assert.equal(fetch.preconnect,host.fetch.preconnect);
+      const actionCallId=crypto.randomUUID();
+      const url='/actions/musepot';
+      const init={method:'POST',headers:{'x-request-id':actionCallId},body:JSON.stringify({input,actionCallId})};
+      sent.push(structuredClone({url,...init}));
+      return (await fetch(url,init)).json();
+    }})}
+  };
+  const host={fetch:(url,init)=>new Promise((resolve,reject)=>{
+    pending.push({url,...init,resolve});
+    init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true});
+  })};
+  Object.defineProperty(host.fetch,'preconnect',{value:()=>assert.fail('unexpected preconnect')});
+  const mod={};
+  new Function('module','require','fetch','window','globalThis',code)(mod,id=>modules[id],host.fetch,host,host);
+  const app=mod.exports.default;
+  const first=new AbortController(),second=new AbortController();
+  const a=app.musepot({payload:'a'},first.signal);
+  const b=app.musepot({payload:'b'},second.signal);
+  assert.deepEqual(await app.musepot({payload:'plain'}),[{payload:'plain'}]);
+  assert.equal(pending.length,2);
+  assert.deepEqual(pending.map(({signal,resolve,...request})=>request),sent);
+  assert.deepEqual(pending.map(r=>JSON.parse(r.body).input.payload),['a','b']);
+  const cancelled=assert.rejects(a,{name:'AbortError'});
+  first.abort();
+  assert(pending[0].signal.aborted&&!pending[1].signal.aborted);
+  pending[1].resolve(Response.json({result:'ok'}));
+  await cancelled;
+  assert.deepEqual(await b,{result:'ok'});
+  assert.equal(pending.length,2);
+});
 
 // Real adapter queries and compiled core, with local SDK and SQL binding substitutes only.
 function sql(parts,...args){
@@ -39,21 +101,22 @@ test('official host refuses unverified activation, binds the ledger, and support
   const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
   const {Actions,installer}=new Function('defineAction','z','sql','target',...Object.keys(core),ts+'\nreturn {Actions,installer};')
     (a=>a,z,sql,target,...Object.values(core));
-  assert.deepEqual(Object.keys(Actions),['musepot']);
+  assert.deepEqual(Object.keys(Actions),['musepot','returnmedia','readreference']);
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const ddl=readFileSync(join(dir,'schema.sql'),'utf8').trim();
   assert(ddl.endsWith(core.transferPartsDDL+';'));
   // Reproduce a legacy two-table host until the explicit split-media test.
   db.exec(ddl.slice(0,-core.transferPartsDDL.length-1));
-  let queries=0;
+  let queries=0,snapshots=0;
   const viewer={source:'local',authenticated:true,isOwner:true,userId:'a',ownerUserId:'a',spaceSlug:'offline'};
   const ctx={viewer,slug:target.slug,invocationId:'call',db:()=>({all:async({text,values})=>{
     queries++;
+    if(text.includes('SELECT seq,body FROM mp_installation'))snapshots++;
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.24'};
+  const read={op:'installation',version:'1.0.25'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])
@@ -120,6 +183,326 @@ test('official host refuses unverified activation, binds the ledger, and support
   assert.equal(secondOwner.rows.filter(r=>r.state==='done').length,0);
   assert.equal((await call(create)).status,403);
   assert.equal((await deliver({...scope,verified:true,permission:'deliver'}, {}, {})).status,409);
+  await t.test('owner-only render claims, attachment, downstream video preview and lost responses',async t=>{
+    const personal={op:'ownerPrivate',version:read.version,build:tag,hash:secondOwner.bootstrap.hash};
+    assert.equal((await call({...personal,mode:'install-private'})).status,201);
+    const rpc=(request,v)=>call({...personal,mode:'rpc',request},v);
+    const req=(path,body,expected)=>({op:'request',method:body?'POST':'GET',path,body,expected});
+    const board='a'.repeat(16),image='b'.repeat(16),video='c'.repeat(16),script='d'.repeat(16);
+    const seed=[
+      ['canvases',board,{}],
+      ['canvas_nodes',script,{canvas_id:board,type:'text',title:'故事',data:{text:'A rain shower'}}],
+      ['canvas_nodes',image,{canvas_id:board,type:'image',title:'图片',data:{prompt:'蓝色',params:{aspect:'16:9'}}}],
+      ['canvas_nodes',video,{canvas_id:board,type:'video',title:'视频',data:{prompt:'雨停',params:{aspect:'16:9',duration:30}}}],
+      ['canvas_nodes','1'.repeat(16),{canvas_id:board,type:'image',title:'参考',data:{prompt:'雨停'}}],
+      ['canvas_edges','2'.repeat(16),{canvas_id:board,kind:'ref',from_id:image,to_id:'1'.repeat(16)}],
+      ['canvas_edges','e'.repeat(16),{canvas_id:board,kind:'ref',from_id:script,to_id:image}],
+      ['canvas_edges','f'.repeat(16),{canvas_id:board,kind:'ref',from_id:image,to_id:video}]
+    ].map(([kind,id,r])=>({kind,id,value:{id,...r,deleted_at:null}}));
+    db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(seed));
+    const get=path=>rpc(req(path));
+    const pre=id=>get('/api/gen/preview/'+id);
+    assert.equal((await pre(video)).status,422);
+    const beforeImage=await pre(image);
+    assert.equal(beforeImage.data.references[0].ref.text,'A rain shower');
+    assert.equal((await get('/api/usage/image')).data.native,false);
+    let sends=0;
+    ctx.tool={generate_media:async(prompt,options)=>{
+      sends++;
+      assert.match(prompt,/A rain shower/);
+      assert.equal(options.orientation,'landscape');
+      return {blobKey:'sample',contentType:'image/png',bytes:3};
+    }};
+    ctx.blobs={getUrl:async key=>'./blobs/'+key};
+    const id=crypto.randomUUID(),render='/api/takes/render';
+    const request={id,node:image,branch:'image',confirm:'generate-once',quote:(await get('/api/usage/image')).data,
+      spec:{prompt:'蓝色',userPrompt:'蓝色',video:false,aspect:'16:9',mode:'文生图',frame:0,label:'图片',
+        refs:beforeImage.data.references.map(r=>r.ref)}};
+    for(const change of [{confirm:''},{branch:'video'},{spec:{...request.spec,refs:[]}},{quote:{}}])
+      assert.ok((await rpc(req(render,{...request,...change},0))).status>=400);
+    assert.equal((await rpc(req(render,request,0),{...viewer,delegate:true})).status,403);
+    assert.equal(sends,0);
+    const pair=await Promise.all([rpc(req(render,request,0)),rpc(req(render,request,0))]);
+    assert.deepEqual(pair.map(x=>x.status).sort(),[200,409]);
+    assert.equal(pair.find(x=>x.status===200).data.stage,'ready');
+    assert.equal((await pre(image)).data.pending,id);
+    const pending=()=>get('/api/gen/pending/'+board);
+    assert.deepEqual((await pending()).data,[{id,node:image}]);
+    const metadata={key:'sample',contentType:'image/png',sizeBytes:3,visibility:'private'};
+    for(const bad of [{visibility:'public'},{sizeBytes:4},{key:'wrong'},{contentType:'image/jpeg'}]){
+      ctx.blobs.head=async()=>({...metadata,...bad});
+      assert.equal((await get('/api/gen/result/'+id)).data.stage,'invalid');
+    }
+    ctx.blobs.head=async()=>metadata;
+    assert.equal((await get('/api/gen/result/'+id)).data.url,'./blobs/sample');
+    delete ctx.blobs.head;
+    const url=ctx.blobs.getUrl;
+    ctx.blobs.getUrl=()=>{throw Error('private address');};
+    assert.equal((await get('/api/gen/result/'+id)).data.stage,'address');
+    ctx.blobs.getUrl=url;
+    assert.equal((await rpc(req(render,{...request,id:crypto.randomUUID()},1))).status,409);
+    const bytes=Buffer.from('abc'),sha=createHash('sha256').update(bytes).digest('hex');
+    const fileReq={path:'/api/files?name=test.png',mime:'image/png',size:3,sha};
+    const fid=(await rpc({op:'begin',...fileReq})).data.id;
+    await rpc({op:'put',id:fid,index:0,sha,base64:bytes.toString('base64')});
+    assert.equal((await rpc({op:'commit',method:'POST',id:fid,...fileReq,expected:1})).status,200);
+    const finish='/api/takes/attach',attach={node:image,id,file:fid};
+    assert.equal((await rpc(req(finish,{...attach,sha:'a'.repeat(64)},2))).status,422);
+    assert.equal((await rpc(req(finish,{...attach,node:video},2))).status,409);
+    assert.equal((await rpc(req(finish,attach,2))).data.status,'done');
+    assert.equal((await get('/api/gen/result/'+id)).data.take.id,id);
+    assert.deepEqual((await pending()).data,[]);
+    assert.equal((await rpc(req(finish,attach,3))).status,409);
+    const next=(await pre(video)).data;
+    assert.equal(next.params.duration,30);
+    assert.equal(next.references[0].ref.file,fid);
+    const refNode='1'.repeat(16);
+    const ref=(await pre(refNode)).data;
+    assert.equal(ref.mode,'ref2i');
+    assert.equal(ref.references[0].ref.file,fid);
+    assert.equal((await get('/api/usage/image')).data.reference,false);
+    for(const branch of ['image','referenceImage'])
+      assert.equal((await rpc(req(render,{...request,node:refNode,id:crypto.randomUUID(),branch},3))).status,403);
+    assert.equal((await get('/api/usage/video')).data.native,false);
+    assert.equal((await rpc(req(render,{...request,node:video,id:crypto.randomUUID(),branch:'video'},3))).status,403);
+    assert.equal(sends,1);
+    for(const movie of [false,true])await t.test('agent '+(movie?'video':'reference')+' single claim and scoped return',async()=>{
+      db.exec('SAVEPOINT agent_job');
+      let sent,stored,completed=false,tries=0;
+      const taskId=crypto.randomUUID();
+      ctx.agent={
+        spawnTask:async(message,options)=>{
+          tries++;
+          assert.equal(options.allowParallel,false);
+          assert.equal(options.expectsAction,'returnmedia');
+          const lines=message.split('\n');
+          assert.equal(JSON.parse(lines.at(-3)).action_name,'returnmedia');
+          const brief=JSON.parse(lines.at(-1));
+          assert.equal(brief.references[0].base64,'YWJj');
+          assert.equal(brief.prompt.includes('雨停'),true);
+          sent=JSON.parse(lines.at(-3)).args;
+          return {ok:true,taskId};
+        },
+        status:async k=>({taskId:k,status:completed?'completed':'running',returnContractStatus:'satisfied',completedAction:'returnmedia'})
+      };
+      ctx.blobs.head=async key=>stored?.key===key?stored:null;
+      ctx.blobs.put=async(key,data,options)=>{
+        assert.equal(options.public,false);
+        stored={key,sizeBytes:data.length,contentType:options.contentType,visibility:'private'};
+      };
+      const target=movie?video:refNode,source=movie?next:ref;
+      const job={id:crypto.randomUUID(),node:target,branch:movie?'video':'referenceImage',confirm:'delegate-once',
+        quote:(await get('/api/usage/'+(movie?'video':'image'))).data,
+        spec:{...request.spec,video:movie,prompt:source.prompt,userPrompt:source.userPrompt,aspect:source.params.aspect,
+          seconds:source.params.duration,label:movie?'视频':'参考',mode:movie?'全能参考':'参考生图',refs:source.references.map(x=>x.ref)}};
+      assert.equal((await rpc(req(render,{...job,confirm:'generate-once'},3))).status,403);
+      const accepted=await rpc(req(render,job,3));
+      assert.equal(accepted.data?.stage,'waiting',JSON.stringify(accepted));
+      assert(!JSON.stringify(accepted).includes(sent.ticket));
+      assert.equal((await rpc(req(render,job,4))).status,409);
+      const result=async()=> (await get('/api/gen/result/'+job.id)).data;
+      assert.equal((await result()).stage,'waiting');
+      const output=Buffer.from(movie?'0000ftypisom':'89504e470d0a1a0a',movie?'utf8':'hex');
+      const data={...sent,base64:output.toString('base64')};
+      const deliver=async args=>JSON.parse((await Actions.returnmedia.handler({...ctx,viewer:undefined},args)).result).status;
+      assert.equal(await deliver({...data,ticket:'0'.repeat(64)}),403);
+      assert.equal(await deliver({...data,job:id}),403);
+      assert.equal(await deliver({...data,base64:'YWJj'}),403);
+      const rows=()=>JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body);
+      const replace=state=>db.prepare('UPDATE mp_installation SET seq=seq+1,body=?').run(JSON.stringify(state));
+      const slot=state=>state.find(r=>r.kind==='_agent'&&r.id===job.id).value;
+      if(!movie){
+        const copy=rows();
+        const original=readFileSync('prototype/tests/media/1.jpg');
+        const sha=createHash('sha256').update(original).digest('hex');
+        Object.assign(copy.find(r=>r.kind==='files'&&r.id===fid).value,{sha256:sha,mime:'image/jpeg',size:original.length});
+        const same={...data,base64:original.toString('base64')};
+        await assert.rejects(core.stageAgentFile(JSON.stringify(copy),tag,same),{status:422});
+        slot(copy).sources=[{order:1,file:fid,sha}];
+        await assert.rejects(core.stageAgentFile(JSON.stringify(copy),tag,{...same,sourceSha:sha}),{status:422});
+      }
+      for(const race of ['autosave','task','ticket','twice','lost','other-claim']){
+        db.exec('SAVEPOINT concurrent_return');
+        let claims=0,puts=0;
+        const concurrent={...ctx,viewer:undefined,blobs:{head:async()=>null,put:async()=>{puts++;}},db:()=>({all:async query=>{
+          if(!query.text.includes('UPDATE mp_installation'))return ctx.db().all(query);
+          claims++;
+          if(race==='other-claim'){
+            // Identical bytes from a competing invocation cannot authorize this write.
+            const other=await core.stageAgentFile(JSON.stringify(rows()),tag,data);
+            replace(JSON.parse(other.body));
+            throw Error('reply lost');
+          }
+          if(race==='lost'){
+            await ctx.db().all(query);
+            throw Error('reply lost');
+          }
+          if(claims===1||race==='twice'){
+            const current=rows();
+            if(race==='task')current.find(r=>r.kind==='gen_tasks'&&r.id===job.id).value.outputKey='changed';
+            else if(race==='ticket')slot(current).taskId='changed';
+            else current.find(r=>r.kind==='canvases').value.title='concurrent edit';
+            replace(current);
+          }
+          return ctx.db().all(query);
+        }})};
+        const reply=await Actions.returnmedia.handler(concurrent,data);
+        const accepted=race==='autosave'||race==='lost';
+        assert.equal(JSON.parse(reply.result).status,accepted?201:409,race);
+        assert.equal(claims,race==='autosave'||race==='twice'?2:1,race);
+        assert.equal(puts,accepted?1:0,race);
+        if(accepted)assert.equal(await deliver(data),403);
+        if(race==='autosave')assert.equal(rows().find(r=>r.kind==='canvases').value.title,'concurrent edit');
+        db.exec('ROLLBACK TO concurrent_return; RELEASE concurrent_return');
+      }
+      const put=ctx.blobs.put;
+      for(const failure of ['before','after','twice']){
+        db.exec('SAVEPOINT failed_blob');
+        let puts=0;
+        ctx.blobs.put=async(...args)=>{
+          puts++;
+          if(failure==='after'||(failure==='before'&&puts===2))await put(...args);
+          throw Error('blob failed');
+        };
+        assert.equal(await deliver(data),failure==='twice'?503:201);
+        assert.equal(puts,failure==='after'?1:2);
+        ctx.blobs.put=put;
+        if(failure==='twice'){
+          assert.equal(await deliver({...data,ticket:'0'.repeat(64)}),403);
+          assert.equal(await deliver({...data,sourceSha:'changed'}),403);
+          const changed=Buffer.concat([output,Buffer.from('x')]).toString('base64');
+          assert.equal(await deliver({...data,base64:changed}),403);
+          const pending=rows();
+          const expired=structuredClone(pending);
+          slot(expired).expires=Date.now()-1;
+          replace(expired);
+          assert.equal(await deliver(data),403);
+          assert.equal(stored,undefined);
+          replace(pending);
+          assert.deepEqual((await Promise.all([deliver(data),deliver(data)])).sort(),[201,409]);
+        }
+        assert.equal(await deliver(data),403);
+        assert.equal(stored.sizeBytes,output.length);
+        db.exec('ROLLBACK TO failed_blob; RELEASE failed_blob');
+        stored=undefined;
+      }
+      assert.equal(await deliver(data),201);
+      assert.equal(await deliver(data),403);
+      assert.equal((await result()).stage,'waiting');
+      completed=true;
+      const done=await result();
+      assert.equal(done.stage,'ready');
+      assert.equal(done.sha,createHash('sha256').update(output).digest('hex'));
+      db.exec('SAVEPOINT missing_id');
+      const current=rows();
+      delete slot(current).taskId;
+      replace(current);
+      const recovered=await result();
+      assert.equal(recovered.stage,'lostTask');
+      assert.equal(recovered.sha,done.sha);
+      const attachJob={id:job.id,node:target,file:fid};
+      assert.equal((await rpc(req(finish,attachJob,4))).status,403);
+      assert.equal((await rpc(req(finish,{...attachJob,recover:'other'},4))).status,403);
+      if(!movie){
+        const fileReq={path:'/api/files?name=result.png',mime:'image/png',size:output.length,sha:done.sha};
+        const file=(await rpc({op:'begin',...fileReq})).data.id;
+        await rpc({op:'put',id:file,index:0,sha:done.sha,base64:data.base64});
+        assert.equal((await rpc({op:'commit',method:'POST',id:file,...fileReq,expected:4})).status,200);
+        const back=await rpc(req(finish,{...attachJob,file,recover:done.sha,sha:done.sha},5));
+        assert.equal(back.data?.stage,'暂存导回 · 平台未确认');
+        assert.equal((await result()).stage,'saved');
+      }
+      db.exec('ROLLBACK TO missing_id; RELEASE missing_id');
+      const readStatus=ctx.agent.status;
+      ctx.agent.status=async()=>({taskId,status:'completed',returnContractStatus:'satisfied',completedAction:'returnMedia'});
+      assert.equal((await result()).stage,'ready');
+      ctx.agent.status=async()=>({taskId,status:'not_found'});
+      assert.equal((await result()).stage,'lostTask');
+      ctx.agent.status=async()=>({taskId,status:'completed'});
+      assert.equal((await result()).stage,'unconfirmed');
+      ctx.agent.status=async()=>({taskId,status:'completed',returnContractStatus:'satisfied',completedAction:'musepot'});
+      assert.equal((await result()).stage,'wrongAction');
+      ctx.agent.status=readStatus;
+      ctx.blobs.head=async()=>null;
+      assert.equal((await result()).stage,'missingBlob');
+      ctx.blobs.head=async()=>stored;
+      stored.visibility='public';
+      assert.equal((await result()).stage,'invalid');
+      stored.visibility='private';
+      ctx.agent.status=async()=>({taskId:'other',status:'completed'});
+      assert.equal((await result()).stage,'invalid');
+      assert.equal(tries,1);
+      delete ctx.agent;delete ctx.blobs.head;delete ctx.blobs.put;
+      db.exec('ROLLBACK TO agent_job; RELEASE agent_job');
+    });
+    db.exec('SAVEPOINT legacy_task');
+    ctx.tool.generate_media=async()=>{sends++;throw Error('lost');};
+    const lost={...request,id:crypto.randomUUID()};
+    assert.equal((await rpc(req(render,lost,3))).data.stage,'unknown');
+    let heads=0;
+    ctx.blobs.head=async()=>{heads++;return {sizeBytes:3,contentType:'image/png'};};
+    assert.equal((await get('/api/gen/result/'+lost.id)).data.stage,'unknown');
+    assert.equal(heads,0);
+    assert.equal((await rpc(req(render,lost,4))).status,409);
+    assert.equal(sends,2);
+    db.exec('ROLLBACK TO legacy_task; RELEASE legacy_task');
+    assert.equal((await rpc(req(render,lost,3))).status,409);
+    assert.equal(sends,2);
+    let reserved,meta=null;
+    ctx.blobs.head=async key=>{
+      if(reserved)assert.equal(key,reserved);
+      return meta;
+    };
+    ctx.tool.generate_media=async(_,options)=>{
+      sends++;
+      reserved=options.key;
+      assert.match(reserved,/^mp-gen-[0-9a-f-]{36}$/);
+      throw Error('reply lost');
+    };
+    assert.equal((await rpc(req(render,lost,3))).data.stage,'unknown');
+    const poll=()=>get('/api/gen/result/'+lost.id);
+    const snapshot=()=>db.prepare('SELECT seq,body FROM mp_installation').get();
+    const claimed=snapshot();
+    assert.equal((await poll()).data.stage,'unknown');
+    const head=ctx.blobs.head;
+    ctx.blobs.head=async()=>{throw Error('private storage detail');};
+    assert.deepEqual((await poll()).data,{id:lost.id,node:image,stage:'unavailable'});
+    ctx.blobs.head=head;
+    meta={key:'foreign',sizeBytes:3,contentType:'image/png'};
+    assert.equal((await poll()).data.stage,'invalid');
+    meta={key:reserved,sizeBytes:3,contentType:'image/png'};
+    assert.equal((await poll()).data.url,'./blobs/'+reserved);
+    assert.deepEqual(snapshot(),claimed);
+    assert.equal((await rpc(req(render,{...lost,id:crypto.randomUUID()},4))).status,409);
+    const recovered={...attach,id:lost.id};
+    meta.sizeBytes=4;
+    assert.equal((await rpc(req(finish,recovered,4))).status,422);
+    meta.sizeBytes=3;
+    assert.equal((await rpc(req(finish,recovered,4))).data.id,lost.id);
+    assert.equal((await poll()).data.stage,'saved');
+    assert.equal(sends,3);
+    // The host can complete even if the second snapshot write is rejected.
+    const conflict={...request,id:crypto.randomUUID()};
+    reserved=undefined;
+    meta=null;
+    ctx.tool.generate_media=async(_,{key})=>{
+      sends++;
+      reserved=key;
+      meta={key,sizeBytes:3,contentType:'image/png'};
+      return {blobKey:key,bytes:3,contentType:meta.contentType};
+    };
+    db.exec(`CREATE TEMP TRIGGER reject_receipt BEFORE UPDATE OF body ON mp_installation
+      WHEN instr(NEW.body,'"receipt":{')>0 BEGIN SELECT RAISE(IGNORE); END`);
+    assert.equal((await rpc(req(render,conflict,5))).data.stage,'unsaved');
+    db.exec('DROP TRIGGER reject_receipt');
+    const stored=snapshot();
+    assert.equal((await get('/api/gen/result/'+conflict.id)).data.url,'./blobs/'+reserved);
+    assert.equal((await rpc(req(render,conflict,6))).status,409);
+    assert.deepEqual(snapshot(),stored);
+    assert.equal(sends,4);
+    delete ctx.tool;
+    delete ctx.blobs;
+  });
   db.exec('ROLLBACK TO owner_test; RELEASE owner_test');
   const actor={...scope,verified:true,permission:'installationSync'};
   const progress=steps.map(step=>({step,item:'阶段结论',result:'通过',at:new Date().toISOString(),evidence:'offline',counts:'1/1',next:'continue'}));
@@ -180,9 +563,50 @@ test('official host refuses unverified activation, binds the ledger, and support
   await assert.rejects(allow.video(request),{status:501});
   assert.equal(core.video2Api(),null);
   assert.throws(()=>core.video2Api({enabled:true}),{status:503});
+  assert.equal(core.image2Api(),null);
+  assert.throws(()=>core.image2Api({enabled:true}),{status:503});
+  const refs=[{asset:'frame',revision:2,use:'人物'},{asset:'place',revision:1,use:'场景'}];
+  const edit={requestId:'edit',project:'test',references:refs,prompt:'Lighthouse',ratio:'16:9'};
+  const assets=refs.map(({asset,revision},i)=>({asset,revision,mime:i?'image/png':'image/webp',fileId:'file-'+i}));
+  const editGrant={approved:true,model:'muse-image-2.0',branch:'referenceImage',requestId:'edit',project:'test',
+    request:core.mediaRequest('referenceImage',edit),assets};
+  const claimed=new Set(),edits=[],editSaved=[];
+  const image2=core.image2Api({enabled:true,apiKey:'mock-only',jobs:{
+    resolve:()=>editGrant,
+    async claim(job){
+      if(claimed.has(job.requestId))return false;
+      claimed.add(job.requestId);return true;
+    },
+    async save(key,data){editSaved.push([key,data]);return {stored:true};}
+  },async transport(url,options){
+    edits.push([url,options.method,options.redirect,JSON.parse(options.body)]);
+    if(edits.length>1)throw Error('response lost');
+    return Response.json({data:[{b64_json:'YWJj'}]});
+  }});
+  const editRoute=services((id,send)=>send(),async()=>true,{referenceImage:image2});
+  await assert.rejects(editRoute.image({...edit,references:[...refs].reverse()}),{status:403});
+  await assert.rejects(editRoute.image({...edit,project:'wrong'}),{status:403});
+  assets[0].revision++;
+  await assert.rejects(editRoute.image(edit),{status:409});
+  assets[0].revision--;
+  const many={...edit,references:Array(11).fill(refs[0])};
+  assert.throws(()=>image2.prepare(many,'edit',{...editGrant,request:core.mediaRequest('referenceImage',many),assets:Array(11).fill(assets[0])}),{status:422});
+  assert.equal(claimed.size,0);
+  assert.deepEqual(await editRoute.image(edit),{stored:true});
+  await assert.rejects(editRoute.image(edit),{status:409});
+  assert.deepEqual(edits,[['https://api.meta.ai/v1/images/edits','POST','error',{model:'muse-image-2.0',
+    prompt:'Lighthouse\nImage 1: 人物\nImage 2: 场景',size:'2048x1152',output_format:'webp',
+    images:[{file_id:'file-0'},{file_id:'file-1'}]}]]);
+  editGrant.requestId=editGrant.request.requestId='lost';
+  const ambiguous={...edit,requestId:'lost'};
+  await assert.rejects(editRoute.image(ambiguous),{status:502});
+  await assert.rejects(editRoute.image(ambiguous),{status:409});
+  assert.equal(edits.length,2);
+  assert.deepEqual(editSaved,[['edit','YWJj']]);
   const model='muse-video-2.0',sent=[],jobs=new Map();
+  request.references=[{asset:'frame',revision:2,role:'image'}];
   const api=core.video2Api({enabled:true,apiKey:'mock-only',jobs:{
-    resolve:(branch,requestId)=>({branch,requestId,model,approved:true,project:'test',assets:[]}),
+    resolve:(branch,requestId)=>({branch,requestId,model,approved:true,project:'test',assets:[{...assets[0],role:'image'}]}),
     async reserve(branch,key,body){
       if(branch!=='video'||body.duration!==30||jobs.has(key))return false;
       jobs.set(key,null);return true;
@@ -195,6 +619,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     assert.equal(options.redirect,'error');
     if(options.method==='POST'){
       assert.equal(JSON.parse(options.body).model,model);
+      assert.deepEqual(JSON.parse(options.body).reference_images,[{file_id:'file-0'}]);
       if(sent.length>3)throw Error('lost reply');
       return Response.json({id:'job1',status:'queued',model});
     }
@@ -328,7 +753,23 @@ test('official host refuses unverified activation, binds the ledger, and support
   for(let i=0;i*131072<bytes.length;i++)parts.push(Buffer.from((await call({op:'get',id:upload,index:i})).data.base64,'base64'));
   assert.deepEqual(Buffer.concat(parts),bytes);
   assert(db.prepare('SELECT length(body) n FROM mp_installation').get().n<8192);
+  const group={op:'get',id:upload,index:0,count:4};
+  for(let count=1;count<=4;count++){
+    const before=snapshots;
+    const batch=await call({...group,count});
+    assert.equal(batch.status,200);
+    assert.equal(snapshots-before,1);
+    assert.deepEqual(batch.data.map(part=>Buffer.from(part.base64,'base64')),parts.slice(0,count));
+  }
+  assert.equal((await call({...group,index:parts.length-1,count:2})).status,404);
+  assert.equal((await call({...group,count:5})).status,400);
+  assert.equal((await call(group,{...viewer,isOwner:false})).status,403);
+  db.exec('SAVEPOINT corrupt_fragment');
+  db.exec("UPDATE mp_transfer_parts SET base64='AAAA'");
+  assert.equal((await call(group)).status,500);
+  db.exec('ROLLBACK TO corrupt_fragment; RELEASE corrupt_fragment');
   db.exec("UPDATE mp_installation SET state='locked'");
+  assert.equal((await call(group)).status,403);
   assert.equal((await call({op:'get',id:upload,index:0})).status,403);
   assert.equal((await call(read)).data.entryReady,false);
   assert.equal((await call(create)).status,403);

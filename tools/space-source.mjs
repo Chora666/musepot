@@ -17,7 +17,7 @@ if(!markup)throw Error('Missing installation view');
 const wrapper=`import { createMusePot } from './musepot/space/entry';
 import { api } from './api';
 import { bytesToBase64 } from '@hatch/space-sdk/client';
-export default createMusePot(input => api.musepot(input), bytesToBase64, ${JSON.stringify(markup)});
+export default createMusePot(api.musepot, bytesToBase64, ${JSON.stringify(markup)});
 `;
 const item=(path,bytes)=>({path,bytes:bytes.length,sha256:sha(bytes)});
 const serverFiles=['progress.mjs','sync.mjs','services.mjs','records.mjs','uploads.mjs','business.mjs'];

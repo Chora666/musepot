@@ -11,7 +11,7 @@ import { inSpace } from './transport';
 import type { Shot, Take, FileRow } from '../shared/model';
 import type { Spec } from '../shared/studio';
 
-async function cover(video:HTMLVideoElement) {
+export async function cover(video:HTMLVideoElement) {
   const canvas=document.createElement('canvas');
   canvas.width=Math.min(480,video.videoWidth);
   canvas.height=Math.round(canvas.width*video.videoHeight/video.videoWidth);

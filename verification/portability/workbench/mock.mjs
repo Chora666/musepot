@@ -27,7 +27,7 @@ function sql(strings,...args){
 const target={slug:import.meta.url.endsWith('?second')?'other':'offline',build:JSON.parse(read(resolve(base,'binding.json'))).tag};
 const suite=integrated?await import(pathToFileURL(resolve(host,'server/src/cases.mjs'))):{};
 const {Actions:actions,install,run}=new Function(...Object.keys(suite),'defineAction','z','sql','target',...Object.keys(core),code+'\nreturn {Actions,run:typeof runInstallation==="function"?runInstallation:null,install:typeof installer==="function"?installer:null};')(...Object.values(suite),a=>a,z,sql,target,...Object.values(core));
-export function fixture(file=':memory:'){
+export function fixture(file=':memory:',media){
   const db=new DatabaseSync(file);
   if(!db.prepare("SELECT name FROM sqlite_master WHERE name IN ('mp_workbench_lab','mp_installation')").get())db.exec(read(resolve(host,'schema.sql'),'utf8'));
   if(integrated&&!db.prepare("SELECT name FROM sqlite_master WHERE name='mp_bsuite'").get())db.exec(read(resolve(host,'suite.sql'),'utf8'));
@@ -35,7 +35,7 @@ export function fixture(file=':memory:'){
   const forbidden=()=>{calls++;throw Error('external dispatch');};
   const viewer={source:'local',userId:'owner',authenticated:true,isOwner:true,ownerUserId:'owner',spaceSlug:target.slug};
   function context(v){
-    return {inference:{complete:forbidden},tool:{generate_media:forbidden},viewer:v,slug:target.slug,invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
+    return {inference:{complete:forbidden},tool:{generate_media:forbidden},...media,viewer:v,slug:target.slug,invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
       queries++;
       const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
     }})};

@@ -27,7 +27,7 @@ export function video2Request(branch,input,grant){
     valid(id(value)&&!(item.fileId!==undefined&&item.videoId!==undefined));
     const source={[key]:value};
     if(item.role==='image'){
-      valid(key==='file_id'&&['image/jpeg','image/png'].includes(item.mime));
+      valid(key==='file_id'&&['image/jpeg','image/png','image/webp'].includes(item.mime));
       refs.Image.push(source);
     }else if(item.role==='audio'){
       valid(key==='file_id'&&['audio/wav','audio/mpeg'].includes(item.mime)&&Number.isSafeInteger(item.bytes)&&item.bytes>0);

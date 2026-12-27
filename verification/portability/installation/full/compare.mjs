@@ -25,6 +25,14 @@ assert.equal(source.key,target.peer);
 assert.equal(target.key,source.peer);
 assert.notEqual(source.key,target.key);
 assert.equal(source.build,target.build);
+const {tag,revision}=read('kit/binding');
+const current=large||process.argv[3]==='--video2';
+const statusFields=current?{build:tag,services:{
+  candidates:['chat','write','writeImages','associate','answer','summarize','image'],
+  manual:['referenceImage','video','longVideo'],direct:[]
+}}:{};
+assert.equal(source.build,tag);
+assert.match(revision,/^\d+\.\d+\.\d+$/);
 function verify(name,from,to){
   const input=read(name);
   const {raw}=input,sha256=large?read(name+'-digest').sha256:input.sha256;
@@ -33,7 +41,7 @@ function verify(name,from,to){
   assert.equal(p.source,from.key);
   assert.equal(p.destination,to.key);
   assert.equal(p.seq,1);
-  assert.equal(p.version,'1.0.23');
+  assert.equal(p.version,revision);
   if(large){
     assert.equal(p.format,'musepot-workspace-2');
     const original=read('kit.input');
@@ -65,7 +73,6 @@ function verify(name,from,to){
   console.log(name,stats,sha256,sha(p.body));
   return {raw,body:p.body};
 }
-assert.equal(source.build,read('kit/binding').tag);
 const packet=verify('source-export',source,target);
 assert.equal(sha(packet.body),read('source2').body);
 if(process.argv[3]==='--extract'){
@@ -100,6 +107,7 @@ for(const [role,initial,write,checks] of [
     for(const k of ['source','key','peer','build'])assert.equal(d[k],initial[k]);
     assert.ok(d.invocation&&!seen.has(d.invocation));
     seen.add(d.invocation);
+    assert.equal(d.version,revision);
     assert.equal(d.officialBusiness,403);
     assert.equal(d.entryReady,false);
     assert.equal(d.platformDispatchCount,null);
@@ -108,7 +116,7 @@ for(const [role,initial,write,checks] of [
       continue;
     }
     assert.equal(d.installation,200);
-    assert.deepEqual(d.snapshot,JSON.parse(JSON.stringify(installationData({version:'1.0.23',progress:d.progress},'verifying'))));
+    assert.deepEqual(d.snapshot,JSON.parse(JSON.stringify({...installationData({version:revision,progress:d.progress},'verifying'),...statusFields})));
     if(d===first)continue;
     if(large)assert.deepEqual(d.stats,stats);
     for(const k of ['seq','body','parts','ledgerHash','ledgerSeq','counts','snapshot','progress'])assert.deepEqual(d[k],last[k]);
@@ -134,14 +142,14 @@ for(const {id,base64} of sample.files){
 assert.equal(acks.length,21);
 assert.deepEqual(suite.acks,acks);
 const {report,parts,seq}=read('artifacts');
-if(large||process.argv[3]==='--video2'){
+if(current){
   // The backend session binds the actual destination. Service probes use a separate synthetic copy.
   const {contract,bundle}=read('candidate/acceptance/source-hashes');
   assert.equal(sha(readFileSync(join(dir,'kit/host/server/src/cases.mjs'))),bundle);
   assert.equal(report.target,large?'musepot-load23-target':'musepot-film23-target');
   const hex=sha(target.key+'-'+contract.suite).slice(0,32);
   const runId=hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
-  assert.deepEqual(report.session,{...contract,revision:'1.0.23',build:target.build,target:report.target,runId});
+  assert.deepEqual(report.session,{...contract,revision,build:target.build,target:report.target,runId});
   assert.match(final.services.target,/^service-copy-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
   assert.equal(final.services.seq,final.seq);
   const images=[{fileId:'actor',mime:'image/jpeg',revision:1,use:'人物'},

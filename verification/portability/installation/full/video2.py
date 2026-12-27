@@ -44,7 +44,8 @@ for f in ['mock.mjs','capture.mjs','check.mjs','host/client/src/App.tsx','host/s
         text=text.replace('  assert.equal(end.phase',"""  assert.equal(JSON.parse(end.report).blocked,null);
   assert.equal(end.phase""")
     files[f]=text.replace('musepot-train-','musepot-film23-').encode()
-files['host/parts.sql']=b'CREATE TABLE mp_transfer_parts (\n  scope TEXT NOT NULL, digest TEXT NOT NULL, base64 TEXT NOT NULL,\n  PRIMARY KEY(scope,digest)\n);\n'
+revision=json.loads(files['binding.json'])['revision']
+assert revision == json.loads((here.parents[3]/'version.json').read_bytes())['revision']
 large='--media' in sys.argv
 if large:
     from large import extend
@@ -59,7 +60,7 @@ for k,v in files.items():
     p.parent.mkdir(parents=True,exist_ok=True)
     p.write_bytes(v)
 if '--zip' in sys.argv:
-    out=here.parents[4]/('MusePot-v1.0.23-Install-Large.zip' if large else 'MusePot-v1.0.23-Video2-Migration-Test.zip')
+    out=here.parents[4]/(f'MusePot-v{revision}-Install-Large.zip' if large else f'MusePot-v{revision}-Video2-Migration-Test.zip')
     with ZipFile(out,'x',ZIP_DEFLATED) as z:
         for k,v in sorted(files.items()):z.writestr(k,v)
     print(out.name,len(files),out.stat().st_size,digest(out.read_bytes()))

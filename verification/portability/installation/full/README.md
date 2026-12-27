@@ -2,7 +2,9 @@
 
 此目录仅用于独立实验。固定虚构样本来自 docs/reference-data.json。两端使用单独的持久库。入口始终关闭。验收工具从持久库读取、复原分片并核对完整样本，调用 packWorkspace 打包。目标端只接受事先约定的原件，调用 restoreWorkspace 和 verifyWorkspace。实验不覆盖交付后 exportWorkspace、一般用户项目或已占用空间的合并。
 
-## 本地复演
+## 历史 Move 候选复演
+
+本节只用于已有 v1.0.23 Move 归档。当前实现的常规小样本使用下一节。当前联验从 binding.json 读取版本和标签，与所有者读回及安装快照逐项比对。保留实验别名中的 23 以兼容已保存记录。
 
 在仓库根执行，使用支持 node:sqlite 和 stripTypeScriptTypes 的 Node。prepare.py 核对父目录中指定版本 Move 候选包，输出目录须为仓库外新目录。
 
@@ -11,7 +13,7 @@ python3 verification/portability/installation/full/prepare.py "$WORK/kit"
 (cd "$WORK/kit" && node capture.mjs host && node --experimental-sqlite check.mjs .)
 ```
 
-### Video 2 变体
+## 当前版本小样本与 Video 2 模拟
 
 另选空的仓库外 WORK 目录，在仓库根执行以下命令。保留 candidate 以便核对后台场景的源文件和会话。
 
@@ -59,11 +61,19 @@ node "$WORK/kit/capture.mjs" "$WORK/kit/host"
 node --experimental-sqlite "$WORK/kit/check.mjs" "$WORK/kit" "$WORK/kit.input.json"
 node --test "$F/paired-proof.test.mjs"
 node --experimental-sqlite "$F/large-browser.mjs" "$WORK/kit" "$WORK/simulation"
+cp -R "$WORK/kit" "$WORK/simulation/kit"
+cp "$WORK/kit.input.json" "$WORK/simulation/"
+mkdir -p "$WORK/simulation/candidate/acceptance"
+cp "$WORK/candidate/acceptance/source-hashes.json" "$WORK/simulation/candidate/acceptance/"
+node "$F/compare.mjs" "$WORK/simulation" --large
+python3 -B "$I/../business/compare.py" "$WORK/simulation/backend"
 ```
+
+本地网页测试将模板 API 与 createActionClient 统一接到隔离 SQLite 处理器，只复核页面和动作逻辑，未使用真实 SDK 传输或远端服务。
 
 仅在回归通过、明确获准后，在新的空输出路径用同一生成命令追加 --zip。只向私有构建器传候选包。浏览器输入另存于输出路径加 .input.json，不进 ZIP。实验含模拟授权，不可用作发行包或正式对照。
 
-1. 源端和目标端分别锁定 musepot-load23-source 和 musepot-load23-target。两端只允许配置 host/server/src/target.ts 的 slug 和 binding.json 中的 tag。实读独立 STAGE 和实际工程，构建前后分别执行 node measure.mjs STAGE 与 node capture.mjs SPACE_ROOT SLUG。保存 stage-received、stage-after-build、capture-before-build、capture-after-build 四份 JSON。仓库端用 `node "$F/compare-inventory.mjs" "$WORK/kit" "$WORK/source" musepot-load23-source` 核对，目标换为 target。106 个原件与 18 个工程文件分开比较。同版哈希不证明平台存储隔离。
+1. 源端和目标端分别锁定 musepot-load23-source 和 musepot-load23-target。两端只允许配置 host/server/src/target.ts 的 slug 和 binding.json 中的 tag。实读独立 STAGE 和实际工程，构建前后分别执行 node measure.mjs STAGE 与 node capture.mjs SPACE_ROOT SLUG。保存 stage-received、stage-after-build、capture-before-build、capture-after-build 四份 JSON。仓库端用 `node "$F/compare-inventory.mjs" "$WORK/kit" "$WORK/source" musepot-load23-source` 核对，目标换为 target。106 个原件与 17 个工程文件分开比较。新库只运行 schema.sql 和 suite.sql 各一次，核对已有分片表，禁止额外执行 parts.sql。同版哈希不证明平台存储隔离。
 2. 所有者首次只读，保存每端的 owner-empty.json。运行 `node "$F/paired-proof.mjs" plan "$WORK/source"` 保存该端 plan.json，目标同理。两端分别向管理端索取 platform.json、guard.json，遵循 verification/reports/README.md，计数也须含四张实际表。只接受独立来源可核实的回执。运行 `node "$F/paired-proof.mjs" check "$WORK"`。退出 2 表示缺证或冲突，1 表示输入无效。即使为 0 也只说明预检字段和跨端关系一致，仍须核查来源、授权和独立日志。实验空间不能当作只有业务动作的 formal 对照。
 3. 平台缺证时正式写入保持阻塞。若已另行授权隔离实验且确认为新建私有隔离空库，可在实验中分别初始化并读回账本。源端选择 kit.input.json，导入后重开，下载迁移包。目标端核实包与源端清单摘要后导入。中断后先查看状态，只有 seq=0 时才续传，seq=1 时同一按钮只复核。重开后下载目标端迁移包，显式验证重放拒绝，复读后才运行隔离验收。核对安装页、服务记录和 B 场景原件，封存并另行只读。禁止交付。
 4. 保留前节的回执命名。source-export 和 target-export 存实际下载的清单与分片，另存对应的 source-export-digest 和 target-export-digest 页面回执。用 `node "$F/compare.mjs" "$WORK" --large` 对照两个方向的 41 片、7 个原文件、账本快照与后台结果。simulation 为本地模拟目录，不得放入平台回执目录。离线运行比较器时在该模拟目录另放同版 kit、kit.input.json 和 candidate/acceptance/source-hashes.json。

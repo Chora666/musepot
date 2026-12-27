@@ -8,7 +8,7 @@ const rpc=(q:object)=>decode(api.musepot({payload:JSON.stringify(q)}));
 async function status(){
   const info=await decode(api.inspect({}));
   if(!info.key)return info;
-  const install=await rpc({op:"installation",version:"1.0.23"});
+  const install=await rpc({op:"installation",version:info.version});
   const business=await rpc({op:"request",method:"GET",path:"/api/t/projects"});
   const backend=await decode(api.suiteRead({kind:"state",index:0}));
   return {...info,installation:install.status,snapshot:install.data,officialBusiness:business.status,backend:backend.phase};
@@ -81,7 +81,7 @@ export function App(){
   const button=(label:string,fn:()=>Promise<any>)=><button type="button" disabled={busy} onClick={()=>run(label,fn)}>{label}</button>;
   if(show)return <><button style={{position:"fixed",right:20,top:50,zIndex:999999}} onClick={()=>setShow(false)}>返回迁移核验</button><Installed/></>;
   return <main style={{maxWidth:820,margin:"auto",padding:"28px 16px",fontFamily:"system-ui"}}>
-    <small>MusePot · v1.0.23 · 私有隔离验收</small>
+    <small>MusePot · 私有隔离验收</small>
     <h1>晚班列车 · {scope===null?"迁移核验":scope?"源空间":"目标空间"}</h1>
     <p>仅固定参考项目和六份附件。入口保持关闭，不运行生成服务。操作中断后先复读。</p>
     <section style={{display:"flex",gap:10,flexWrap:"wrap"}}>

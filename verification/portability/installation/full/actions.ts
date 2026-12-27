@@ -64,7 +64,7 @@ export const Actions={musepot:privateRpc(false),...makeSuite(false),
       const rows=await db.all<Row>(sql`SELECT * FROM mp_installation`);
       const [parts]=await db.all<Row>(sql`SELECT COUNT(*) AS num FROM mp_transfer_parts`);
       const [cases]=await db.all<Row>(sql`SELECT COUNT(*) AS num FROM mp_bsuite`);
-      const meta={source,key:scope.user,peer,invocation:await digestString(ctx.invocationId),parts:n(parts?.num),suiteRows:n(cases?.num)};
+      const meta={source,version:scope.version,key:scope.user,peer,invocation:await digestString(ctx.invocationId),parts:n(parts?.num),suiteRows:n(cases?.num)};
       if(!rows.length)return summary(meta.parts||meta.suiteRows?"dirty":"owner-empty",meta);
       const [row]=rows;
       if(rows.length!==1||!row||row.scope!==scope.user||row.delivery!==null)return fail(409);

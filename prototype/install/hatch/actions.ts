@@ -1,4 +1,4 @@
 import type {ActionsModule} from "@hatch/space-sdk";
-import {privateRpc} from "./adapter";
+import {mediaInbox,mediaReference,privateRpc} from "./adapter";
 
-export const Actions={musepot:privateRpc(false,true)} satisfies ActionsModule;
+export const Actions={musepot:privateRpc(false,true),returnmedia:mediaInbox,readreference:mediaReference} satisfies ActionsModule;

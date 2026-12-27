@@ -1,5 +1,27 @@
 # MusePot 后台验证 · 从这里开始
 
+收到独立后台包时直接从[第 1 步](#1-新-muse-的离线检查)开始。以下开发回归需要完整开发仓库及本地依赖。安装 ZIP 和后台包不含 verification/portability，无需补装或部署测试工具。
+
+### 开发仓库的本地回归
+
+MP-095 在下述隔离浏览器流程中单独设置 MP_CANVAS_TEST=1 和 MP_REOPEN_TEST=1。Chromium 改变窗口尺寸并重开上次画布，检查纯恢复零写入和主动缩放后的两次保存。
+
+在仓库根执行 `node verification/portability/installation/rc4/recovery.mjs`。Chromium 与 WebKit 用隔离页面验证草稿刷新、跨安装隔离、媒体共享恢复及拒绝不重试。全程使用模拟传输。完整迁移联验另见开发仓库 verification/portability/installation/full/README.md。
+
+MP-095 全量回归通过后，用 `node verification/private-candidate.mjs --stability` 生成原位更新候选。保留宿主原有的 target.ts、原表和原数据。
+
+MP-095 在下述隔离浏览器流程中同时设置 MP_CANVAS_TEST=1、MP_RESTORE_TEST=1、MP_AGENT_TEST=1、MP_AGENT_RACE=1、MP_AGENT_PREVIEW=1、MP_RESUME_TEST=1、MP_CONNECTION_TEST=1，分别以 MP_STORED_WEBP、MP_AGENT_VIDEO 指定本地测试图和视频。模拟断线、丢失草稿回执和分片回执、首个状态探测失败，核对生成入口未重放、分片无重复及重开预览。截图与日志输出到仓库外。
+
+MP-094 画布委托在全量回归通过后用 `node verification/private-candidate.mjs --agent` 生成 AgentTest.zip。仅用于经授权的新私有测试空间。宿主签收应核对三个动作 `musepot`、`returnmedia`、`readreference`，不得在构建器内派发任务。 同空间保留数据更新候选本轮用 --originals 生成 AgentOriginals.zip，保留原 target.ts。加入 MP_AGENT_RECOVER=1 及 MP_AGENT_RACE=1 模拟失去任务状态的显式恢复。MP_AGENT_TRANSIENT=1 单独模拟状态查询故障，MP_AGENT_PREVIEW=1 复查加载提示和再次打开的分片请求数。
+
+本地模拟使用 `verification/portability/installation/rc4/browser.mjs` 的 `--product --one-click` 流程。准备同级的 hatch 和 acceptance/mock.mjs，后者取自 verification/portability/workbench。设置 MP_CANVAS_TEST=1 和 MP_AGENT_TEST=1，分别以 MP_AGENT_IMAGE 指定测试图片、以 MP_AGENT_VIDEO 指定合成短片，两次使用独立输出目录。加 MP_AGENT_RACE=1 模拟首次轮询期间文件刚写入且平台已报告完成。Chromium 断言目标节点、任务、文件摘要与候选数量。WebKit 仅覆盖私人安装。
+
+加 `MP_AGENT_PREVIEW=1` 复测弱网重开。用 `MP_STORED_WEBP` 指定本地模拟的上游原图，输出图片和短片都选大于 384 KiB 的可解码样本。首次读取画布详情和结果文件的首个四片组分别模拟一次 503。检查恢复范围为 `[[0,2],[2,2]]`、预览能读出画面尺寸、再开额外取片为零，且候选数与委托次数不变。素材、截图与测试库仅私存。
+
+同空间修订使用 node verification/private-candidate.mjs --update 生成 PrivateUpdate.zip。用独立目录验证候选，再仅替换获准的工程文件。保留原数据标签和目标，以独立构建摘要标记新代码。禁用迁移和重新安装。MP_CANVAS_TEST=1 可搭配 MP_STORED_WEBP 指定仓库外的本地测试图片，注入已存回执而不发起生成。输出目录也必须在仓库外。
+
+开发端在测试全部通过后可运行 `node verification/private-candidate.mjs`。输出到仓库上级的 PrivateTest.zip 仅用于新建私有空间的候选核对。它只含 Hatch、签收所需原件、校验工具、许可与 SHA256SUMS，无正式提交号或验收入口，禁止作为正式发行包。原件核对与安装流程见 docs/space-install.md。需先持有明确的目标和构建授权。
+
 只收到验证包时，先完成第 1 步并返回结果。无需历史聊天，无需安装依赖。该包不授予建空间、声明动作、写测、导出、删除或消费权限。获准搭建完整产品时，由 Muse 主动把本流程排入交付前检查，从同版仓库读取全部材料，无需用户再发验证包。
 
 ## 1. 新 Muse 的离线检查
@@ -79,6 +101,8 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
 
-### v1.0.24 候选联验
+### v1.0.25 候选联验
 
 第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。
+
+在上述画布预览模拟中加 `MP_RESTORE_TEST=1`，对项目首屏、画布详情和连线分别模拟持续 503。检查错误留在当前页、原位重读、读取记录脱敏及恢复后预览。公开示例仅保留不含素材和项目数据的故障页。

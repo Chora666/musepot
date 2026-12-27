@@ -1,12 +1,14 @@
+export {stageAgentFile,readReference} from './generation.mjs';
+import {generationRoutes} from './generation.mjs';
 import {canvasSources} from './sources.ts';
 import {businessAction} from './business.mjs';
 import {conditionalStore,TABLES} from './records.mjs';
 import {installationAction} from './sync.mjs';
 
 const caller=(scope,permission)=>({...scope,permission,verified:true});
-// SDK method presence is diagnostic only. This build mounts manual import, no paid routes.
+// Installation and trial never receive the private workspace's per-request generation port.
 const serviceStatus=port=>({candidates:port.candidates?.()??[],
-  manual:['referenceImage','video','longVideo'],direct:[]});
+  manual:['referenceImage','video','longVideo'],direct:['image','referenceImage','video'].filter(k=>typeof port.media?.[k]==='function')});
 export {ownerLedger,installationAction,syncRequest,confirmedSnapshot,deliveryData,deliveredSnapshot} from './sync.mjs';
 export {bindServices,probeServices,mediaRequest,prepareMedia,acceptCallback} from './services.mjs';
 export async function dispatch(scope,port,payload,ledger,delivery){
@@ -28,6 +30,10 @@ export async function dispatch(scope,port,payload,ledger,delivery){
     const row=await port.load();
     return row?{...scope,...row,entryReady:true}:null;
   },(_,seq,body)=>port.commit(seq,body));
+  if(port.media){
+    const reply=await generationRoutes(scope,store,port)(q);
+    if(reply)return JSON.stringify(reply);
+  }
   if(q.op==='request'&&q.method==='GET'){
     const board=/^\/api\/canvas\/([a-f0-9]{16})\/sources$/.exec(q.path);
     if(board||q.path==='/api/status'||q.path==='/api/ai/actions'){
@@ -35,7 +41,7 @@ export async function dispatch(scope,port,payload,ledger,delivery){
         const reply=await store.transaction(scope,async tx=>{
           const revision=await tx.get('_meta','revision')??0;
           let data=q.path==='/api/ai/actions'?[]:{generation:'disconnected',services:serviceStatus(port),
-            features:{image:false,video:false,continuation:false},ai:'disabled',editing:false};
+            features:{image:!!port.media?.image,video:!!port.media?.video,continuation:false},ai:'disabled',editing:false};
           if(board){
             const rows={};
             for(const table of ['canvases','canvas_nodes','projects','ideas','outline_nodes','shots','takes'])
@@ -70,7 +76,30 @@ export async function dispatch(scope,port,payload,ledger,delivery){
     }
   }))}:store;
   const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline});
-  return JSON.stringify(await act(caller(scope,'business'),q));
+  const business=caller(scope,'business');
+  if(q.op==='get'&&q.count!==undefined&&port.expandPart){
+    if(!Number.isInteger(q.count)||q.count<1||q.count>4||!Number.isSafeInteger(q.index))return JSON.stringify({status:400});
+    // Each batch uses one scoped read snapshot. Keep the normal business and
+    // file checks on every index, without sharing a transaction across actions.
+    try{
+      return await store.transaction(scope,async tx=>{
+        const read=businessAction(scope,{transaction:(_,run)=>run(tx)});
+        const data=[];
+        for(let i=0;i<q.count;i++){
+          const part=await read(business,{op:'get',id:q.id,index:q.index+i});
+          if(part.status!==200)return JSON.stringify(part);
+          if(part.data.stored)await port.expandPart(part.data);
+          data.push(part.data);
+        }
+        return JSON.stringify({status:200,data});
+      });
+    }catch(error){
+      return JSON.stringify(error?.publicMessage?{status:error.status,error:error.publicMessage}:{status:500,error:'Workspace transaction failed'});
+    }
+  }
+  const reply=await act(business,q);
+  if(reply.file&&port.expandPart)reply.file.group=4;
+  return JSON.stringify(reply);
 }
 export function inspectBody(body){
   const records=JSON.parse(body);
@@ -84,4 +113,4 @@ export {importTables,conditionalStore} from './records.mjs';
 export {video2Request,video2Job,video2Api} from './video2.mjs';
 export {inspectTransfer,transferPartsDDL} from './migration.mjs';
 
-export {mediaProviders,mediaKinds} from './media.mjs';
+export {mediaProviders,mediaKinds,image2Api} from './media.mjs';

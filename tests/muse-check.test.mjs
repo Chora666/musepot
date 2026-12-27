@@ -104,7 +104,8 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
     assert.equal(service.dispatchCount,null);
     assert.equal(service.probe,null);
   }
-  assert.equal(byId.size,93);
+  assert.equal(byId.size,95);
+  assert.ok(byId.get('MP-095').checks.includes('L2'));
   assert.deepEqual(JSON.parse(run('--feature','MP-091').stdout).backendCases,['B10']);
   assert.deepEqual(JSON.parse(run('--feature','MP-092').stdout).backendCases,['B10']);
   assert.ok(byId.get('MP-092').checks.includes('en/mobile/edit-templates.png'));
@@ -120,7 +121,7 @@ test('功能编号对应实现、异常、双端图和验收，空白副本从�
   assert.deepEqual(byId.get('MP-090').checks,['F1','T15','desktop/about.png','mobile/about.png','en/desktop/about.png','en/mobile/about.png']);
   assert.deepEqual(byId.get('MP-088').checks,['T17','desktop/agent-history.png','mobile/agent-history.png','en/desktop/agent-history.png','en/mobile/agent-history.png']);
   assert.deepEqual(byId.get('MP-085').checks,['T17','F27','desktop/workspace-agent.png','mobile/workspace-agent.png','en/desktop/workspace-agent.png','en/mobile/workspace-agent.png']);
-  assert.deepEqual([...byId.keys()].sort(),Array.from({length:93},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
+  assert.deepEqual([...byId.keys()].sort(),Array.from({length:95},(_,i)=>'MP-'+String(i+1).padStart(3,'0')));
   assert.deepEqual(JSON.parse(run('--feature','MP-083').stdout).backendCases,['B12']);
   assert.deepEqual(byId.get('MP-006').checks,['L1','L2','L3','desktop/startup.png','mobile/startup.png','en/desktop/startup.png','en/mobile/startup.png']);
   assert.deepEqual(byId.get('MP-084').checks,['I1','L1','desktop/install.png','mobile/install.png','en/desktop/install.png','en/mobile/install.png']);
@@ -522,7 +523,7 @@ test('安装页核验分开记录操作人与平台证据，拒绝旧回执、�
   t.after(()=>rmSync(kit,{recursive:true,force:true}));
   const put=(name,value)=>writeFileSync(join(kit,name+'.json'),JSON.stringify(value));
   const {tag:build}=await buildHost(join(kit,'hatch'));
-  const scope={version:'1.0.24',build,target:'offline'};
+  const scope={version:'1.0.25',build,target:'offline'};
   const staged=join(kit,'stage'),mounted=join(kit,'host');
   stage(staged);
   writeFileSync(join(staged,'manifest.json'),JSON.stringify(sources(),null,2)+'\n');

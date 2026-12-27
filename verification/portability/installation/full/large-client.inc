@@ -25,7 +25,7 @@ async function upload(file:File|undefined,source:boolean,digest:string,note:(s:s
   const s=await status();
   if(s.source!==source||s.state!=="locked"||s.officialBusiness!==403||s.installation!==200)throw Error("locked");
   const input=JSON.parse(await file.text());
-  const raw=source?JSON.stringify({format:"musepot-workspace-2",version:"1.0.23",source:s.peer,destination:s.key,seq:1,body:input.body}):input.raw;
+  const raw=source?JSON.stringify({format:"musepot-workspace-2",version:s.version,source:s.peer,destination:s.key,seq:1,body:input.body}):input.raw;
   if(!source&&(!digest||await hashText(raw)!==digest))throw Error("digest");
   const ids=new Set(keys(raw));
   if(ids.size!==41||Object.keys(input.parts).length!==ids.size)throw Error("count");

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.24",
+  "version": "1.0.25",
   "bootstrap": null,
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "6bedf10dc9d6975f06969fd597c48babb1b995e804b905b103616fe8e7ab88aa",
+    "digest": "42830912a6b14bf5ae8c82dced0d656f967a994a93ae71aeddbd9dcc9abc3f14",
     "received": false,
     "verified": false,
     "ownerPage": null,
@@ -392,6 +392,19 @@
         "mobile/startup.png",
         "en/desktop/startup.png",
         "en/mobile/startup.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-095",
+      "step": "1.2",
+      "name": "私人画布分阶段恢复与只读诊断",
+      "checks": [
+        "L1",
+        "L2",
+        "F6"
       ],
       "implementation": "",
       "readback": "",
@@ -1677,6 +1690,19 @@
         "mobile/still-cut.png",
         "en/desktop/still-cut.png",
         "en/mobile/still-cut.png"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-094",
+      "step": "3.3",
+      "name": "画布智能体委托",
+      "checks": [
+        "F6",
+        "T10-image",
+        "T10-video"
       ],
       "implementation": "",
       "readback": "",

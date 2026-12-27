@@ -2,7 +2,7 @@ import {defineAction,z,type Ctx} from "@hatch/space-sdk";
 import {sql} from "drizzle-orm";
 import * as schema from "./schema";
 import {target} from "./target";
-import {inspectBody,ownerLedger,inspectTransfer,video2Request,prepareMedia,bindServices,dispatch,installationAction,syncRequest,confirmedSnapshot,deliveryData,deliveredSnapshot,type Scope,type Entry,type Bindings,type ServiceInput} from "./core.mjs";
+import {readReference,stageAgentFile,inspectBody,ownerLedger,inspectTransfer,video2Request,prepareMedia,bindServices,dispatch,installationAction,syncRequest,confirmedSnapshot,deliveryData,deliveredSnapshot,type Scope,type Entry,type Bindings,type ServiceInput,type PrivateMedia} from "./core.mjs";
 
 type Row=Record<string,unknown>;
 export const now=()=>sql`CAST(strftime('%s','now') AS INTEGER)`;
@@ -17,15 +17,121 @@ export async function owner(ctx:Ctx){
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.24"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.25"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.24",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.25",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
+export const mediaReference=defineAction({
+  description:"Read one authorized image reference for the current task. Each parts element is independently base64 encoded.",
+  request:z.object({job:z.string().max(36),ticket:z.string().max(64),order:z.number().int(),index:z.number().int().optional()}),
+  response,
+  async handler(ctx,args){
+    try{
+      if(!target.slug||ctx.slug!==target.slug||!target.build||ctx.viewer&&!await owner(ctx))return fail(403);
+      const db=ctx.db<typeof schema>();
+      const [row]=await db.all<Row>(sql`SELECT scope,seq,body FROM mp_installation WHERE id=1 AND state='private' AND delivery IS NULL`);
+      if(!row)return fail(403);
+      const key=text(row.scope);
+      const data=await readReference(text(row.body),target.build,args,part=>expandPart(ctx,key,part));
+      const [current]=await db.all<Row>(sql`SELECT seq FROM mp_installation WHERE id=1 AND state='private'
+        AND delivery IS NULL AND scope=${key} AND seq=${n(row.seq)}`);
+      if(!current)return fail(403);
+      return {result:JSON.stringify(data)};
+    }catch{return fail(403);}
+  }
+});
+
+// A helper may have no viewer. This inbox can only fill a previously reserved output.
+export const mediaInbox=defineAction({
+  description:"Return one requested media file to this workspace. Use the job and ticket from the request and a base64 file argument.",
+  request:z.object({job:z.string().max(36),ticket:z.string().max(64),base64:z.string().max(44739244),sourceSha:z.string().max(4096).optional()}),
+  response,
+  async handler(ctx,args){
+    try{
+      if(!target.slug||ctx.slug!==target.slug||!target.build||ctx.viewer&&!await owner(ctx))return fail(403);
+      const db=ctx.db<typeof schema>();
+      const [row]=await db.all<Row>(sql`SELECT scope,seq,body FROM mp_installation WHERE id=1 AND state='private' AND delivery IS NULL`);
+      if(!row)return fail(403);
+      const scope=text(row.scope);
+      const claim=(seq:number,body:string,expires:number)=>db.all<Row>(sql`UPDATE mp_installation SET seq=seq+1,body=${body}
+        WHERE id=1 AND state='private' AND delivery IS NULL AND scope=${scope} AND seq=${seq}
+        AND ${now()}*1000<${expires} RETURNING seq`);
+      const staged=await stageAgentFile(text(row.body),target.build,args);
+      const inbox=(r:Row)=>r.id===args.job&&r.kind==="_agent";
+      const jobState=(rows:Row[])=>JSON.stringify(rows.filter(r=>inbox(r)||r.id===args.job&&r.kind==="gen_tasks"));
+      const verified:Row[]=JSON.parse(staged.body);
+      const slot=verified.find(inbox);
+      if(!slot||await ctx.blobs.head(staged.key)!==null)return fail(409);
+      const current=async()=>{
+        const [fresh]=await db.all<Row>(sql`SELECT seq,body FROM mp_installation WHERE id=1 AND state='private'
+          AND delivery IS NULL AND scope=${scope} AND seq>${n(row.seq)} AND ${now()}*1000<${staged.expires}`);
+        if(!fresh)return;
+        const rows:Row[]=JSON.parse(text(fresh.body));
+        return {rows,seq:n(fresh.seq)};
+      };
+      const ours=async()=>{
+        const fresh=await current();
+        // Includes this call's unique claim. Matching just the output digest could
+        // mistake another invocation's successful CAS for this one.
+        return fresh&&jobState(fresh.rows)===jobState(verified)?fresh:undefined;
+      };
+      let seq=n(row.seq);
+      try{
+        let claimed=await claim(seq,staged.body,staged.expires);
+        if(claimed.length===0){
+          // An unrelated autosave may have raced the movie decode.
+          const fresh=await current();
+          if(!fresh||jobState(fresh.rows)!==jobState(JSON.parse(text(row.body))))return fail(409);
+          const latest=fresh.rows.find(inbox);
+          if(!latest)return fail(409);
+          latest.value=slot.value;
+          const merged=JSON.stringify(fresh.rows);
+          if(new TextEncoder().encode(merged).length>512*1024)return fail(413);
+          seq=fresh.seq;
+          claimed=await claim(seq,merged,staged.expires);
+        }
+        if(claimed.length!==1||n(claimed[0]?.seq)!==seq+1)return fail(409);
+      }catch{
+        const confirmed=await ours();
+        if(!confirmed||confirmed.seq<=seq)return fail(409);
+      }
+      const saved={result:'{"status":201}'};
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          await ctx.blobs.put(staged.key,staged.bytes,{public:false,contentType:staged.mime});
+          return saved;
+        }catch{
+          const meta:unknown=await ctx.blobs.head(staged.key);
+          if(meta!==null){
+            if(!meta||typeof meta!=="object")return fail(409);
+            const info=meta as Row;
+            return info.key===staged.key&&info.visibility==="private"&&
+              info.sizeBytes===staged.bytes.length&&info.contentType===staged.mime?saved:fail(409);
+          }
+          const fresh=await ours();
+          if(!fresh)return fail(409);
+          if(attempt===1&&staged.retry){
+            // Only a confirmed empty key may accept one identical redelivery.
+            const active=fresh.rows.find(inbox);
+            if(!active)return fail(409);
+            active.value={...slot.value as Row,retry:staged.retry};
+            const body=JSON.stringify(fresh.rows);
+            if(new TextEncoder().encode(body).length>512*1024)return fail(413);
+            const [released]=await claim(fresh.seq,body,staged.expires);
+            if(released&&n(released.seq)===fresh.seq+1)return fail(503);
+          }
+        }
+      }
+      return fail(409);
+    }catch{return fail(403);}
+  }
+});
+
 // Preview is selected in a separate build, never by an action parameter.
-export function privateRpc(preview:boolean,allowCheck=false){
+export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)=>Pick<PrivateMedia,"referenceImage"|"video">){
   const active=(key:string)=>preview
     ?sql`id=1 AND scope=${key} AND state='active' AND delivery IS NULL AND expires>${now()}`
     :sql`id=1 AND scope=${key} AND state='ready' AND delivery IS NOT NULL`;
@@ -169,7 +275,24 @@ export function privateRpc(preview:boolean,allowCheck=false){
         const access=privateBody
           ?sql`id=1 AND scope=${key} AND state='private' AND delivery IS NULL AND ledger=${text(row?.ledger)}`
           :active(key);
+        const media:PrivateMedia|undefined=privateBody?{}:undefined;
+        if(media&&typeof ctx.blobs?.getUrl==="function"){
+          media.url=blobKey=>ctx.blobs.getUrl(blobKey);
+          if(typeof ctx.blobs.head==="function")media.head=key=>ctx.blobs.head(key);
+          if(typeof ctx.tool?.generate_media==="function")
+            media.image=({prompt,ratio,outputKey})=>ctx.tool.generate_media(prompt,{
+              orientation:ratio==="9:16"?"portrait":"landscape",...(outputKey?{key:outputKey}:{})
+            });
+          if(media.head&&typeof ctx.blobs.put==="function"&&typeof ctx.agent?.spawnTask==="function"&&typeof ctx.agent.status==="function"){
+            media.delegate=(message,dedupeKey)=>ctx.agent.spawnTask(message,{dedupeKey,allowParallel:false,expectsAction:"returnmedia"});
+            media.status=id=>ctx.agent.status(id);
+          }
+          const extra=providers?.(ctx);
+          if(extra?.referenceImage)media.referenceImage=extra.referenceImage;
+          if(extra?.video)media.video=extra.video;
+        }
         const result=await dispatch(scope,{
+          media,
           candidates:()=>Object.keys(nativeBindings(ctx,async()=>{throw Error("Read only");})),
           async canSplit(){
             if(!privateBody&&approved?.entryReady!==true)return false;

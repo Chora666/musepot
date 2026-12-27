@@ -3,7 +3,19 @@ export type Entry={origin?:"owner";checkedAt?:number;startedAt?:number;confirmed
 export function ownerLedger(scope:Scope,checkedAt:number,startedAt:number,confirmedAt?:number|null):Promise<Entry & {
   origin:"owner";checkedAt:number;startedAt:number;confirmedAt:number|null;
 }>;
+type Render=(job:{requestId:string;project:string|null;prompt:string;ratio:string;seconds?:number;outputKey?:string;
+  references:{file:string;use:string;media:string}[]})=>Promise<{blobKey:string;bytes:number;contentType:string;sha256?:string}>;
+export type PrivateMedia={image?:Render;referenceImage?:Render;video?:Render;url?:(key:string)=>string|Promise<string>;
+  head?:(key:string)=>Promise<unknown>;
+  delegate?:(message:string,key:string)=>Promise<{ok:boolean;taskId?:string}>;
+  status?:(id:string)=>Promise<{taskId:string;status:string;returnContractStatus?:string;completedAction?:string}>;
+};
+export function readReference(body:string,build:string,args:{job:string;ticket:string;order:number;index?:number},
+  expand:(part:Record<string,unknown>)=>Promise<void>):Promise<unknown>;
+export function stageAgentFile(body:string,build:string,args:{job:string;ticket:string;base64:string;sourceSha?:string}):
+  Promise<{body:string;key:string;bytes:Uint8Array;mime:string;expires:number;retry?:string}>;
 type Port={
+  media?:PrivateMedia;
   candidates?:()=>string[];
   load:()=>Promise<{seq:number;body:string}|null>;
   commit:(seq:number,body:string)=>Promise<number|null>;
@@ -61,6 +73,14 @@ export function video2Api(options?:{
 export type MediaKind="transcribe"|"dictation"|"referenceImage"|"video"|"longVideo"|"editing";
 export const mediaKinds:MediaKind[];
 export type MediaJob={branch:MediaKind;requestId:string;project:string;body:ServiceInput};
+export function image2Api(options?:{
+  enabled?:boolean;apiKey?:string;transport:(url:string,options:RequestInit)=>Promise<Response>;
+  jobs:{
+    resolve:(key:string)=>unknown;
+    claim:(job:MediaJob)=>Promise<boolean>;
+    save:(key:string,webpBase64:string)=>Promise<unknown>;
+  };
+}):null|NonNullable<ReturnType<typeof mediaProviders>["referenceImage"]>;
 export function mediaProviders(ports?:Partial<Record<MediaKind,{
   resolve:(key:string)=>unknown;
   claim:(job:MediaJob)=>Promise<boolean>;

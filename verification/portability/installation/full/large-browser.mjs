@@ -12,8 +12,8 @@ const save=(name,data)=>writeFileSync(join(out,name+'.json'),JSON.stringify(data
 const bundle=await build({stdin:{contents:`import {createRoot} from 'react-dom/client';import App from './App.tsx';import {createElement} from 'react';createRoot(document.getElementById('root')).render(createElement(App));`,resolveDir:dir},
   jsx:'automatic',nodePaths:[resolve('node_modules')],bundle:true,write:false,loader:{'.css':'empty'},
   define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'rpc',setup(b){
-    b.onResolve({filter:/^\.\/api$/},()=>({path:'sdk',namespace:'mock'}));
-    b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const api=new Proxy({},{get:(_,key)=>args=>window.rpc(key,args)})'}));
+    b.onResolve({filter:/^(\.\/api|@hatch\/space-sdk\/client)$/},()=>({path:'sdk',namespace:'mock'}));
+    b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const api=new Proxy({},{get:(_,key)=>args=>window.rpc(key,args)});export const createActionClient=()=>api;'}));
   }}]});
 const browser=await chromium.launch({channel:'chrome'});
 let packet,digest;
@@ -21,7 +21,7 @@ try{
   for(const source of [true,false]){
     const {fixture}=await import(join(kit,'mock.mjs')+(source?'':'?second'));
     const f=fixture();
-    f.db.exec(read(join(kit,'host/parts.sql'),'utf8'));
+    assert.equal(f.db.prepare('SELECT count(*) AS n FROM mp_transfer_parts').get().n,0);
     const page=await browser.newPage({locale:'zh-CN'});
     page.on('pageerror',e=>console.error(e.message));
     let stages=0;

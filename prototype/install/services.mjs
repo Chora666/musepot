@@ -170,7 +170,7 @@ export function prepareMedia(branch,input,grant){
     const item=grant.assets[index];
     if(item?.asset!==clip.asset)reject(403,'Unapproved media');
     if(item.revision!==clip.revision)reject(409,'Stale media');
-    const image=['image/jpeg','image/png'].includes(item.mime);
+    const image=['image/jpeg','image/png'].includes(item.mime)||(!request.cuts&&item.mime==='image/webp');
     const video=['video/mp4','video/webm'].includes(item.mime);
     if(clip.role==='previous'?(!video||item.role!=='previous'):request.source?item.mime!==clip.mime:request.cuts?!(image||video):!image)
       reject(422,'Media type mismatch');

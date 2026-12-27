@@ -22,7 +22,9 @@ with ZipFile(candidate) as z:
     lab=read('acceptance/host/server/src/actions.ts').decode()
     services=lab[lab.index('  verifyServices:'):lab.index('  transition:')]
     services=services.replace('灯塔末班船 · 联测','晚班列车').replace('灯塔远景','小雨摊开手里的车票。')
-    data['host/server/src/actions.ts']=(here/'actions.ts').read_text().replace('  // VERIFY_SERVICES',services).encode()
+    actions=(here/'actions.ts').read_text().replace('  // VERIFY_SERVICES',services)
+    # This pinned archive predates the makeSuite factory.
+    data['host/server/src/actions.ts']=actions.replace('makeSuite(false)', 'suiteActions').replace('{makeSuite}', '{suiteActions}').encode()
     data['host/client/src/App.tsx']=(here/'App.tsx').read_bytes()
     mock=read('acceptance/mock.mjs').decode().replace("'other':'offline'","'musepot-train-target':'musepot-train-source'")
     data['mock.mjs']=mock.encode()

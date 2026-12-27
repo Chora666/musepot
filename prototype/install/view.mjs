@@ -1,7 +1,7 @@
 // Only the embedded product can supply an owner check. Polling is read-only.
 /** @param {null|(()=>Promise<void>)} [startCheck]
  * @param {null|((checkedAt:number,previous:string|null)=>Promise<void>)} [record]
- * @param {null|{call:(hash:string,mode:string,personal?:boolean)=>Promise<any>,enter:(hash:string,label:string,back:string,personal?:boolean)=>void}} [trial] */
+ * @param {null|{call:(hash:string,mode:string,personal?:boolean,signal?:AbortSignal)=>Promise<any>,enter:(hash:string,label:string,back:string,personal?:boolean)=>void}} [trial] */
 export function mountProgress(root,read,enter,startCheck=null,record=null,trial=null){
 const language=document.querySelector('meta[name="musepot-language"]')?.content.trim()||'';
 const preferred=/^(zh|en)(-|$)/i.test(language)?language:navigator.languages?.[0]||navigator.language;
@@ -135,13 +135,13 @@ function offerPrivate(data){
        first=b.startedAt;
      }
      const hash=previous;
-     const unused=await step(t('正在核对试用状态…','Checking trial status…'),()=>trial.call(hash,'status'));
+     const unused=await step(t('正在核对试用状态…','Checking trial status…'),()=>trial.call(hash,'status',false,signal));
      if(unused?.state!=='unused'||unused.build!==data.build||unused.version!==data.version||
         unused.ledgerHash!==hash||unused.entryReady!==false)throw Error();
      unique(unused.readId);
      attempted.add('private');
      await step(t('正在安装私人工作台…','Installing private workspace…'),()=>trial.call(hash,'install-private',true));
-     const saved=await step(t('正在核对私人工作台…','Checking private workspace…'),()=>trial.call(hash,'status',true));
+     const saved=await step(t('正在核对私人工作台…','Checking private workspace…'),()=>trial.call(hash,'status',true,signal));
      if(saved?.state!=='private'||saved.build!==data.build||saved.version!==data.version||
         saved.ledgerHash!==hash||saved.entryReady!==false||saved.seq!==0||saved.projects!==0||
         saved.canvases!==0||!/^[a-f0-9]{64}$/.test(saved.digest))throw Error();
@@ -276,8 +276,8 @@ function addWorkspace(data){
    box.replaceChildren();
    const label=document.createElement('label'),agree=document.createElement('input');
    agree.type='checkbox';
-   label.append(agree,t('我选择将此空间固定为私人工作台。项目长期保存在这里，试用数据不会转入。此空间不转为平台交付，不启用生成服务。',
-     'Keep this space private. Projects persist here. Trial data stays separate. This space cannot switch to platform delivery. Generation remains off.'));
+   label.append(agree,t('我选择将此空间固定为私人工作台。项目长期保存在这里，试用数据不会转入。此空间不转为平台交付，生成须单独确认。',
+     'Keep this space private. Projects persist here. Trial data stays separate. This space cannot switch to platform delivery. Each generation requires confirmation.'));
    box.append(label);
    const confirm=button(t('确认私人安装','Confirm private installation'),async()=>{
      if(!agree.checked||attempted.has('private'))return;
@@ -316,7 +316,7 @@ function showLedger(data){
    if(b.seq!==2)throw Error();
    $('#heading').textContent=t('私人工作台已安装','Private workspace installed');
    $('#task').textContent=t('平台验收进度','Platform verification');
-   $('#notice').textContent=t('仅所有者可用。项目保存在此空间，生成服务未启用。','Owner access only. Projects are saved in this space. Generation is off.');
+   $('#notice').textContent=t('仅所有者可用。项目保存在此空间。画布按宿主能力逐次确认生成。','Owner access only. Projects stay here. Confirm each supported generation on the canvas.');
  }
  if(ownerBox.dataset.private===String(installed)&&ownerBox.dataset.hash===b.hash&&ownerBox.dataset.services===JSON.stringify(data.services))return;
  ownerBox.dataset.services=JSON.stringify(data.services);
@@ -363,8 +363,8 @@ function showOwner(data){
  const quick=record&&trial&&startCheck&&!submitted&&data.phase==='awaitingSync'&&data.ownerCheckAvailable===true;
  if(quick){
    $('#heading').textContent=t('安装私人工作台','Set up private workspace');
-   $('#notice').textContent=t('请核对下方构建标签。点击后自动自检并保存两笔记录。此空间将固定为私人模式，不能转为平台交付。项目长期保留，生成服务关闭。',
-     'Check the build below. Installation runs a check and saves two records. This space stays private and cannot switch to platform delivery. Projects persist. Generation stays off.');
+   $('#notice').textContent=t('请核对下方构建标签。点击后自动自检并保存两笔记录。此空间将固定为私人模式，不能转为平台交付。项目长期保留，安装不触发生成。',
+     'Check the build below. Installation runs a check and saves two records. This space stays private and cannot switch to platform delivery. Projects persist. Installation never starts generation.');
  }
  if(ownerBox.childElementCount)return;
  const label=document.createElement('label'),agree=document.createElement('input');

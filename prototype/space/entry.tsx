@@ -1,13 +1,27 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { revision } from '../../version.json';
 import { mountProgress } from '../install/view.mjs';
-import { readOnceMore, type Encode, type Invoke } from './bridge';
+import { readInstallation, type Encode, type Invoke } from './bridge';
+import { readSnapshot } from '../src/transport';
+import { t } from '../src/i18n';
+
+function ReadLog(){
+  const [lines,set]=useState<string[]>();
+  return <div className="mp-reads">
+    <button aria-expanded={!!lines} onClick={()=>set(lines?undefined:readSnapshot())}>{t('读取记录')}</button>
+    {lines&&<section>
+      <strong>{t('本页最近的读取 · 最新在前')}</strong>
+      <p>{t('仅在本页保留。重新展开可更新。')}</p>
+      <pre>{lines.join('\n')||t('暂无记录')}</pre>
+    </section>}
+  </div>;
+}
 
 export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
   // Never rebind a trial document to production, even after delivery in another tab.
   const Workspace = lazy(async () => {
     const { createWorkspace } = await import('./workspace');
-    return { default: createWorkspace(invoke, encode) };
+    return { default: await createWorkspace(invoke, encode) };
   });
   let session: {personal:boolean;hash:string;build:string;component:typeof Workspace} | undefined;
   return function MusePotSpace() {
@@ -24,7 +38,7 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
       let build = session?.build;
       let synchronized = false;
       async function read(signal: AbortSignal) {
-        const { result } = await readOnceMore(()=>invoke({payload:JSON.stringify({op:'installation',version:revision})}),signal);
+        const { result } = await readInstallation(invoke,revision,signal);
         signal.throwIfAborted();
         const { status, data } = JSON.parse(result);
         const empty = status === 503 && data?.phase === 'awaitingSync' && data.entryReady === false && !synchronized;
@@ -50,13 +64,15 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
         })});
         if (JSON.parse(result).status !== 201) throw Error('Write not confirmed');
       }
-      const workspaceCall=(hash:string,mode:string,personal:boolean,request?:unknown) => {
+      const workspaceCall=(hash:string,mode:string,personal:boolean,request?:unknown,signal?:AbortSignal) => {
         if(!build || !synchronized) throw Error('Trial unavailable');
-        return invoke({payload:JSON.stringify({op:personal?'ownerPrivate':'ownerTrial',version:revision,build,hash,mode,request})});
+        return invoke({payload:JSON.stringify({op:personal?'ownerPrivate':'ownerTrial',version:revision,build,hash,mode,request})},signal);
       };
       return mountProgress(root, read, () => session ? false : setReady(true), startCheck, record, {
-        async call(hash:string,mode:string,personal=false) {
-          const {result}=await workspaceCall(hash,mode,personal);
+        async call(hash:string,mode:string,personal=false,signal?:AbortSignal) {
+          const timeout=mode==='status'?AbortSignal.timeout(8000):undefined;
+          const {result}=await workspaceCall(hash,mode,personal,undefined,
+            timeout&&signal?AbortSignal.any([timeout,signal]):timeout);
           const reply=JSON.parse(result);
           if(reply.status!==(mode==='status'?200:201))throw Error('Trial not confirmed');
           return reply.data;
@@ -67,7 +83,7 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
           if(!build || (session && (session.personal!==personal || session.hash!==hash || session.build!==build))) throw Error('Reopen space');
           session ??= {personal,hash,build,component:lazy(async()=>{
             const {createWorkspace}=await import('./workspace');
-            return {default:createWorkspace(({payload})=>workspaceCall(hash,'rpc',personal,JSON.parse(payload)),encode)};
+            return {default:await createWorkspace(({payload},signal)=>workspaceCall(hash,'rpc',personal,JSON.parse(payload),signal),encode,personal,personal?hash:undefined)};
           })};
           setTrial(session.component);
         }
@@ -76,7 +92,7 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
     if (trial) {
       const Trial = trial;
       return <div key="trial" className="mp-trial">
-        <aside><span>{banner}</span><button type="button" onClick={()=>setTrial(null)}>{back}</button></aside>
+        <aside><span>{banner}</span><ReadLog/><button type="button" onClick={()=>setTrial(null)}>{back}</button></aside>
         <Suspense fallback={null}><Trial /></Suspense>
       </div>;
     }

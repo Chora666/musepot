@@ -3,15 +3,22 @@ import '../src/styles.css';
 import '../src/studio.css';
 import '../src/musepot.css';
 import './space.css';
+import { useEffect, useState } from 'react';
+import { t } from '../src/i18n';
+import { retryInterrupted } from '../src/api';
+import { retryInterruptedMedia, useInterruptedMedia } from '../src/Media';
+import { restorePrivateDrafts } from '../src/drafts';
 import { saveFrom } from '../src/download';
 import { Startup } from '../src/Startup';
 import { MusePotProvider } from '../src/MusePot';
 import { bindSpace } from '../src/transport';
-import { createTransport, type Encode, type Invoke } from './bridge';
+import { createTransport, type Encode, type Invoke, type LinkState } from './bridge';
 
 // The host imports this factory once, outside React's render cycle.
-export function createWorkspace(invoke: Invoke, encode: Encode) {
-  bindSpace(createTransport(invoke, encode));
+export async function createWorkspace(invoke: Invoke, encode: Encode, personal=false, ledger?:string) {
+  const transport=createTransport(invoke, encode, personal);
+  bindSpace(transport, personal);
+  if(personal&&ledger)await restorePrivateDrafts(ledger);
   // Existing attachment links are also used inside dialogs rendered via portals.
   document.addEventListener('click', event => {
     const link=event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[download]');
@@ -22,6 +29,31 @@ export function createWorkspace(invoke: Invoke, encode: Encode) {
     saveFrom(url,link.download || '',null);
   });
   return function MusePotSpace() {
-    return <div id="mp-space"><MusePotProvider><Startup /></MusePotProvider></div>;
+    const [link,setLink]=useState<LinkState>('ready');
+    const mediaInterrupted=useInterruptedMedia();
+    useEffect(()=>{
+      let timer:number|undefined;
+      const stop=transport.watch(state=>{
+        setLink(state);
+        window.clearTimeout(timer);
+        if(state==='ready'){
+          retryInterrupted();
+          // Let a failed media request settle even when the probe responds immediately.
+          timer=window.setTimeout(retryInterruptedMedia,0);
+        }
+      });
+      return ()=>{window.clearTimeout(timer);stop?.();};
+    },[]);
+    return <div id="mp-space">
+      {link==='ready'&&mediaInterrupted&&<div className="mp-connection" role="status">
+        <button onClick={()=>retryInterruptedMedia(true)}>{t('重新读取媒体')}</button>
+      </div>}
+      {link!=='ready'&&<div className="mp-connection" role="status">
+        <span>{link==='checking'?t('正在恢复连接…'):link==='changed'?t('版本已变化，请先复制未同步内容，再重开核对。'):
+          link==='denied'?t('请使用空间所有者账号重新打开。'):t('连接已中断，请保留当前页面。')}</span>
+        {link!=='checking'&&<button onClick={()=>void transport.check()}>{t('检查连接')}</button>}
+      </div>}
+      <MusePotProvider><Startup connected={link==='ready'}/></MusePotProvider>
+    </div>;
   };
 }

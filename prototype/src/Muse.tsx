@@ -1,4 +1,5 @@
 import { Backdrop } from './Media';
+import { inSpace } from './transport';
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
 // 模式芯片、生成确认卡、进度与成片卡（第 2 期，见 MuseGen.tsx）。规则见 HANDOFF「侧栏 Muse 对话」。
 import { getLang, t, tn, tParts } from './i18n';
@@ -188,7 +189,8 @@ export function MusePanel() {
   const choice=draft.choice?.key===choiceKey?draft.choice:undefined;
   const enabled=choice?.enabled===true;
   const activeCanvas=path[0]==='canvas'?path[1]:undefined;
-  const canvasQuery = useQuery<CanvasNode[]>(activeCanvas ? q('canvas_nodes', { canvas_id: activeCanvas }) : null);
+  // The private editor announces its selection once the graph is ready.
+  const canvasQuery = useQuery<CanvasNode[]>(activeCanvas&&(!inSpace()||sel.canvasId===activeCanvas) ? q('canvas_nodes', { canvas_id: activeCanvas }) : null);
   const canvasNodes = canvasQuery.data ?? [];
   const waitingForCanvas=!!activeCanvas&&(sel.canvasId!==activeCanvas||!canvasQuery.data&&!canvasQuery.error);
   const assets = useQuery<Asset[]>(q('assets')).data ?? [];

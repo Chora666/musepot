@@ -95,4 +95,4 @@ export interface RowMap {
 
 /** 生成任务入参（发给生成后端的 JSON，详见 docs/generation-api.md） */
 export interface GenReference { ref?:import('./studio').Ref; order: number; role: 'ref' | 'first' | 'last'; node_id: string; name: string; type: string; url: string | null; text: string | null }
-export interface GenInput { userPrompt?:string; mode: string; prompt: string; params: NonNullable<NodeData['params']>; references: GenReference[]; whitebox?: { layout: string; points: WhiteboxPoint[] } }
+export interface GenInput { pending?:string; userPrompt?:string; mode: string; prompt: string; params: NonNullable<NodeData['params']>; references: GenReference[]; whitebox?: { layout: string; points: WhiteboxPoint[] } }

@@ -1,4 +1,5 @@
 import { Picture } from '../Media';
+import { inSpace } from '../transport';
 import { t, tParts, displayPrompt, storedPrompt } from '../i18n';
 import { MusePotProgress, type MusePotSkin } from '../MusePot';
 import { useEffect, useRef, useState } from 'react';
@@ -196,7 +197,7 @@ function MiniPlan({ points }: { points: WhiteboxPoint[] }) {
 }
 
 // ---------- 节点消息栏与连线 ----------
-export function MediaComposer({ base,branch,failed, connect, media, n, source, canvas, edges, byId, genStatus, onRun, onResult, onClose, onDuplicate, onDelete }: { base?:Take;branch:(data:CanvasNode['data'])=>Promise<string|undefined>;connect:(from:string,to:string)=>Promise<void>; media:MediaIndex; n: CanvasNode; source?: SourceFields | null; canvas?: Canvas; edges: CanvasEdge[]; byId: Map<string, CanvasNode>; genStatus?: string; failed?:Take; onRun: (task?: GenTask, failed?:Take) => void; onResult: (ids: string[]) => void; onClose: () => void; onDuplicate: () => void; onDelete: () => void }) {
+export function MediaComposer({ base,branch,failed, connect, media, n, source, canvas, edges, byId, genStatus, onRun, onResult, onClose, onDuplicate, onDelete }: { base?:Take;branch:(data:CanvasNode['data'])=>Promise<string|undefined>;connect:(from:string,to:string)=>Promise<void>; media:MediaIndex; n: CanvasNode; source?: SourceFields | null; canvas?: Canvas; edges: CanvasEdge[]; byId: Map<string, CanvasNode>; genStatus?: string; failed?:Take; onRun: (task?: GenTask, failed?:Take, checkId?:string) => void; onResult: (ids: string[]) => void; onClose: () => void; onDuplicate: () => void; onDelete: () => void }) {
   const [saved, patch] = useDraft('canvas_nodes', n);
   // 选中成片只打开本机草稿，主动发起再创作时才建独立媒体卡。
   const draftKey='canvas-remix:'+n.id;
@@ -207,6 +208,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
   const setV=(p:Partial<CanvasNode>)=>base?(p.data&&change(p.data)):patch(p);
   const whitebox=v.type==='whitebox';
   async function submit(){
+    if(pendingResult)return onRun(undefined,undefined,lastTask.id);
     if(needsVideo)return setD({mode:'t2v'});
     if(!base)return onRun();
     if(creating)return;
@@ -259,6 +261,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
   const isVideo = GEN_MODES.find((m) => m[0] === mode)?.[2] === 'video';
   const needsVideo=hasVideo&&!isVideo;
   const lastTask = [...(tasks ?? [])].sort((a, b) => b.created_at - a.created_at)[0];
+  const pendingResult = inSpace() && lastTask?.status==='running' && ['image','referenceImage','video'].includes(lastTask.provider);
 
   return <NodeComposer field={field} value={displayPrompt(d.prompt??'',refs)} change={prompt=>setD({prompt:storedPrompt(prompt,refs)})}
     placeholder={t(isVideo?'描述视频…':'描述图片…')} close={onClose}
@@ -314,12 +317,12 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
         </>}
     reason={unavailable?'service_unavailable':uploading?'uploading':creating||active||n.data.status==='running'?'running':''}
     disabled={creating || (!!base&&uploading) || !!active || unavailable || n.data.status === 'running'} submit={submit}
-    label={t(active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
+    label={t(pendingResult?'核对生成结果':active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
           {pendingSource(v,source)&&<SourceReview node={v} source={source}/>}
           {!pendingSource(v,source)&&n.origin_key&&!n.origin_key.includes(':img:')&&<details className="source-options"><summary>{t('源稿')}</summary><SourceReview node={v} source={source}/></details>}
         {failed && !active && <button className="btn line" disabled={unavailable} onClick={()=>onRun(undefined,failed)}>{t('生成失败 · 按原参数重试')}</button>}
         {!failed && !active && lastTask && <div className="stack" style={{ gap: 6 }}>
-          <div className="muted">{t('最近任务：')}{t(({ queued: '排队', running: '运行中', succeeded: '成功', failed: '失败' })[lastTask.status])} · {t('第 {n} 次', { n: lastTask.attempts })} · {timeAgo(lastTask.updated_at)}</div>
+          <div className="muted">{t('最近任务：')}{t(pendingResult?'结果待核对':({ queued: '排队', running: '运行中', succeeded: '成功', failed: '失败' })[lastTask.status])} · {t('第 {n} 次', { n: lastTask.attempts })} · {timeAgo(lastTask.updated_at)}</div>
           {lastTask.status === 'succeeded' && lastTask.result_node_ids.some(id => byId.has(id)) && <button className="btn line" onClick={() => onResult(lastTask.result_node_ids.filter(id => byId.has(id)))}>{t('查看结果')}</button>}
           {lastTask.status === 'failed' && <><div style={{ color: 'var(--danger)', fontSize: 14 }}>{t(lastTask.error ?? '')}</div><button className="btn line" disabled={generationUnavailable(lastTask.mode, genStatus)} onClick={() => onRun(lastTask)}><Icon name="refresh" size={16} />{t('按原参数重试')}</button></>}
         </div>}

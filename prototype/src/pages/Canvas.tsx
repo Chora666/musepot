@@ -11,12 +11,13 @@ import { GenerationChoice } from '../ui';
 import { VideoDuration } from '../DurationInput';
 import { remember, position, flushPosition } from '../resume';
 import { flushAll } from '../drafts';
-import { api, inputsSaved, db, fileUrl, invalidate, mutateCache, q, run, uploadFile, useQuery } from '../api';
+import { api, inputsSaved, db, fileUrl, invalidate, mutateCache, q, retryRead, run, uploadFile, useQuery } from '../api';
+import { inPrivateSpace, inSpace } from '../transport';
 import { nav, useRoute } from '../router';
 import { Icon, MoreButton, Select, Sheet, showMenu, timeAgo, type MenuItem } from '../ui';
 import { CanvasVideo, useCanvasVideos } from '../CanvasVideo';
 import { useLocal } from '../ui';
-import { Dialog, Review, ShotRename, Versions, useTakes, shotUrl } from '../Takes';
+import { Dialog, Review, ShotRename, Versions, useTakes, useRecoverImages, shotUrl } from '../Takes';
 import { aspects, number, issue, type Spec } from '../../shared/studio';
 import { isMediaCard, canvasInputs, canvasMedia, connectionKind, changedInputs } from '../../shared/canvasInputs';
 import { EditHistory, EditCard, EditComposer, useEdits, editStatus, type EditSeed } from '../Editing';
@@ -32,7 +33,9 @@ import { CanvasAction, CanvasTitle, NodeCaption, TextHeading, TextBody, uploaded
 
 // ================= 画布列表 =================
 export function CanvasList({ project }: { project?: Project }) {
-  const { data: canvases } = useQuery<Canvas[]>(q('canvases', project ? { project_id: project.id } : {}));
+  const key=q('canvases', project ? { project_id: project.id } : {});
+  const boards=useQuery<Canvas[]>(key);
+  const canvases=boards.data;
   const { data: projects } = useQuery<Project[]>(project ? null : q('projects'));
   const open = (id: string) => nav('/canvas/' + id + (project ? '?back=' + encodeURIComponent('/projects/' + project.id + '/canvases') : ''));
   const [creating, setCreating] = useState(false);
@@ -42,6 +45,7 @@ export function CanvasList({ project }: { project?: Project }) {
     <div className={project ? 'project-boards' : 'page'}>
       <div className="between">{project ? <h2 className="h2">{t('画布')}</h2> : <h1 className="h1">{t('画布列表')}</h1>}<div className="row page-actions">{!project && <CaptureButton />}<button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={18} />{t('新画布')}</button></div></div>
       <div className="list" style={{ marginTop: 16 }}>
+        {inSpace()&&!canvases&&<ReadStage path={key} result={boards} label={t('画布列表')}/>}
         {list.map((c) => { const p = projects?.find((x) => x.id === c.project_id); return (
           <div key={c.id} className="list-item" onContextMenu={(e) => showMenu(e, [{ label: '删除画布', icon: 'trash', danger: true, fn: () => db.remove('canvases', c.id) }])}>
             <button className="list-open" aria-label={tParts(c.title)} onClick={() => open(c.id)}><Icon name="canvas" /><div className="grow"><div className="ellipsis">{tParts(c.title)}</div><div className="muted">{p ? t('项目：{name}', { name: p.title }) + ' · ' : ''}{timeAgo(c.updated_at)}</div></div>
@@ -76,7 +80,46 @@ const remixTitle=(title:string)=>title.replace(/( · (再创作|Remix))+$/,'')+'
 
 const isEditable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
-export function CanvasPage({ id }: { id: string }) {
+export function ReadStage({path,result,label,step,back}:{path:string;result:{error?:string;status?:number};label:string;step?:number;back?:string}){
+  const failed=!!result.error;
+  const code=result.status;
+  const stop=code===403||code===401||code===404||code===409;
+  return <section className="mp-restore">
+    {step&&<div className="mp-step">{t('恢复画布')} · {step} / 3</div>}
+    <strong role={failed?'alert':'status'}>{failed?t('{label}读取失败',{label}):t('正在读取{label}…',{label})}</strong>
+    {failed&&<div className="muted">{code===409?t('版本已变化，请先复制未同步内容，再重开核对。'):code===404?t('未找到记录，请返回核对。'):
+      stop?t('请使用空间所有者账号重新打开。'):t('可在原页重读，现有内容会保留。')}</div>}
+    {failed&&!stop&&<button className="btn primary" onClick={()=>retryRead(path)}>{t('重新读取')}</button>}
+    {back&&<button className="btn" onClick={()=>nav(back,true)}>{t('返回')}</button>}
+  </section>;
+}
+
+export function CanvasPage({id}:{id:string}){
+  return inSpace()?<RestoreCanvas id={id}/>:<CanvasEditor id={id}/>;
+}
+
+// Keep editor effects (resume writes, media recovery, shortcuts) unmounted until the graph is ready.
+function RestoreCanvas({id}:{id:string}){
+  const from=useRoute().query.get('from');
+  const detail='/api/t/canvases/'+id,project='/api/t/projects/'+from;
+  const canvas=useQuery<Canvas>(detail);
+  const source=useQuery<Project>(from?project:null);
+  const structure=!!canvas.data&&(!from||!!source.data);
+  const nodesPath=q('canvas_nodes',{canvas_id:id}),edgesPath=q('canvas_edges',{canvas_id:id});
+  const nodes=useQuery<CanvasNode[]>(structure?nodesPath:null);
+  const edges=useQuery<CanvasEdge[]>(structure?edgesPath:null);
+  const takes=useQuery<Take[]>(nodes.data&&edges.data?q('takes'):null);
+  const back=from?'/projects/'+from:'/canvas';
+  if(!canvas.data)return <ReadStage step={1} path={detail} result={canvas} label={t('画布')} back={back}/>;
+  if(from&&!source.data)return <ReadStage step={1} path={project} result={source} label={t('项目')} back="/projects"/>;
+  if(!nodes.data)return <ReadStage step={2} path={nodesPath} result={nodes} label={t('节点')} back={back}/>;
+  if(!edges.data)return <ReadStage step={2} path={edgesPath} result={edges} label={t('连线')} back={back}/>;
+  if(!takes.data)return <ReadStage step={3} path={q('takes')} result={takes} label={t('候选结果')} back={back}/>;
+  return <CanvasEditor id={id}/>;
+}
+
+function CanvasEditor({ id }: { id: string }) {
+  useRecoverImages(id);
   const { query } = useRoute();
   const from = query.get('from');
   const { data: source, error: sourceError } = useQuery<Project>(from ? '/api/t/projects/' + from : null);
@@ -113,10 +156,16 @@ export function CanvasPage({ id }: { id: string }) {
   // 拖动起点读取最新视口：上一次平移的最后一步可能尚未渲染。
   const [navigating,setNavigating]=useState(false);
   const liveVp = useRef(vp);
-  const setVp = useCallback((next: Viewport | ((v: Viewport) => Viewport)) => {
+  // 继续原画布时，首屏和窗口适配只恢复本页视图，不占用工作台修订。
+  const restoredView = useRef<{selection?:string}>();
+  const layoutVp = useCallback((next: Viewport | ((v: Viewport) => Viewport)) => {
     liveVp.current = typeof next === 'function' ? next(liveVp.current) : next;
     setVpState(liveVp.current);
   }, []);
+  const setVp = useCallback((next: Parameters<typeof layoutVp>[0]) => {
+    restoredView.current=undefined;
+    layoutVp(next);
+  }, [layoutVp]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [selEdge, setSelEdge] = useState<string | null>(null);
   const [edgePoint,setEdgePoint]=useState<{x:number;y:number}>();
@@ -154,7 +203,7 @@ export function CanvasPage({ id }: { id: string }) {
   const [quickAspect,setQuickAspect]=useState(aspects[0]);
   const [quickDuration, setQuickDuration] = useLocal<number|null>('duration:'+id,null);
   const [prompt, setPrompt] = useLocal('draft:'+id,'');
-  const [review, setReview] = useState<{ nid?: string; spec: Spec; retryOf?:string }>();
+  const [review, setReview] = useState<{ nid?: string; spec: Spec; retryOf?:string; pendingJob?:string }>();
   const [selectMode, setSelectMode] = useState(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const fileIn = useRef<HTMLInputElement>(null);
@@ -192,19 +241,25 @@ export function CanvasPage({ id }: { id: string }) {
     if (!ready || !canvas || navigating) return;
     const view={canvas:id,viewport:vp,selected:[...sel],editing,composing:compose,
       width:wrap.current?.parentElement?.clientWidth,height:wrap.current?.parentElement?.clientHeight};
-    if(canvas.project_id)remember(canvas.project_id,{...view,tab:'canvas',label:canvas.title.endsWith(' · 画布')?canvas.title:'画布 · '+canvas.title,back:back??undefined});
+    const restored=restoredView.current;
+    if(restored){
+      const selection=JSON.stringify([view.selected,selEdge,!!editing,!!compose,back,canvas.title]);
+      restored.selection??=selection;
+      if(selection!==restored.selection)restoredView.current=undefined;
+    }
+    if(canvas.project_id&&!restoredView.current)remember(canvas.project_id,{...view,tab:'canvas',label:canvas.title.endsWith(' · 画布')?canvas.title:'画布 · '+canvas.title,back:back??undefined});
     try {sessionStorage.setItem('canvas-view:'+id,JSON.stringify({...view,edge:selEdge}));} catch { /* 仍可同步项目 */ }
   }, [ready, navigating, canvas?.project_id,canvas?.title, vp, sel, selEdge, id,back,editing,compose]);
   useEffect(() => () => { if (canvas?.project_id) flushPosition(canvas.project_id); }, [canvas?.project_id]);
   useEffect(() => {
-    if (!ready || navigating) return;
+    if (!ready || navigating || restoredView.current) return;
     const timer = setTimeout(() => { void run(db.patch('canvases', id, { viewport: vp }, { silent: true })); }, 1200);
     return () => clearTimeout(timer);
   }, [ready, navigating, id, vp]);
 
   const rect = () => wrap.current!.getBoundingClientRect();
   const toWorld = useCallback((cx: number, cy: number) => { const r = rect(); return { x: (cx - r.left - vp.x) / vp.zoom, y: (cy - r.top - vp.y) / vp.zoom }; }, [vp]);
-  const fit = useCallback((ids?: string[], grouping=false) => {
+  const fit = useCallback((ids?: string[], grouping=false, apply=setVp) => {
     const ns = ids?.length ? nodes.filter((n) => ids.includes(n.id)) : nodes;
     const el = wrap.current; if (!el || !ns.length) return;
     const r = el.getBoundingClientRect();
@@ -230,8 +285,8 @@ export function CanvasPage({ id }: { id: string }) {
       else if(H>trimY){offset=trimY;H-=offset;}
       zoom=scale();
     }
-    setVp({ zoom, x: pad + (W - (maxX - minX) * zoom) / 2 - minX * zoom, y: offset + head + pad + (H - (maxY - minY) * zoom) / 2 - minY * zoom });
-  }, [nodes,back,edges,byId]);
+    apply({ zoom, x: pad + (W - (maxX - minX) * zoom) / 2 - minX * zoom, y: offset + head + pad + (H - (maxY - minY) * zoom) / 2 - minY * zoom });
+  }, [nodes,back,edges,byId,setVp]);
 
   useEffect(() => {
     if (ready || !rawNodes || !canvas || (from && !source && !sourceError)) return;
@@ -258,20 +313,22 @@ export function CanvasPage({ id }: { id: string }) {
       if (!lostSelection && saved.width === wrap.current?.parentElement?.clientWidth && saved.height === wrap.current?.parentElement?.clientHeight) {
         mobileTarget.current = selected.length === 1 ? selected[0] : undefined;
         setVp(saved.viewport);
-      } else requestAnimationFrame(() => fit(selected));
+      } else requestAnimationFrame(() => fit(selected,false,layoutVp));
     } else if (!session.viewport) {
       if (canvas.viewport) setVp(canvas.viewport);
       else if (wrap.current && wrap.current.clientWidth < 768 && nodes.length > 1) {
         fit([(nodes.find(n => n.data.mode) ?? nodes[0]).id]);
       } else fit();
     }
+    if(inPrivateSpace()&&!focus?.length&&source?.resume?.tab==='canvas'&&source.resume.canvas===id&&project?.canvas===id)
+      restoredView.current={};
     setReady(true);
   }, [rawNodes, edges, edgeError, canvas, ready, source, sourceError, from]);
   // 等选中态提交后再消费定位参数，避免路由刷新时重放旧会话。
   useEffect(()=>{
     if(ready&&query.has('focus'))nav('/canvas/'+id+(back?'?back='+encodeURIComponent(back):''),true);
   },[ready,id,back]);
-  useEffect(() => { if (canvasError && from) nav('/projects/' + from, true); }, [canvasError, from]);
+  useEffect(() => { if (!inSpace() && canvasError && from) nav('/projects/' + from, true); }, [canvasError, from]);
 
   // 生成中：轮询节点状态
   useEffect(()=>{
@@ -968,7 +1025,7 @@ export function CanvasPage({ id }: { id: string }) {
         const x = n.x * vp.zoom + vp.x, y = n.y * vp.zoom + vp.y;
         return x < 0 || y < 0 || x + n.w * vp.zoom > area.width || y + n.h * vp.zoom > area.height;
       };
-      if (sel.size ? nodes.some(n => sel.has(n.id) && clipped(n)) : nodes.every(clipped)) fit([...sel]);
+      if (sel.size ? nodes.some(n => sel.has(n.id) && clipped(n)) : nodes.every(clipped)) fit([...sel],false,layoutVp);
     }
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
@@ -983,7 +1040,7 @@ export function CanvasPage({ id }: { id: string }) {
       const w=single.w*zoom,h=single.h*zoom;
       const x=w>area.width-46?(area.width-w)/2:Math.min(area.width-23-w,Math.max(23,single.x*zoom+vp.x));
       const y=h>height?10+(height-h)/2:Math.min(height+10-h,Math.max(grouped?88:28,single.y*zoom+vp.y));
-      setVp({zoom,x:x-single.x*zoom,y:y-single.y*zoom});
+      layoutVp({zoom,x:x-single.x*zoom,y:y-single.y*zoom});
   }
   useEffect(() => {
     if (!ready) return;
@@ -1418,7 +1475,7 @@ export function CanvasPage({ id }: { id: string }) {
             if(!created)return;
             await runGen(created.id);
             return created.id;
-          }} connect={connect} key={single.id} n={single} media={media} source={sources?.[single.id]} canvas={canvas} edges={liveEdges} byId={byId} genStatus={status?.generation} failed={failedTask(single.id)} onRun={(task,failed) => runGen(single.id, task, failed)} onResult={focusOn} onClose={() => setSel(new Set())} onDuplicate={() => duplicate(single)} onDelete={() => removeSelected()} />}
+          }} connect={connect} key={single.id} n={single} media={media} source={sources?.[single.id]} canvas={canvas} edges={liveEdges} byId={byId} genStatus={status?.generation} failed={failedTask(single.id)} onRun={(task,failed,checkId) => runGen(single.id, task, failed, checkId)} onResult={focusOn} onClose={() => setSel(new Set())} onDuplicate={() => duplicate(single)} onDelete={() => removeSelected()} />}
           {edgeSel && <EdgeInspector e={edgeSel} edges={liveEdges} byId={byId} onClose={() => setSelEdge(null)} onDelete={() => removeSelected()} />}
         </div>
       )}
@@ -1428,7 +1485,7 @@ export function CanvasPage({ id }: { id: string }) {
           {!projects.length&&<button className="btn" onClick={()=>leaveCanvas('/projects')}>{t('前往创建项目')}</button>}
         </section>
       </Dialog>}
-      {review && <Review retryOf={review.retryOf} input={review.spec} node={review.nid} close={()=>setReview(undefined)}
+      {review && <Review pendingJob={review.pendingJob} retryOf={review.retryOf} input={review.spec} node={review.nid} close={()=>setReview(undefined)}
         quick={review.nid ? undefined : video=>nodeTemplate(video?'video':'image')}
         done={task=>{
           if (!review.nid && task.node_id) {
@@ -1449,7 +1506,7 @@ export function CanvasPage({ id }: { id: string }) {
     </div>
   );
 
-  async function runGen(nid:string, retry?:GenTask, failed?:Take) {
+  async function runGen(nid:string, retry?:GenTask, failed?:Take, checkId?:string) {
     if(activeTask(nid) || !await inputsSaved() || !await flushAll())return;
     if(failed&&!failed.options)return setReview({nid,spec:failed.spec,retryOf:failed.id});
     const input=retry?.input??await run(api<GenInput>('/api/gen/preview/'+nid));
@@ -1466,6 +1523,7 @@ export function CanvasPage({ id }: { id: string }) {
       label:node.title,mode:MODE_LABEL[input.mode]};
     const error=issue(spec);
     if(error)return toast(error,'err');
-    setReview({nid,spec});
+    // A check must stay bound to the clicked task even if recovery just finished.
+    setReview({nid,spec,pendingJob:checkId??input.pending});
   }
 }

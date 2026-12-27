@@ -1,4 +1,4 @@
-import { request as fetch, type UploadProgress } from './transport';
+import { inSpace, request as fetch, type UploadProgress } from './transport';
 import { t } from './i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flushAll } from './drafts';
@@ -47,7 +47,7 @@ async function request<T = unknown>(path: string, init: { method?: string; body?
 }
 
 // ---------- 极简查询缓存 ----------
-type Entry = { primed?:boolean; stale?: boolean; data?: unknown; error?: string; loading: boolean; subs: number };
+type Entry = { primed?:boolean; stale?: boolean; interrupted?:boolean; data?: unknown; error?: string; status?:number; loading: boolean; subs: number };
 const cache = new Map<string, Entry>();
 // Seed the same cache as useQuery. No background writes or media downloads during launch.
 export async function warmStart(keys:string[],signal:AbortSignal) {
@@ -78,32 +78,55 @@ async function load(key: string) {
   e.loading = true;
   do {
     e.stale = false;
+    e.interrupted = false;
     try {
       const result = await api(key);
-      if (!e.stale) { e.data = result; e.error = undefined; }
-    } catch (err) { e.error = (err as Error).message; }
+      if (!e.stale) { e.data = result; e.error = undefined; e.status=undefined; }
+    } catch (err) {
+      e.interrupted=err instanceof DOMException&&err.name==='ConnectionInterrupted';
+      e.error = (err as Error)?.message||'Read failed';
+      e.status=err instanceof ApiError?err.status:undefined;
+    }
   } while (e.stale && e.subs > 0);
   e.loading = false;
   emit();
 }
 
-export function useQuery<T>(key: string | null): { data: T | undefined; error?: string; loading: boolean } {
+export function retryInterrupted(){
+  for(const [key,e] of cache)if(e.interrupted&&e.subs>0)retryRead(key);
+}
+
+export function retryRead(key:string){
+  const e=cache.get(key);
+  if(!e||e.loading)return;
+  e.error=undefined;
+  e.status=undefined;
+  void load(key);
+  emit();
+}
+
+export function useQuery<T>(key: string | null): { data: T | undefined; error?: string; status?:number; loading: boolean } {
   useSyncExternalStore(subscribe, () => version);
   useEffect(() => {
     if (!key) return;
     const e = cache.get(key);
-    if (!e || e.data === undefined) void load(key);
+    if (!e || (e.data === undefined&&!e.loading)) void load(key);
     const entry = cache.get(key)!; entry.primed=false; entry.subs++;
     return () => { entry.subs--; };
   }, [key]);
   const e = key ? cache.get(key) : undefined;
-  return { data: e?.data as T | undefined, error: e?.error, loading: !e || e.loading };
+  return { data: e?.data as T | undefined, error: e?.error, status:e?.status, loading: !e || e.loading };
 }
 
 /** 让匹配前缀的查询重新拉取（有订阅者的立即拉，其余作废） */
 export function invalidate(...prefixes: string[]) {
+  refreshQueries(prefixes,false);
+}
+function refreshQueries(prefixes:string[],background:boolean) {
   for (const [k, e] of cache) {
     if (!prefixes.some((p) => k.startsWith(p))) continue;
+    // Focus and reconnect must not extend a private read or dismiss its retry prompt.
+    if (background && inSpace() && e.subs > 0 && (e.loading || e.data === undefined)) continue;
     if (e.subs > 0) void load(k); else cache.delete(k);
   }
 }
@@ -161,8 +184,8 @@ export function run<T>(p: Promise<T>, ok?: string): Promise<T | undefined> {
 // 回到前台时刷新（手机、电脑同时连同一服务时保持一致）
 if (typeof window !== 'undefined') {
   let last = Date.now();
-  const refresh = () => { if (document.visibilityState === 'visible' && Date.now() - last > 3000) { last = Date.now(); invalidate('/api/t/', '/api/canvas/'); } };
-  window.addEventListener('online', () => invalidate('/api/t/'));
+  const refresh = () => { if (document.visibilityState === 'visible' && Date.now() - last > 3000) { last = Date.now(); refreshQueries(['/api/t/', '/api/canvas/'],true); } };
+  window.addEventListener('online', () => refreshQueries(['/api/t/'],true));
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
 }

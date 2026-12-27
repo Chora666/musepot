@@ -1,7 +1,7 @@
   const input=JSON.parse(readFileSync(process.argv[3]));
   const {key,peer}=await act(a,'inspect');
   const transfer=(f,op,extra={})=>act(f,'largeTransfer',{op,...extra});
-  const first=JSON.stringify({format:"musepot-workspace-2",version:"1.0.23",source:peer,destination:key,seq:1,body:input.body});
+  const first=JSON.stringify({format:"musepot-workspace-2",version,source:peer,destination:key,seq:1,body:input.body});
   const restore=async(f,raw,parts)=>{
     assert.equal((await transfer(f,'restore',{raw:raw.replace('train.mp4','other.mp4')})).status,422);
     for(const [part,data] of Object.entries(parts)){

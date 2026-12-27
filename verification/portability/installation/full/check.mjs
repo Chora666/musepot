@@ -1,26 +1,39 @@
 import {fixture} from './mock.mjs';
 import {fixture as second} from './mock.mjs?second';
 import {transferPartsDDL} from './host/server/src/core.mjs';
-import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {existsSync,readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-const ddl=readFileSync(new URL('./host/parts.sql',import.meta.url),'utf8').trim();
-assert.equal(ddl,transferPartsDDL+';');
+const {revision:version,tag}=JSON.parse(readFileSync(new URL('./binding.json',import.meta.url)));
+assert.match(version,/^\d+\.\d+\.\d+$/);
+const legacyParts=new URL('./host/parts.sql',import.meta.url);
 const tmp=mkdtempSync(join(tmpdir(),'mp-train-'));
 const act=async(f,...args)=>JSON.parse((await f.act(...args)).result);
 const prepare=async f=>{
-  f.db.exec(ddl);
+  // Only the archived two-table candidate needs an extra migration.
+  if(existsSync(legacyParts)){
+    const ddl=readFileSync(legacyParts,'utf8').trim();
+    assert.equal(ddl,transferPartsDDL+';');
+    f.db.exec(ddl);
+  }
+  assert.equal(f.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mp_transfer_parts'").get()?.sql,transferPartsDDL);
   assert.equal((await act(f,'inspect',{},null)).state,'owner-required');
   assert.equal((await act(f,'prepare',{},null)).status,403);
   assert.equal(f.queries,0);
-  assert.equal((await act(f,'inspect')).state,'owner-empty');
+  const empty=await act(f,'inspect');
+  assert.equal(empty.state,'owner-empty');
+  assert.equal(empty.version,version);
+  assert.equal(empty.build,tag);
   assert.equal((await rpc(f)).status,503);
   assert.equal((await act(f,'prepare')).status,200);
-  assert.equal((await rpc(f)).data.recordCount,1);
+  const snapshot=await rpc(f);
+  assert.equal(snapshot.status,200);
+  assert.equal(snapshot.data.version,version);
+  assert.equal(snapshot.data.recordCount,1);
 };
-const rpc=f=>act(f,'musepot',{payload:JSON.stringify({op:'installation',version:'1.0.23'})});
+const rpc=f=>act(f,'musepot',{payload:JSON.stringify({op:'installation',version})});
 const packet=async f=>{
   let raw='',total=1,hash;
   for(let index=0;index<total;index++){

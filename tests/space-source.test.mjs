@@ -21,7 +21,7 @@ test('space staging preserves the source tree and rejects mixed or incomplete bu
   checkInventory(files);
   const entry=readFileSync(join(dir,'client/src/App.tsx'),'utf8');
   assert.match(entry,/import \{ bytesToBase64 \} from '@hatch\/space-sdk\/client'/);
-  assert.match(entry,/createMusePot\(input => api\.musepot\(input\), bytesToBase64,/);
+  assert.match(entry,/createMusePot\(api\.musepot, bytesToBase64,/);
   for(const f of files.filter(f=>/\.[mt]sx?$/.test(f.path)))
     assert.doesNotMatch(readFileSync(join(dir,f.path),'utf8'),/String\s*\.\s*fromCharCode\s*\(\s*\.\.\./,f.path);
   assert.equal(files.find(f=>f.path==='client/src/version.json').sha256,sha(readFileSync('version.json')));
