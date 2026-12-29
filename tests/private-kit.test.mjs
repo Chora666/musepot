@@ -7,6 +7,23 @@ import { basename, join } from 'node:path';
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { writePrivateKit } from '../tools/private-kit.mjs';
 
+test('首页只需复制仓库地址和安装请求，入口指向正式 Release 与私人安装', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const repo = 'https://github.com/Chora666/musepot';
+  for (const path of ['README.md', 'README.zh-CN.md', 'INSTALL.md', 'docs/private-install.md']) {
+    const message = read(path).match(/```text\n([\s\S]*?)\n```/)?.[1];
+    const request = path === 'README.md' ? 'Help me install this project' : '帮我安装这个项目';
+    assert.equal(message, repo + '\n' + request, path);
+  }
+  for (const path of ['README.md', 'README.zh-CN.md', 'MUSE.md']) {
+    assert.ok(read(path).includes('](INSTALL.md)'), path);
+  }
+  const guide = read('INSTALL.md');
+  assert.ok(guide.includes(repo + '/releases/latest'));
+  for (const term of ['MusePot-vX.Y.Z.zip', 'SHA-256', '最多构建一次', '安装并进入私人工作台'])
+    assert.ok(guide.includes(term), term);
+});
+
 test('私人安装分卷按字节重组，提示词锁定同包并保留本人操作范围', async t => {
   const out = mkdtempSync(join(tmpdir(), 'mp-kit-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));

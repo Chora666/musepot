@@ -1,5 +1,7 @@
 # MusePot 功能与实现对照表
 
+MP-084（I1、L1）首次私人安装从仓库首页进入 [INSTALL.md](../INSTALL.md)。Muse 根据用户的安装请求锁定一个已发布版本，核对完整发行包后按 Hatch 流程构建。已有空间、中断恢复、平台交付分别处理。附件仅在用户已提供或直链不可用时使用。所有者确认与服务端写入规则不变。
+
 MP-095、040、052（L2、F6、P6）。私人画布视频输出在分片中断后保留播放器和已验证的前缀。原修订、文件身份和摘要复核通过后自动补缺片，播放器需要重建时恢复原位置和暂停意图。见 prototype/space/bridge.ts、prototype/src/CanvasVideo.tsx、Takes.tsx、tests/private-resilience.test.mjs。
 
 MP-095、040、052（L2、F6、P6）。私人画布视频输出在浏览器支持时按已验证的连续分片渐进播放，原件操作仍等待整件校验。元数据超时后自动探测同一修订并恢复只读请求。见 prototype/space/bridge.ts、prototype/src/Media.tsx、mp4Preview.ts 和 Takes.tsx。合成测试图见[桌面](installation/stream-1280.png)和[窄屏](installation/stream-390.png)。

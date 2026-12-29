@@ -1,12 +1,37 @@
 # Muse 空间交接与用户实测
 
-2026 年 12 月 · 公开摘要 · [安装说明](space-install.md) · [验收清单](../ACCEPTANCE.md)
+2026 年 12 月 · 脱敏摘要 · [首次私人安装](../INSTALL.md) · [验收清单](../ACCEPTANCE.md)
+
+## 现在验证到了哪一步
+
+在真实账号的桌面浏览器里，受托测试者用 v1.0.25 的发行包直链完成了首次私人安装，随后从剧本和画布得到一张图片与一条 30 秒视频。新版本的断线恢复方案在原空间做过复测。**v1.0.26 仍待用仓库链接加一句安装请求在新账号上验证。**
+
+| 版本与环境 | 操作和可复核的观察 | 限制与后续 |
+| --- | --- | --- |
+| v1.0.23 候选版，独立实验空间 | 比对 B01–B16 的观察值与 21 份分片回执，封存后重新读取原件。 | 只覆盖隔离实验。首次导出未落盘，重载后另取原件。 |
+| v1.0.24 正式版，已有账号新空间 | 直链取包，一键私人安装，重开并比对两份回执。创建项目和画布，手动交接、导回和切换版本。原视频分 35 片保存，4 次下载与原件一致。 | 初次测试指令误要求包内有 SHA256SUMS，构建前暂停。后续核对整包摘要和安装清单。未验证平台交付。 |
+| v1.0.25 正式版，新账号 | 通过发行文件直链安装。在全新标签页重开，两份私人回执 11 个字段中仅时间和读取标识变化。 | 读取页面上的回执文本，剪贴板写入未独立核实。该轮使用了详细安装指令。 |
+| v1.0.25 正式版，私人画布 | 文本、图片和视频共 3 个节点、3 条连线。图片与视频各提交一次，结果自动写回，未手动导回。下载的 MP4 为 1280×720、24 fps、720 帧，音视频均为 30 秒，全程解码通过。重开后两份下载分别与原件逐字节一致。 | 等待期间查看过节点。冷开曾见封面发黑、视角偏移和回执超时。未证明具体生成模型、单笔额度来源或智能体实际读取原图的过程。 |
+| v1.0.25 原空间修订，Chrome 网络模拟 | 复用已保存的媒体，保留原画布，无新增生成。断网和 3G 限速两轮都观察到恢复并播放至结尾。 | 见下方对照。不能推断手机真机表现或固定恢复时长。 |
+| v1.0.26 标签包，本地 | 类型检查、118 项交接测试和 30 组原型回归通过。5 卷还原后与完整包摘要一致，单文件稿和空白报告可复算。 | 还需验证从仓库首页发现正式发行包、宿主构建、首次私人安装与重开。 |
+
+### 断线前后对照
+
+- **修订前**，模拟断网超过 20 分钟后恢复网络，观察 192 秒没有自动续播。另一次限速停在 67%，取消限速 120 秒后仍需手动重开。
+- **修订后**，播放停在约 1.47 秒，离线约 20 分 52 秒。恢复网络后约 96 秒开始续播，约 106 秒整片就绪。未点击工作台重试。期间关闭浏览器开发者工具，无法排除页面焦点变化的影响。
+- **持续限速**，冷加载约 26 秒时开始播放，约 343 秒完成整件校验，中间仍有明显停顿。同页再次打开约 0.6 秒完成校验，该时间包含缓存效果。
+
+这些观察只涉及指定环境。私人工作台可用、平台独立验收、真实服务覆盖及计费归属分别记录。此页不包含用户账号、会话、项目、原始回执、链接凭据或作品。
+
+> **English summary** · The v1.0.25 release was installed from direct asset links on a new account. One image and one 30-second clip returned to the canvas. Both files matched after reopening. A later in-place update resumed playback after a simulated outage, with long stalls under throttling. The v1.0.26 archive has passed local checks. A fresh install using only the repository link and a short request is still unverified.
+
+## 历史记录 · 截至 v1.0.22
 
 **安装进度能复算，工作台就能用了吗？** 四次 Muse 空间交接均为部分验证。v1.0.22 的两次进度回读都能用发布包复现，但构建器尚未实现门禁后的业务路由和数据模型。用户能否创建项目、保存后重开，仍需在这一版验证。
 
 > **English summary** · Four MusePot setup attempts on real Muse accounts reached partial verification. In v1.0.21 the displayed progress disagreed with the installation log. In the v1.0.22 Release ZIP trial, offline replay reproduced both reported ledger hashes and progress readbacks. The workspace remained closed. Business routes and data models were missing, and no production services were tested. The hands-on trials below cover separate builds.
 
-## 四次交接，分别验证到了哪一步
+### 四次早期交接的记录
 
 目标是让没有项目聊天历史的 Muse 依据同版材料搭建私人工作台。项目负责人确认参与测试的 Muse 账号均为真实用户账号。表中按安装过程计数，同一次安装的补验、修复和只读复核合并记录。现有材料不足以统计独立参与人数、首装成功率或不同账号之间的能力差异。
 
@@ -66,7 +91,7 @@ v1.0.20 和 v1.0.21 通过仓库链接取件，两次安装都观察到克隆确
 
 六个服务分支在真实调用前截停，另外七项返回 501。未调用生产服务，平台计量未知。正式入口保持关闭。同库分表、固定样本和模拟场景仍缺正式后台要求的独立存储证明、真实导入日志及平台凭据。两条检查均返回 2，247 项保留未测。
 
-## 下一轮怎样复测
+## 早期实验的复测方法
 
 先在获准的独立测试环境验证[业务后台适配](space-install.md#可移植后台)。服务端要实际调用 `crypto.randomUUID`、`URLSearchParams`、`atob` 和严格 UTF-8 解码。用虚构数据验证项目与首张画布能一起保存、失败时一起回滚，旧修订写入返回 409 且数据不变，再验证附件分块、重开和完整摘要。安装账本的成功写入无法证明 SQLite 方言、事务能力或文件大小上限。
 
