@@ -359,10 +359,24 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   rows.forEach(r=>Object.assign(r,{state:'waiting',at:null}));
   const hash='1'.repeat(64),readId='2'.repeat(64);
   Object.assign(status,{phase:'awaitingConfirmation',current:0,entryReady:false,recordCount:2,
-    bootstrap:{seq:2,checkedAt:1,hash,readId},privateInstalled:true,services:{candidates:[],manual:[],direct:[]}});
+    bootstrap:{seq:2,checkedAt:1,startedAt:2,confirmedAt:3,hash,readId},privateInstalled:true,services:{candidates:[],manual:[],direct:[]}});
+  const checkpoint=calls.length;
+  status.bootstrap.confirmedAt=0;
   await p.reload();
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  assert.ok(calls.slice(checkpoint).every(q=>q.op==='installation'));
+  status.bootstrap.confirmedAt=3;
+  await p.reload();
+  const details=p.getByRole('button',{name:'安装详情'});
+  await details.waitFor();
+  assert.ok(await p.locator('#owner').isHidden());
+  assert.ok(calls.slice(checkpoint).every(q=>q.op==='installation'||q.op==='ownerPrivate'&&q.mode==='rpc'&&q.request.method==='GET'));
+  await details.click();
   const view=p.getByText('查看私人安装回执',{exact:true}),open=p.getByText('进入私人工作台',{exact:true});
   await view.waitFor();
+  assert.ok(await p.locator('#percent').isHidden());
+  assert.ok(await p.locator('#bar').isHidden());
+  assert.ok(await p.locator('details > ol').isHidden());
   const start=calls.length;
   const stalled=Promise.withResolvers();
   let requests=0;

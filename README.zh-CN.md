@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.26</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.27</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -20,7 +20,7 @@ https://github.com/Chora666/musepot
 帮我安装这个项目
 ```
 
-Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://github.com/Chora666/musepot/releases/latest)的 `MusePot-vX.Y.Z.zip`。能直连 GitHub 时无需上传文件。请查看平台风险提示，构建后点一次「安装并进入私人工作台」。安装无需 API Key，不触发生成。
+Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://github.com/Chora666/musepot/releases/latest)的 `MusePot-vX.Y.Z.zip`。能直连 GitHub 时无需上传文件。按提示确认后，从 **Muse 侧栏 → 空间 → MusePot** 打开。首次打开自动完成私人安装，以后直达工作台。安装无需 API Key，不触发生成。
 
 **[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)　·　[查看已发布版本](https://github.com/Chora666/musepot/releases)
 
@@ -127,9 +127,9 @@ Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://git
 
 1. **发链接。** 使用页首的两行消息。Muse 下载并校验正式安装包，准备一个独立的私人空间。已有项目请从 Library / Spaces 重开原空间，另建空间不会恢复原数据。
 2. **看平台提示。** 读包和构建时可能分别出现[执行风险确认](docs/space-install.md#执行风险确认)。每次都先核对来源、版本和要做的操作，再决定是否继续。遇到中断，先查原任务。
-3. **进工作台。** 打开 Muse 返回的私人空间，核对完整的 `mp-` 标签，点「安装并进入私人工作台」。保持页面在前台，自检和两笔记录会自动完成，无需复制回执。私人模式会固定在这个空间，之后不能原地转为平台交付。
+3. **打开 MusePot。** 首次打开时保持页面在前台，自检和两笔记录会自动完成，无需复制回执。侧栏找不到时，请从「资源库 → 空间」打开原空间。已经安装的旧版也可请 Muse 把原空间加入侧栏，不要重装。
 
-下载失败时，请用[同版完整 ZIP 或全部编号分卷](docs/private-install.md)。请勿使用 GitHub 自动生成的 Source code。若需平台独立验收，请先保留未确认的空间，另看[正式验收说明](docs/space-install.md)与[测试提示词](docs/zero-history.txt)。
+下载失败时，请用[同版完整 ZIP 或全部编号分卷](docs/private-install.md)。请勿使用 GitHub 自动生成的 Source code。私人安装完成后，该空间不能原地转为平台交付。需要手动安装、试用或平台验收，请在构建前说明，另看[正式验收说明](docs/space-install.md)与[测试提示词](docs/zero-history.txt)。
 
 ### 从画布生成和找回结果
 

@@ -20,6 +20,12 @@ test('首页只需复制仓库地址和安装请求，入口指向正式 Release
   }
   const guide = read('INSTALL.md');
   assert.ok(guide.includes(repo + '/releases/latest'));
+  for (const path of ['INSTALL.md', 'docs/private-install.txt', 'MUSE.md', 'docs/space-install.md']) {
+    const source = read(path);
+    for (const term of ['place_in_sidebar', 'ui.sidebar', '资源库', 'configure-private', '首次打开'])
+      assert.ok(source.includes(term), path + ' · ' + term);
+    assert.doesNotMatch(source, /不进侧栏|place_in_sidebar\s*:\s*false/);
+  }
   for (const term of ['MusePot-vX.Y.Z.zip', 'SHA-256', '最多构建一次', '安装并进入私人工作台'])
     assert.ok(guide.includes(term), term);
 });

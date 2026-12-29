@@ -17,10 +17,10 @@ export async function owner(ctx:Ctx){
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.26"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.27"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.26",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.27",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
@@ -146,13 +146,16 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
           CASE WHEN scope=${key} THEN delivery END AS delivery FROM mp_installation WHERE id=1`);
         if(row&&row.scope!==key)return fail(403);
         const query=JSON.parse(args.payload);
+        // Only a dedicated first-install build can offer unattended setup.
+        const firstOpen=!preview&&allowCheck&&"privateOnOpen" in target&&target.privateOnOpen===true;
+        const emptyParts=firstOpen?sql`NOT EXISTS (SELECT 1 FROM mp_transfer_parts)`:sql`1=1`;
         // No installer grant, client report or delivery state enters this path.
         if(query?.op==="ownerCheck"){
           if(preview||!allowCheck||query.version!==scope.version||query.build!==scope.build||
             query.confirm!=="save-owner-check"||Object.keys(query).length!==4)return fail(403);
           if(row)return fail(409);
           const inserted=await db.all<Row>(sql`INSERT INTO mp_owner_check(id,scope,checked_at)
-            SELECT 1,${key},${now()} WHERE NOT EXISTS (SELECT 1 FROM mp_installation)
+            SELECT 1,${key},${now()} WHERE NOT EXISTS (SELECT 1 FROM mp_installation) AND ${emptyParts}
             ON CONFLICT(id) DO NOTHING RETURNING id`);
           return inserted.length===1&&n(inserted[0]?.id)===1
             ?{result:JSON.stringify({status:201})}:fail(409);
@@ -184,7 +187,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
             if(Object.keys(query).sort().join()!==(mode==="rpc"?"build,hash,mode,op,request,version":keys))return fail(403);
             if(mode==="install-private"){
               const changed=await db.all<Row>(sql`UPDATE mp_installation SET state='private'
-                WHERE id=1 AND scope=${key} AND state='locked' AND ledger=${text(row?.ledger)}
+                WHERE ${emptyParts} AND id=1 AND scope=${key} AND state='locked' AND ledger=${text(row?.ledger)}
                 AND delivery IS NULL AND seq=0 AND body='[]' AND attempts=0 AND service_receipt IS NULL
                 AND EXISTS(SELECT 1 FROM mp_owner_check WHERE id=1 AND scope=${key} AND checked_at=${checkedAt}
                   AND ((trial_until=0 AND trial_sealed IS NULL AND trial_seq=0 AND trial_body='[]')
@@ -337,6 +340,11 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
             const checkedAt=n(check.checked_at);
             if(checkedAt<=0||!Number.isFinite(new Date(checkedAt*1000).getTime()))return fail(409);
             return {result:JSON.stringify({status:200,data:{...reply.data,phase:"ownerChecked",checkedAt,canInitialize:true}})};
+          }
+          if(firstOpen){
+            const parts=await db.all(sql`SELECT 1 FROM mp_transfer_parts LIMIT 1`);
+            if(parts.length)return fail(409);
+            reply.data.privateOnOpen=true;
           }
           return {result:JSON.stringify({...reply,data:{...reply.data,ownerCheckAvailable:true}})};
         }

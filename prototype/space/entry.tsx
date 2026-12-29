@@ -70,6 +70,8 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
         return invoke({payload:JSON.stringify({op:personal?'ownerPrivate':'ownerTrial',version:revision,build,hash,mode,request})},signal);
       };
       return mountProgress(root, read, () => session ? false : setReady(true), startCheck, record, {
+        // A return from the workspace explicitly requests the details page.
+        openOnLoad: !session,
         async call(hash:string,mode:string,personal=false,signal?:AbortSignal) {
           const timeout=mode==='status'&&!personal?AbortSignal.timeout(8000):undefined;
           const {result}=await workspaceCall(hash,mode,personal,undefined,

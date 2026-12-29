@@ -1,7 +1,7 @@
 // Only the embedded product can supply an owner check. Polling is read-only.
 /** @param {null|(()=>Promise<void>)} [startCheck]
  * @param {null|((checkedAt:number,previous:string|null)=>Promise<void>)} [record]
- * @param {null|{call:(hash:string,mode:string,personal?:boolean,signal?:AbortSignal)=>Promise<any>,enter:(hash:string,label:string,back:string,personal?:boolean)=>void}} [trial] */
+ * @param {null|{openOnLoad?:boolean,call:(hash:string,mode:string,personal?:boolean,signal?:AbortSignal)=>Promise<any>,enter:(hash:string,label:string,back:string,personal?:boolean)=>void}} [trial] */
 export function mountProgress(root,read,enter,startCheck=null,record=null,trial=null){
 const language=document.querySelector('meta[name="musepot-language"]')?.content.trim()||'';
 const preferred=/^(zh|en)(-|$)/i.test(language)?language:navigator.languages?.[0]||navigator.language;
@@ -22,6 +22,10 @@ const notice=t('完整安装可能需要几小时。\n你可以先忙别的，�
 $('#error span').textContent=t('暂时无法同步进度。','Unable to sync progress.');
 $('button').textContent=t('重新连接','Reconnect');
 $('#task').textContent=t('正在读取安装进度…','Checking installation status…');
+if(root.host){
+ $('section').hidden=true;
+ $('#heading').textContent=t('正在打开工作台…','Opening workspace…');
+}
 
 let last,timer,request;
 let failures=0;
@@ -73,6 +77,10 @@ function addCopy(value,caption,parent=ownerBox){
 }
 const attempted=new Set();
 let installing=false;
+function enterPrivate(hash){
+ trial.enter(hash,t('私人工作台','Private workspace'),t('安装详情','Setup details'),true);
+ dispose();
+}
 function offerPrivate(data){
  const start=document.createElement('button');
  start.type='button';
@@ -81,7 +89,7 @@ function offerPrivate(data){
  summary.textContent=t('逐步验收或试用','Step-by-step verification or trial');
  manual.append(summary,...ownerBox.childNodes);
  ownerBox.replaceChildren(start,manual);
- start.onclick=async()=>{
+ const install=async()=>{
    if(submitted||installing||document.hidden||ownerBox.hidden||!ownerBox.contains(start)||!request)return;
    submitted=installing=start.disabled=true;
    clearTimeout(timer);
@@ -147,8 +155,7 @@ function offerPrivate(data){
         saved.ledgerHash!==hash||saved.entryReady!==false||saved.seq!==0||saved.projects!==0||
         saved.canvases!==0||!/^[a-f0-9]{64}$/.test(saved.digest))throw Error();
      unique(saved.readId);
-     trial.enter(hash,t('私人工作台 · 平台未验收','Private · Not platform verified'),t('返回安装页','Back to setup'),true);
-     dispose();
+     enterPrivate(hash);
    }catch{
      if(request===controller){
        status.textContent=t('安装尚未确认，请重开核对已保存的步骤。不要重复提交。','Setup unconfirmed. Reopen to check saved steps. Do not resubmit.');
@@ -159,6 +166,11 @@ function offerPrivate(data){
      installing=false;
    }
  };
+ if(data.privateOnOpen===true&&trial.openOnLoad===true){
+   $('#heading').textContent=t('正在准备私人工作台','Getting your workspace ready');
+   $('#notice').textContent=t('请保持页面打开。完成后会自动进入工作台。','Keep this page open. Your workspace will open automatically.');
+   void install();
+ }else start.onclick=install;
 }
 function addRecord(checkedAt,previous){
  if(!record)return;
@@ -208,10 +220,7 @@ function addWorkspace(data){
  }
  if(data.privateInstalled===true){
    box.className='private';
-   button(t('进入私人工作台','Open private workspace'),async()=>{
-     trial.enter(hash,t('私人工作台 · 平台未验收','Private · Not platform verified'),t('返回安装页','Back to setup'),true);
-     dispose();
-   });
+   button(t('进入私人工作台','Open private workspace'),()=>enterPrivate(hash));
    const caption=t('查看私人安装回执','View private receipt');
    const view=button(caption,async()=>{
      // Suspend progress polling while the explicit read computes the workspace digest.
@@ -332,7 +341,10 @@ function showLedger(data){
    t('复制回执，关闭并重开空间，再复制一次。','Copy the receipt. Close and reopen this space, then copy again.');
  const installed=data.privateInstalled===true;
  if(installed){
-   if(b.seq!==2)throw Error();
+   if(b.seq!==2||data.sample||!Number.isSafeInteger(b.startedAt)||b.startedAt<b.checkedAt||
+      !Number.isSafeInteger(b.confirmedAt)||b.confirmedAt<b.startedAt||b.checkedAt<=0)throw Error();
+   $('section').hidden=true;
+   $('summary').textContent=t('平台验收详情（不影响私人使用）','Platform checks · optional for private use');
    $('#heading').textContent=t('私人工作台已安装','Private workspace installed');
    $('#task').textContent=t('平台验收进度','Platform verification');
    $('#notice').textContent=t('仅所有者可用。项目保存在此空间。画布按宿主能力逐次确认生成。','Owner access only. Projects stay here. Confirm each supported generation on the canvas.');
@@ -493,6 +505,9 @@ async function refresh(){
    if(request!==controller||document.hidden)return;
    signal.throwIfAborted();
    if(ownerBox.dataset.checked&&data.phase==='awaitingSync')throw Error();
+   if(data.privateInstalled===true&&(!data.bootstrap||!record||!trial))throw Error();
+   if(data.privateOnOpen===true&&(data.phase!=='awaitingSync'||data.ownerCheckAvailable!==true||
+      data.sample||data.bootstrap||data.privateInstalled||data.entryReady!==false))throw Error();
    if(root.host&&startCheck&&!last&&data.entryReady===false&&
      ((data.phase==='awaitingSync'&&data.ownerCheckAvailable===true)||data.phase==='ownerChecked')){
      showOwner(data);
@@ -515,8 +530,13 @@ async function refresh(){
      return;
    }
    if(!$('#error').hidden||JSON.stringify(last)!==JSON.stringify(data))render(data);
-   if(root.host&&record&&data.bootstrap)showLedger(data);
-   else if(ownerBox.childElementCount)ownerBox.replaceChildren();
+   if(root.host&&record&&data.bootstrap){
+     showLedger(data);
+     if(data.privateInstalled===true&&trial?.openOnLoad===true&&!last&&!submitted&&!attempted.size){
+       enterPrivate(data.bootstrap.hash);
+       return;
+     }
+   }else if(ownerBox.childElementCount)ownerBox.replaceChildren();
    identity(data);
    $('details').hidden=false;
    last=data;
@@ -554,7 +574,7 @@ function paused(error){
    $('#error span').textContent=t('第 '+failures+' 次读取失败（'+reason+'），将自动重连。','Read '+failures+' failed ('+reason+'). Reconnecting automatically.');
  }
  hideOwner();
- if(last?.privateInstalled)$('section').hidden=true;
+ if(!last||last.privateInstalled)$('section').hidden=true;
  $('main').classList.remove('busy');
  $('#task').textContent=last?t('上次同步的进度','Last synced progress'):t('尚未收到安装进度','No installation updates yet');
  $('#heading').textContent=t('进度同步中断','Progress updates paused');

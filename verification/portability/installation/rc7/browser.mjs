@@ -23,7 +23,7 @@ export async function exercise({page,f,out,narrow,errors}){
   };
   const back=async()=>{
     const origin=await page.evaluate(()=>performance.timeOrigin);
-    await button('返回安装页','Back to setup').click();
+    await button('安装详情','Setup details').click();
     const state=await receipt();
     assert.equal(await page.evaluate(()=>performance.timeOrigin),origin);
     return state;
@@ -57,7 +57,8 @@ export async function exercise({page,f,out,narrow,errors}){
   page.setDefaultTimeout(7500);
   page.on('pageerror',err=>errors.push(err.message));
   await page.goto(url);
-  const reopened=await receipt();
+  await button('快速创作','Quick start').waitFor();
+  const reopened=await back();
   assert.equal(saved.digest,reopened.digest);
   assert.notEqual(saved.readId,reopened.readId);
   await enter();

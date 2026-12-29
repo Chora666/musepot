@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.26</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.27</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -22,7 +22,7 @@ Help me install this project
 
 中文直接发仓库链接和「帮我安装这个项目」。[中文安装指南](docs/private-install.md)
 
-Muse follows [INSTALL.md](INSTALL.md) to verify and install `MusePot-vX.Y.Z.zip` from the [latest stable release](https://github.com/Chora666/musepot/releases/latest). No upload is needed when Muse can reach GitHub. Review any platform warnings, then select **Install and open private workspace** once the build is ready. Setup needs no API key and starts no generation.
+Muse follows [INSTALL.md](INSTALL.md) to verify and install `MusePot-vX.Y.Z.zip` from the [latest stable release](https://github.com/Chora666/musepot/releases/latest). No upload is needed when Muse can reach GitHub. Review any platform warnings, then open **MusePot** in the Spaces section of the Muse sidebar. The first open completes private setup. Later visits go straight to the workspace. Setup needs no API key and starts no generation.
 
 **[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Browse release downloads](https://github.com/Chora666/musepot/releases)
 
@@ -125,9 +125,9 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 1. **Send the link.** Use the two lines above. Muse checks the complete release ZIP and prepares one private space. Already installed? Reopen the original space in Library / Spaces to keep your projects.
 2. **Review prompts.** Muse and its builder may each show an [execution warning](docs/space-install.md#执行风险确认). Check the source, version and proposed action each time. If interrupted, check the existing task first.
-3. **Open your space.** Match the full `mp-` label and select **Install and open private workspace**. Keep the tab active while setup checks the space and saves both records. You do not need to copy receipts. Private mode is permanent for this space.
+3. **Open MusePot.** Keep the page in front while the workspace checks ownership and saves both records. No receipts to copy. If the sidebar entry is missing, open the same space in Library → Spaces. For an older installation, ask Muse to move your existing space to the sidebar without reinstalling.
 
-If downloads are blocked, use the matching [full ZIP or all numbered parts](docs/private-install.md). Avoid GitHub’s automatic Source code archives. For independent platform acceptance, leave private setup unconfirmed and see the [verification guide](docs/space-install.md) and [test instructions](docs/zero-history.txt).
+If downloads are blocked, use the matching [full ZIP or all numbered parts](docs/private-install.md). Avoid GitHub’s automatic Source code archives. Private setup is permanent for this space. For manual setup, a trial or platform acceptance, tell Muse before the build. See the [verification guide](docs/space-install.md) and [test instructions](docs/zero-history.txt).
 
 ### Generate and recover a take
 

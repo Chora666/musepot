@@ -4,7 +4,7 @@
 
 ## 现在验证到了哪一步
 
-在真实账号的桌面浏览器里，受托测试者用 v1.0.25 的发行包直链完成了首次私人安装，随后从剧本和画布得到一张图片与一条 30 秒视频。新版本的断线恢复方案在原空间做过复测。**v1.0.26 仍待用仓库链接加一句安装请求在新账号上验证。**
+在真实账号的桌面浏览器里，受托测试者用 v1.0.25 的发行包直链完成了首次私人安装，随后从剧本和画布得到一张图片与一条 30 秒视频。新版本的断线恢复方案在原空间做过复测。v1.0.26 的手机反馈确认了私人安装状态，也暴露了侧栏和重开入口的问题。**v1.0.27 还需在真实账号验证侧栏位置、首次打开和重开。**
 
 | 版本与环境 | 操作和可复核的观察 | 限制与后续 |
 | --- | --- | --- |
@@ -13,7 +13,9 @@
 | v1.0.25 正式版，新账号 | 通过发行文件直链安装。在全新标签页重开，两份私人回执 11 个字段中仅时间和读取标识变化。 | 读取页面上的回执文本，剪贴板写入未独立核实。该轮使用了详细安装指令。 |
 | v1.0.25 正式版，私人画布 | 文本、图片和视频共 3 个节点、3 条连线。图片与视频各提交一次，结果自动写回，未手动导回。下载的 MP4 为 1280×720、24 fps、720 帧，音视频均为 30 秒，全程解码通过。重开后两份下载分别与原件逐字节一致。 | 等待期间查看过节点。冷开曾见封面发黑、视角偏移和回执超时。未证明具体生成模型、单笔额度来源或智能体实际读取原图的过程。 |
 | v1.0.25 原空间修订，Chrome 网络模拟 | 复用已保存的媒体，保留原画布，无新增生成。断网和 3G 限速两轮都观察到恢复并播放至结尾。 | 见下方对照。不能推断手机真机表现或固定恢复时长。 |
-| v1.0.26 标签包，本地 | 类型检查、118 项交接测试和 30 组原型回归通过。5 卷还原后与完整包摘要一致，单文件稿和空白报告可复算。 | 还需验证从仓库首页发现正式发行包、宿主构建、首次私人安装与重开。 |
+| v1.0.26 标签包，本地 | 类型检查、118 项交接测试和 30 组原型回归通过。5 卷还原后与完整包摘要一致，单文件稿和空白报告可复算。 | 本轮仅检查交接材料与本地行为。 |
+| v1.0.26 正式版，手机用户反馈 | 页面显示私人工作台已安装，重开仍先看到安装页和平台验收 0%，侧栏未见空间入口。 | 平台验收与私人使用分开。仅凭页面不能还原取包方式。 |
+| v1.0.27，本地浏览器 | 模拟所有者和宿主，使用 SQLite。桌面与手机宽度下，首次打开完成私人安装，重开直达工作台，查看详情再返回没有重复写入。 | 尚未实测 Muse 侧栏操作和手机真机首开。 |
 
 ### 断线前后对照
 
@@ -23,7 +25,7 @@
 
 这些观察只涉及指定环境。私人工作台可用、平台独立验收、真实服务覆盖及计费归属分别记录。此页不包含用户账号、会话、项目、原始回执、链接凭据或作品。
 
-> **English summary** · The v1.0.25 release was installed from direct asset links on a new account. One image and one 30-second clip returned to the canvas. Both files matched after reopening. A later in-place update resumed playback after a simulated outage, with long stalls under throttling. The v1.0.26 archive has passed local checks. A fresh install using only the repository link and a short request is still unverified.
+> **English summary** · The v1.0.25 release was installed from direct asset links on a new account. One image and one 30-second clip returned to the canvas. Both files matched after reopening. A later in-place update resumed playback after a simulated outage, with long stalls under throttling. A mobile user saw an installed v1.0.26 workspace behind a setup screen and no sidebar entry. Automatic setup and reopening in v1.0.27 passed local browser checks. Sidebar placement and a fresh install from a short repository request still need live verification.
 
 ## 历史记录 · 截至 v1.0.22
 

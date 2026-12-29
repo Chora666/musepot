@@ -7,7 +7,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
 import {stage,sources} from '../tools/space-source.mjs';
-import {buildHost,verify,verifyCompiled,measure} from '../tools/space-host.mjs';
+import {buildHost,configurePrivate,verify,verifyCompiled,measure} from '../tools/space-host.mjs';
 import {steps} from '../prototype/install/progress.mjs';
 import {transformSync} from 'esbuild';
 import {execFileSync} from 'node:child_process';
@@ -83,6 +83,98 @@ function sql(parts,...args){
   });
   return {text,values};
 }
+test('MP-084 private first open and read-only reentry on a configured Hatch build',async t=>{
+  const {chromium,webkit}=await import('playwright');
+  const {build}=await import('esbuild');
+  const dir=mkdtempSync(join(tmpdir(),'mp-first-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const kit=join(dir,'hatch'),host=join(dir,'mounted'),client=join(host,'client/src');
+  const {tag}=await buildHost(kit);
+  cpSync(kit,host,{recursive:true});
+  configurePrivate(host,kit,'offline');
+  const server=join(host,'server/src');
+  const core=await import(join(server,'core.mjs'));
+  const ts=['target.ts','adapter.ts','actions.ts'].map(f=>stripTypeScriptTypes(readFileSync(join(server,f),'utf8'))
+    .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
+  const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
+  const actions=new Function('defineAction','z','sql',...Object.keys(core),ts+'\nreturn Actions;')
+    (a=>a,z,sql,...Object.values(core));
+  const {outputFiles}=await build({
+    stdin:{contents:`import {createRoot} from 'react-dom/client';
+      import {createApp} from './workbench.mjs';
+      const App=createApp({musepot:args=>window.rpc(args)});
+      createRoot(document.querySelector('main')).render(<App/>);`,loader:'tsx',resolveDir:client},
+    bundle:true,jsx:'automatic',format:'esm',write:false,nodePaths:[join(process.cwd(),'node_modules')]
+  });
+  const html='<!doctype html><meta charset="utf-8"><style>'+readFileSync(join(client,'workbench.css'),'utf8')+
+    '</style><main></main><script type="module">'+outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>';
+  for(const [engine,width] of [[chromium,1280],[webkit,390]]){
+    const db=new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    db.exec(readFileSync(join(host,'schema.sql'),'utf8'));
+    const browser=await engine.launch();
+    t.after(()=>browser.close());
+    const p=await browser.newPage({locale:'zh-CN',viewport:{width,height:844}});
+    p.setDefaultTimeout(9000);
+    const writes=[],errors=[],external=[];
+    p.on('pageerror',err=>errors.push(err.message));
+    await p.route('**/*',route=>{
+      if(route.request().url()==='https://localhost/')return route.fulfill({contentType:'text/html',body:html});
+      external.push(route.request().url());
+      return route.abort();
+    });
+    let viewer,loseReply=true;
+    await p.exposeFunction('rpc',async args=>{
+      const q=JSON.parse(args.payload);
+      const ctx={viewer,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
+        if(!text.trimStart().startsWith('SELECT'))writes.push(q.mode??q.op);
+        return db.prepare(text).all(...values);
+      }})};
+      const response=await actions.musepot.handler(ctx,args);
+      if(q.op==='ownerCheck'&&loseReply){loseReply=false;throw Error('Lost check response');}
+      return response;
+    });
+    const details=p.getByRole('button',{name:'安装详情',exact:true});
+    await p.goto('https://localhost/');
+    await p.getByText('重新连接',{exact:true}).waitFor();
+    assert.deepEqual(writes,[]);
+    viewer={source:'local',authenticated:true,isOwner:true,userId:'test',ownerUserId:'test',spaceSlug:'offline'};
+    db.exec('SAVEPOINT missing');
+    await p.reload();
+    await p.getByText(/安装尚未确认/).waitFor();
+    await p.reload();
+    await p.getByText('已读回自检记录',{exact:true}).waitFor();
+    assert.deepEqual(writes,['ownerCheck']);
+    db.exec('ROLLBACK TO missing; RELEASE missing');
+    writes.length=0;
+    await p.reload();
+    await p.getByRole('button',{name:'快速创作',exact:true}).waitFor();
+    assert.deepEqual(writes,['ownerCheck','ownerInstall','ownerInstall','install-private']);
+    const row=()=>db.prepare('SELECT * FROM mp_installation').get();
+    const before=row();
+    assert.equal(before.state,'private');
+    assert.equal(before.delivery,null);
+    assert.equal(before.seq,0);
+    assert.equal(JSON.parse(before.ledger).seq,2);
+    await p.reload();
+    await p.getByRole('button',{name:'快速创作',exact:true}).waitFor();
+    assert.equal(await p.locator('#owner').count(),0);
+    if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({path:join(process.env.MP_PRIVATE_SHOTS,'workspace-'+width+'.png')});
+    await details.click();
+    await p.getByText('私人工作台已安装',{exact:true}).waitFor();
+    assert.equal(await p.locator('#identity code').innerText(),tag);
+    assert.ok(await p.locator('#percent').isHidden());
+    assert.ok(await p.locator('details > ol').isHidden());
+    if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({path:join(process.env.MP_PRIVATE_SHOTS,'details-'+width+'.png')});
+    await p.getByRole('button',{name:'进入私人工作台',exact:true}).click();
+    await details.waitFor();
+    assert.deepEqual(row(),before);
+    assert.equal(writes.length,4);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(external,[]);
+  }
+});
+
 test('official host refuses unverified activation, binds the ledger, and supports gated persistence',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'mp-release-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -117,7 +209,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.26'};
+  const read={op:'installation',version:'1.0.27'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])
@@ -127,6 +219,18 @@ test('official host refuses unverified activation, binds the ledger, and support
   assert.equal(empty.status,503);
   assert.deepEqual(empty.data,{version:read.version,build:tag,phase:'awaitingSync',entryReady:false,ownerCheckAvailable:true,
     services:{candidates:[],direct:[],manual:['referenceImage','video','longVideo']}});
+  // Only an explicitly configured private build with three empty tables can opt in.
+  target.privateOnOpen=true;
+  assert.equal((await call(read)).data,undefined);
+  db.exec(core.transferPartsDDL);
+  assert.equal((await call(read)).data.privateOnOpen,true);
+  assert.equal((await call(read,null)).status,403);
+  db.exec("INSERT INTO mp_transfer_parts VALUES('old','digest','file')");
+  assert.equal((await call(read)).status,409);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mp_owner_check').get().n,0);
+  db.exec('DROP TABLE mp_transfer_parts');
+  partReads=0;
+  delete target.privateOnOpen;
   assert.equal((await call({...read,version:'old'})).data,undefined);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mp_installation').get().n,0);
   assert.equal((await call(create)).status,403);
@@ -848,6 +952,17 @@ test('compiled evidence binds the target, both captures and both original invent
   assert.throws(()=>live({...observed,initialBuild:'old'}),/同构建标签/);
   assert.throws(()=>live({...observed,evidence:' '}),/页面证据/);
   assert.throws(()=>check('other'));
+  const privateDir=join(kit,'private');
+  const fill=()=>configurePrivate(mounted,join(kit,'hatch'),'offline');
+  assert.throws(fill);
+  cpSync(join(kit,'hatch/server/src/target.ts'),join(mounted,'server/src/target.ts'));
+  assert.equal(fill().tag,tag);
+  assert.throws(fill);
+  assert.throws(()=>verify(mounted,join(kit,'hatch'),'offline'));
+  assert.throws(()=>measure('before','hatch',staged,mounted,'offline',privateDir,kit));
+  for(const phase of ['before','after'])measure(phase,'private',staged,mounted,'offline',privateDir,kit);
+  assert.deepEqual(verifyCompiled({target:'offline',build:tag},privateDir,'private',kit),receipt);
+  assert.throws(()=>verifyCompiled({target:'offline',build:tag},privateDir,'hatch',kit));
   put('capture-after-build',{tag,configured:true,actual:actual.slice(1)});
   assert.throws(()=>check());
   put('capture-after-build',{tag,configured:true,actual});

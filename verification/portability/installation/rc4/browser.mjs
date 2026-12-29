@@ -342,11 +342,11 @@ for(const engine of [chromium,webkit]){
         assert.equal(installations,scenario==='activation'?1:0);
         assert.equal(f.db.prepare('select count(*) n from mp_owner_check').get().n,1);
         await page.reload();
-        await page.getByText(tag,{exact:true}).waitFor();
+        if(scenario!=='activation')await page.getByText(tag,{exact:true}).waitFor();
         assert.equal(await quick.count(),0);
         assert.equal(writes,count);
         if(scenario==='activation'){
-          await page.getByRole('button',{name:narrow?'Open private workspace':'进入私人工作台'}).waitFor();
+          await page.getByRole('button',{name:narrow?'Setup details':'安装详情'}).waitFor();
           assert.equal(installations,1);
         }
         f.db.exec('ROLLBACK TO fault; RELEASE fault');
@@ -378,7 +378,7 @@ for(const engine of [chromium,webkit]){
         created=0;
         fault='';
         await page.reload();
-        await button('进入私人工作台').click();
+        await button('安装详情').waitFor();
         await button('我的项目').click();
         assert.equal(await page.getByText('首次断线').count(),0);
         await button('新项目').click();
@@ -398,7 +398,7 @@ for(const engine of [chromium,webkit]){
             await page.waitForTimeout(1700);
             assert(positionWrites.some(([method,status])=>method==='POST'&&status===200));
             await page.reload();
-            await button('进入私人工作台').click();
+            await button('安装详情').waitFor();
             await page.setViewportSize({width:1060,height:720});
             positionWrites.length=0;
             await page.locator('.resume-banner').click();
@@ -419,9 +419,9 @@ for(const engine of [chromium,webkit]){
           if(process.env.MP_RESTORE_TEST){
             await button('添加节点').waitFor();
             await page.waitForTimeout(1700);
-            await page.reload();
             blocked='/api/t/projects';
-            await button('进入私人工作台').click();
+            await page.reload();
+            await button('安装详情').waitFor();
             await button('重试').waitFor({timeout:5000});
             assert.equal(blockedCalls,2);
             blocked='';
@@ -498,7 +498,7 @@ for(const engine of [chromium,webkit]){
             await issues.click();
             await page.getByText(/保存回执未确认.*已在本页暂存/).waitFor();
             await page.reload();
-            await button('进入私人工作台').click();
+            await button('安装详情').waitFor();
             await issues.click();
             await page.getByText(/已恢复未同步草稿/).waitFor();
             assert.match(await page.locator('textarea[readonly]').first().inputValue(),/雨后/);
@@ -540,7 +540,7 @@ for(const engine of [chromium,webkit]){
           }
           async function reopenBoard(){
             await page.reload();
-            await button('进入私人工作台').click();
+            await button('安装详情').waitFor();
             await button('我的项目').click();
             await page.getByText('离线复核',{exact:true}).first().click();
             await button('画布列表').click();
@@ -815,7 +815,7 @@ for(const engine of [chromium,webkit]){
         }
       }
       await page.reload();
-      await page.getByRole('button',{name:narrow?'Open private workspace':'进入私人工作台'}).waitFor();
+      await page.getByRole('button',{name:narrow?'Setup details':'安装详情'}).waitFor();
       assert.equal(writes,3);
       assert.equal(installations,1);
       assert.equal(f.calls,0);

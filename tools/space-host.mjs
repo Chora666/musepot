@@ -32,12 +32,31 @@ function binding(dir){
   const source=hash(JSON.stringify(inputs()));
   return {revision:sources().revision,source,files,tag:'mp-'+hash(JSON.stringify({source,files}))};
 }
-export function verify(dir,reference=dir,slug){
+function targetSource(slug,tag,layout){
+  assert(['hatch','acceptance','private'].includes(layout));
+  const template=read(join(base,'target.ts'),'utf8');
+  if(!slug){
+    assert.equal(layout,'hatch');
+    return template;
+  }
+  assert(/^[a-z0-9][a-z0-9-]*$/.test(slug));
+  const mode=layout==='private'?',privateOnOpen:true':'';
+  return template.replace('slug:""',`slug:"${slug}"`).replace('build:""',`build:"${tag}"${mode}`);
+}
+
+// Only configure an untouched, independently copied host. Never write into the kit.
+export function configurePrivate(dir,reference,slug){
+  assert(slug&&realpathSync(dir)!==realpathSync(reference));
+  const {tag}=verify(dir,reference);
+  const target=join(realpathSync(dir),config);
+  assert(realpathSync(target)===target&&lstatSync(target).nlink===1);
+  write(target,targetSource(slug,tag,'private'));
+  return verify(dir,reference,slug,'private');
+}
+export function verify(dir,reference=dir,slug,layout='hatch'){
   const actual=binding(dir);
   assert.deepEqual(actual,json(join(reference,'binding.json')),'Host inputs or artifacts differ');
-  const template=read(join(base,'target.ts'),'utf8');
-  if(slug)assert(/^[a-z0-9][a-z0-9-]*$/.test(slug));
-  const expected=slug?template.replace('slug:""',`slug:"${slug}"`).replace('build:""',`build:"${actual.tag}"`):template;
+  const expected=targetSource(slug,actual.tag,layout);
   assert(lstatSync(join(dir,config)).isFile());
   assert.equal(read(join(dir,config),'utf8')===expected,true,'Incorrect target configuration');
   return {...actual,configured:Boolean(slug),target:description(dir,config)};
@@ -55,7 +74,7 @@ export function verifyAcceptanceMedia(id,route){
 // STAGE and the mounted modules have different layouts. Authenticate each
 // inventory independently against this kit, never against the other capture.
 function compiledInputs(report,layout,kit){
-  assert(['hatch','acceptance'].includes(layout));
+  assert(['hatch','acceptance','private'].includes(layout));
   const {tag,files}=verify(join(kit,'hatch'));
   assert.equal(tag,report.build);
   assert(/^[a-z0-9][a-z0-9-]*$/.test(report.target));
@@ -73,7 +92,7 @@ function compiledInputs(report,layout,kit){
       mounted.push(item);
     }
   }
-  const bytes=Buffer.from(read(join(base,'target.ts'),'utf8').replace('slug:""',`slug:"${report.target}"`).replace('build:""',`build:"${tag}"`));
+  const bytes=Buffer.from(targetSource(report.target,tag,layout));
   mounted.push({path:config,bytes:bytes.length,sha256:hash(bytes)});
   return {mounted,originals,tag,stageManifest};
 }
@@ -84,7 +103,7 @@ export function measure(phase,layout,stageDir,host,slug,folder,kit=root){
   assert(['before','after'].includes(phase));
   assert(lstatSync(stageDir).isDirectory()&&lstatSync(host).isDirectory());
   assert.notEqual(realpathSync(stageDir),realpathSync(host));
-  assert.notEqual(realpathSync(host),realpathSync(join(kit,layout==='hatch'?'hatch':'acceptance/host')));
+  assert.notEqual(realpathSync(host),realpathSync(join(kit,layout==='acceptance'?'acceptance/host':'hatch')));
   const build=json(join(kit,'hatch/binding.json')).tag;
   const {mounted,originals}=compiledInputs({target:slug,build},layout,kit);
   const files=readdirSync(stageDir,{recursive:true}).filter(path=>!lstatSync(join(stageDir,path)).isDirectory())
@@ -243,7 +262,7 @@ export async function verifyTrial(folder,kit=root){
 export function verifyCompiled(report,folder,layout,kit=root){
   const {mounted,originals,tag,stageManifest}=compiledInputs(report,layout,kit);
   // Check reported observations for consistency. Original sources still need review.
-  if(layout==='hatch'&&report.effective===true){
+  if(layout!=='acceptance'&&report.effective===true){
     const page=report.frontend?.ownerPage;
     assert(page?.initialBuild===tag&&page.reopenedBuild===tag,'缺少所有者首开与重开同构建标签');
     assert(typeof page.evidence==='string'&&page.evidence.trim(),'缺少所有者页面证据位置');
@@ -312,7 +331,7 @@ export async function buildHost(dest){
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const [cmd,dir,reference,slug]=process.argv.slice(2);
+  const [cmd,dir,reference,slug,layout]=process.argv.slice(2);
   if(cmd==='signoff'&&dir&&reference){
     const receipt=verifyCompiled(json(join(dir,'profile.json')),dir,reference);
     write(join(dir,'frontend-receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
@@ -320,10 +339,12 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   }
   else if(cmd==='measure'&&process.argv.length===9)console.log(JSON.stringify(measure(...process.argv.slice(3))));
   else if(cmd==='build'&&dir)console.log((await buildHost(dir)).tag);
+  else if(cmd==='configure-private'&&dir&&reference&&slug&&process.argv.length===6)
+    console.log(JSON.stringify(configurePrivate(dir,reference,slug)));
   else if(cmd==='capture'&&dir&&reference&&slug){
-    const {tag,files,target,configured}=verify(dir,reference,slug);
+    const {tag,files,target,configured}=verify(dir,reference,slug,layout);
     console.log(JSON.stringify({tag,configured,actual:[...files,target]}));
   }
-  else if(cmd==='verify'&&dir)console.log(JSON.stringify(verify(dir,reference,slug),null,2));
-  else throw Error('space-host.mjs build EMPTY_DIR | verify ROOT [REFERENCE [SLUG]]');
+  else if(cmd==='verify'&&dir)console.log(JSON.stringify(verify(dir,reference,slug,layout),null,2));
+  else throw Error('space-host.mjs build EMPTY_DIR | verify ROOT [REFERENCE [SLUG [private]]] | configure-private SPACE_ROOT hatch SLUG');
 }
