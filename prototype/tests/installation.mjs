@@ -223,6 +223,9 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await p.exposeFunction('host',async message=>{
     calls.push(message);
     if(message.op==='ownerPrivate'&&message.mode==='status')return receipt();
+    if(message.op==='ownerPrivate'&&message.mode==='updates-read'){
+      return {result:JSON.stringify({status:200,data:{daily:false,checked:0,latest:'',delay:0,running:false,failed:false,notify:false}})};
+    }
     if(cold)await cold.promise;
     if(delay)return late.promise;
     if(offline)return {result:'{"status":501}'};
@@ -371,7 +374,11 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   const details=p.getByRole('button',{name:'安装详情'});
   await details.waitFor();
   assert.ok(await p.locator('#owner').isHidden());
-  assert.ok(calls.slice(checkpoint).every(q=>q.op==='installation'||q.op==='ownerPrivate'&&q.mode==='rpc'&&q.request.method==='GET'));
+  await p.locator('.mp-updates input:enabled:not(:checked)').waitFor();
+  const startup=calls.slice(checkpoint);
+  assert.equal(startup.filter(q=>q.mode==='updates-read').length,1);
+  assert.ok(startup.every(q=>q.op==='installation'||q.op==='ownerPrivate'&&q.hash===hash&&q.build===build&&
+    (q.mode==='updates-read'||q.mode==='rpc'&&q.request.method==='GET')));
   await details.click();
   const view=p.getByText('查看私人安装回执',{exact:true}),open=p.getByText('进入私人工作台',{exact:true});
   await view.waitFor();

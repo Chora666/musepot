@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { PrivateUpdates } from './Updates';
 import { revision } from '../../version.json';
 import { mountProgress } from '../install/view.mjs';
 import { readInstallation, type Encode, type Invoke } from './bridge';
@@ -23,6 +24,7 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
     const { createWorkspace } = await import('./workspace');
     return { default: await createWorkspace(invoke, encode) };
   });
+  let history: string[] = [];
   let session: {personal:boolean;hash:string;build:string;component:typeof Workspace} | undefined;
   return function MusePotSpace() {
     const host = useRef<HTMLDivElement>(null);
@@ -46,6 +48,7 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
             data?.version !== revision || typeof data.build !== 'string' || !/^mp-[a-f0-9]{64}$/.test(data.build) ||
             (build && data.build !== build)) throw Object.assign(Error('Installation status unavailable'),{status});
         build = data.build;
+        if (data.privateInstalled && Array.isArray(data.upgrades)) history = data.upgrades.filter((v:string)=>v!==revision);
         if (!empty) synchronized = true;
         return data;
       }
@@ -95,11 +98,13 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
     if (trial) {
       const Trial = trial;
       if (session?.personal) {
-        const tools = <div className="mp-private-tools">
-          <button type="button" className="btn line" onClick={()=>setTrial(null)}>{back}</button>
-          <ReadLog/>
-        </div>;
-        return <Suspense fallback={null}><Trial aboutTools={tools}/></Suspense>;
+        return <Suspense fallback={null}><PrivateUpdates hash={session.hash} build={session.build} invoke={invoke} history={history}>
+          {updates=><Trial aboutTools={<div className="mp-private-tools">
+            <button type="button" className="btn line" onClick={()=>setTrial(null)}>{back}</button>
+            <ReadLog/>
+            {updates}
+          </div>}/>}
+        </PrivateUpdates></Suspense>;
       }
       return <div key="trial" className="mp-trial">
         <aside><span>{banner}</span><ReadLog/><button type="button" onClick={()=>setTrial(null)}>{back}</button></aside>

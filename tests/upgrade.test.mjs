@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {stripTypeScriptTypes} from 'node:module';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {build} from 'esbuild';
+import {join,dirname} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {tmpdir} from 'node:os';
+import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,rmSync,cpSync,existsSync} from 'node:fs';
+import {buildHost} from '../tools/space-host.mjs';
+import {makePatch,upgrade,compareReceipts,checkCopy,inspectBackup} from '../tools/upgrade.mjs';
+
+const sha=data=>createHash('sha256').update(data).digest('hex');
+const bases=JSON.parse(readFileSync('tools/upgrade-bases.json'));
+const slug='upgrade-test';
+const read=(dir,path)=>readFileSync(join(dir,path));
+const config='server/src/target.ts';
+const write=(dir,path,data)=>{
+  mkdirSync(dirname(join(dir,path)),{recursive:true});
+  writeFileSync(join(dir,path),data);
+};
+function sql(parts,...args){
+  const values=[];
+  let text=parts[0];
+  args.forEach((v,i)=>{
+    if(v?.values&&typeof v.text==='string'){text+=v.text;values.push(...v.values);}
+    else{text+='?';values.push(v);}
+    text+=parts[i+1];
+  });
+  return {text,values};
+}
+async function host(dir,db){
+  const core=await import(pathToFileURL(join(dir,'server/src/core.mjs')).href+'?load='+crypto.randomUUID());
+  const ts=['target.ts','adapter.ts','actions.ts'].map(f=>stripTypeScriptTypes(read(dir,'server/src/'+f).toString())
+    .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
+  const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
+  const actions=new Function('defineAction','z','sql',...Object.keys(core),ts+'\nreturn Actions;')
+    (a=>a,z,sql,...Object.values(core));
+  return async(q,userId='test')=>{
+    const viewer={source:'local',authenticated:true,isOwner:true,userId,ownerUserId:userId,spaceSlug:slug};
+    const ctx={viewer,slug,invocationId:crypto.randomUUID(),db:()=>({
+      all:async({text,values})=>db.prepare(text).all(...values)
+    })};
+    return JSON.parse((await actions.musepot.handler(ctx,{payload:JSON.stringify(q)})).result);
+  };
+}
+async function install(call,base){
+  const version=base.revision,build=base.tag;
+  const read={op:'installation',version};
+  const check={op:'ownerCheck',version,build,confirm:'save-owner-check'};
+  assert.equal((await call(check)).status,201);
+  const init={op:'ownerInstall',version,build,checkedAt:(await call(read)).data.checkedAt,
+    previous:null,confirm:'initialize-ledger'};
+  assert.equal((await call(init)).status,201);
+  assert.equal((await call({...init,previous:(await call(read)).data.bootstrap.hash,confirm:'confirm-readback'})).status,201);
+  const hash=(await call(read)).data.bootstrap.hash;
+  const identity={op:'ownerPrivate',version,build,hash};
+  assert.equal((await call({...identity,mode:'install-private'})).status,201);
+  return identity;
+}
+const fixture=process.env.MP_UPGRADE_ZIPS;
+test('MP-096 compatible files only, no blank upgrade, same ledger, project, media and rollback',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mp-patch-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const kit=join(dir,'hatch');
+  const tool=join(dir,'Upgrade.mjs');
+  await build({entryPoints:['tools/upgrade.mjs'],bundle:true,format:'esm',platform:'node',target:'node22',outfile:tool});
+  const next=await buildHost(kit);
+  const patch=makePatch(kit,bases);
+  const bad=structuredClone(bases[0]);
+  bad.files.at(-1).bytes++;
+  bad.tag='mp-'+sha(JSON.stringify({source:bad.source,files:bad.files}));
+  assert.throws(()=>makePatch(kit,[bad]),/Schema/);
+  assert.throws(()=>makePatch(kit,[next]));
+  assert(patch.length<1000000);
+  t.diagnostic('upgrade bytes '+patch.length+', fixture '+(fixture?'release ZIPs':'synthetic'));
+  for(const base of bases){
+    const live=join(dir,base.revision),stage=live+'-stage';
+    const zip=name=>execFileSync('unzip',['-p',join(fixture,'MusePot-v'+base.revision+'.zip'),'hatch/'+name],{maxBuffer:4000000});
+    // The portable suite synthesizes a previous build. Release replay additionally
+    // exercises the original compiled adapters and workbenches, pinned by SHA.
+    const original=structuredClone(base);
+    if(fixture) assert.deepEqual(JSON.parse(zip('binding.json')),base);
+    for(const f of original.files){
+      let bytes=fixture?zip(f.path):read(kit,f.path);
+      if(fixture)assert.equal(sha(bytes),f.sha256);
+      else {
+        if(f.path==='server/src/adapter.ts')bytes=Buffer.from(bytes.toString().replaceAll(next.revision,base.revision));
+        f.bytes=bytes.length;f.sha256=sha(bytes);
+      }
+      write(live,f.path,bytes);
+    }
+    if(!fixture)original.tag='mp-'+sha(JSON.stringify({source:original.source,files:original.files}));
+    const bytes=fixture?patch:makePatch(kit,[original]);
+    const apply=(mode,hash=sha(bytes),id=slug)=>upgrade(mode,bytes,hash,id,live,stage);
+    const auto=base.revision==='1.0.26'?'':',privateOnOpen:true';
+    write(live,config,'export const target={slug:"'+slug+'",build:"'+original.tag+'"'+auto+'};\n');
+    assert.throws(()=>apply('prepare','wrong'));
+    assert.throws(()=>apply('prepare',undefined,'other'));
+    const app='client/src/App.tsx',clean=read(live,app);
+    write(live,app,'edited');
+    assert.throws(()=>apply('prepare'),/Unexpected bytes/);
+    assert(!existsSync(stage));
+    write(live,app,clean);
+    const previous=join(stage,'previous'),candidate=join(stage,'candidate');
+    const result=apply('prepare');
+    assert(result.changed.includes(config));
+    assert(!result.changed.includes('schema.sql'));
+    assert.throws(()=>apply('prepare'));
+    apply('verify');
+    const db=new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    db.exec(read(live,'schema.sql').toString());
+    const upgraded=await host(candidate,db);
+    const status={op:'installation',version:next.revision};
+    assert.equal((await upgraded(status)).status,409);
+    assert.equal((await upgraded({op:'ownerCheck',version:next.revision,build:next.tag,confirm:'save-owner-check'})).status,409);
+    assert.equal(db.prepare('SELECT total_changes() n').get().n,0);
+    const old=await host(live,db);
+    const grant=await install(old,original);
+    const rpc=(request)=>old({...grant,mode:'rpc',request});
+    const pieces=[Buffer.alloc(131072,2),Buffer.alloc(131072,3)];
+    const file={path:'/api/files?name=test.mp4',size:262144,mime:'video/mp4',sha:sha(Buffer.concat(pieces))};
+    const id=(await rpc({op:'begin',...file})).data.id;
+    for(const [index,part] of pieces.entries())
+      assert.equal((await rpc({op:'put',id,index,sha:sha(part),base64:part.toString('base64')})).status,200);
+    assert.equal((await rpc({op:'commit',method:'POST',id,...file,expected:0})).status,200);
+    const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:1,body:{title:'旧项目'}};
+    assert.equal((await rpc(create)).status,200);
+    const before=(await old({...grant,mode:'status'})).data;
+    const run=(mode,...args)=>JSON.parse(execFileSync(process.execPath,[tool,mode,join(dir,'patch.gz'),
+      sha(bytes),slug,live,stage+'-cli',...args],{cwd:dir,encoding:'utf8'}));
+    assert.equal(before.projects,1);
+    const origin={version:original.revision,build:original.tag};
+    const copy=join(dir,base.revision+'.db');
+    db.prepare('VACUUM INTO ?').run(copy);
+    write(dir,'patch.gz',bytes);
+    write(dir,'before.json',JSON.stringify(before));
+    assert.equal(run('prepare',copy,join(dir,'before.json')).files,1);
+    assert.deepEqual(run('verify').changed,result.changed);
+    assert.deepEqual(await checkCopy('prepare',bytes,sha(bytes),slug,live,copy,before),{files:1,snapshotMatched:true});
+    await assert.rejects(checkCopy('prepare',bytes,sha(bytes),slug,live,copy,{...before,seq:999}));
+    db.exec("SAVEPOINT missing; DELETE FROM mp_transfer_parts");
+    await assert.rejects(inspectBackup(db,origin,slug,before),/fragment/);
+    db.exec("ROLLBACK TO missing; RELEASE missing");
+    for(const pending of [{kind:'gen_tasks',id:'pending',value:{status:'running'}},{kind:'_uploads'}]){
+      db.exec('SAVEPOINT pending');
+      const body=JSON.stringify([...JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body),pending]);
+      db.prepare('UPDATE mp_installation SET body=?').run(body);
+      await assert.rejects(inspectBackup(db,origin,slug,{...before,digest:sha(body)}),/Unfinished|Unresolved/);
+      db.exec('ROLLBACK TO pending; RELEASE pending');
+    }
+    const n=db.prepare('SELECT total_changes() n').get().n;
+    const updated={...grant,version:next.revision,build:next.tag};
+    assert.equal((await upgraded(status,'foreign')).status,403);
+    assert.equal((await upgraded({...grant,mode:'status'})).status,403);
+    assert.equal((await upgraded({...updated,mode:'install-private'})).status,409);
+    const reopened=(await upgraded(status)).data;
+    assert.deepEqual(reopened.upgrades,[base.revision]);
+    assert.equal(reopened.privateInstalled,true);
+    const after=(await upgraded({...updated,mode:'status'})).data;
+    for(const key of ['ledgerHash','projects','canvases','digest','seq'])assert.equal(after[key],before[key]);
+    const download=await upgraded({...updated,mode:'rpc',request:{op:'get',id,index:0,count:2}});
+    assert.deepEqual(download.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
+    assert.equal(db.prepare('SELECT total_changes() n').get().n,n);
+    cpSync(candidate,live,{recursive:true});
+    const plan=apply('applied');
+    assert.throws(()=>apply('verify'));
+    const again=await host(live,db);
+    assert.equal((await again(status)).data.privateInstalled,true);
+    const second=(await again({...updated,mode:'status'})).data;
+    assert.equal(compareReceipts(plan,before,after,second).privateSnapshotMatched,true);
+    const fresh=join(dir,base.revision+'-after.db');
+    db.prepare('VACUUM INTO ?').run(fresh);
+    write(dir,'first.json',JSON.stringify(after));
+    write(dir,'second.json',JSON.stringify(second));
+    assert.equal(run('receipts',fresh,...['before','first','second'].map(name=>join(dir,name+'.json'))).snapshotMatched,true);
+    assert.equal((await checkCopy('applied',bytes,sha(bytes),slug,live,copy,second)).files,1);
+    for(const change of [{projects:0},{seq:0},{digest:'1'.repeat(64)},{ledgerHash:'2'.repeat(64)},
+      {entryReady:true},{readId:after.readId},{build:original.tag},{version:original.revision}])
+      assert.throws(()=>compareReceipts(plan,before,after,{...second,...change}));
+    // Verify that a save made after cutover remains readable across rollback.
+    const saved=await again({...updated,mode:'rpc',request:{...create,expected:2,body:{title:'升级后'}}});
+    assert.equal(saved.status,200);
+    const pref=await again({...updated,mode:'updates-on'});
+    assert.equal(pref.data.daily,true);
+    cpSync(previous,live,{recursive:true});
+    apply('restored');
+    assert.equal(run('restored').mode,'restored');
+    const restored=await host(live,db);
+    assert.equal((await restored({...grant,mode:'status'})).data.projects,2);
+    const restoredFile=await restored({...grant,mode:'rpc',request:{op:'get',id,index:0,count:2}});
+    assert.deepEqual(restoredFile.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
+    assert.equal((await again({...updated,mode:'updates-read'})).data.daily,true);
+    write(candidate,app,'edited');
+    assert.throws(()=>apply('verify'),/Candidate mismatch/);
+    db.exec("UPDATE mp_installation SET state='locked'");
+    assert.equal((await again(status)).status,409);
+    db.exec("UPDATE mp_installation SET state='private',ledger=json_set(ledger,'$.hash','bad')");
+    assert.equal((await again(status)).status,409);
+    t.diagnostic(base.revision+' → '+next.revision+' → '+base.revision+' OK');
+  }
+});

@@ -97,8 +97,25 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
   const ts=['target.ts','adapter.ts','actions.ts'].map(f=>stripTypeScriptTypes(readFileSync(join(server,f),'utf8'))
     .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
   const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
-  const actions=new Function('defineAction','z','sql',...Object.keys(core),ts+'\nreturn Actions;')
-    (a=>a,z,sql,...Object.values(core));
+  const lookups=[];
+  let available='v1.0.30',offline=false,invalid=false,hold;
+  const refresh=async(ctx,key,opts)=>{
+    assert.equal(key,'musepot-release');
+    assert.equal(opts.timeoutMs,10000);
+    await opts.save(await opts.fetch(AbortSignal.timeout(opts.timeoutMs)));
+  };
+  const lookup=async(url,options)=>{
+    lookups.push([url,options]);
+    if(hold)await hold;
+    if(offline)throw Error('offline');
+    return Response.json({
+      tag_name:available,html_url:'https://github.com/Chora666/musepot/releases/tag/'+available,
+      assets:[{name:'MusePot-'+available+'.zip',state:'uploaded',size:10,digest:'sha256:'+'1'.repeat(64)}],
+      draft:false,prerelease:invalid
+    });
+  };
+  const actions=new Function('defineAction','z','sql','refreshData','fetch',...Object.keys(core),ts+'\nreturn Actions;')
+    (a=>a,z,sql,refresh,lookup,...Object.values(core));
   const {outputFiles}=await build({
     stdin:{contents:`import {createRoot} from 'react-dom/client';
       import {createApp} from './workbench.mjs';
@@ -116,7 +133,13 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     t.after(()=>browser.close());
     const p=await browser.newPage({locale:'zh-CN',viewport:{width,height:844}});
     p.setDefaultTimeout(9000);
+    lookups.length=0;
+    available='v1.0.30';
     const writes=[],errors=[],external=[];
+    await p.addInitScript(()=>{
+      Object.defineProperty(navigator,'locks',{get(){throw Error('locks unavailable');}});
+      Object.defineProperty(window,'localStorage',{get(){throw Error('storage unavailable');}});
+    });
     p.on('pageerror',err=>errors.push(err.message));
     await p.route('**/*',route=>{
       if(route.request().url()==='https://localhost/')return route.fulfill({contentType:'text/html',body:html});
@@ -124,8 +147,10 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       return route.abort();
     });
     let viewer,loseReply=true;
-    await p.exposeFunction('rpc',async args=>{
+    let auth;
+    const rpc=async args=>{
       const q=JSON.parse(args.payload);
+      if(q.mode==='install-private')auth=q;
       const ctx={viewer,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
         if(!text.trimStart().startsWith('SELECT'))writes.push(q.mode??q.op);
         return db.prepare(text).all(...values);
@@ -133,7 +158,8 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       const response=await actions.musepot.handler(ctx,args);
       if(q.op==='ownerCheck'&&loseReply){loseReply=false;throw Error('Lost check response');}
       return response;
-    });
+    };
+    await p.exposeFunction('rpc',rpc);
     const button=name=>p.getByRole('button',{name,exact:true});
     const details=button('安装详情');
     const fullHeight=async()=>{
@@ -196,6 +222,88 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     assert.equal(writes.length,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
+
+    // The host can discard storage on every navigation and refuse Web Locks.
+    assert.equal(lookups.length,0);
+    await about.click();
+    const daily=p.getByRole('checkbox',{name:'前台每日检查'});
+    await daily.click();
+    await p.getByText('发现新版本 v1.0.30',{exact:true}).waitFor();
+    assert.equal(lookups.length,1);
+    const [url,opts]=lookups[0];
+    assert.equal(url,'https://api.github.com/repos/Chora666/musepot/releases/latest');
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.referrerPolicy,'no-referrer');
+    assert.equal(opts.redirect,'error');
+    assert.deepEqual(Object.keys(opts.headers).sort(),['Accept','User-Agent']);
+    assert.ok(opts.signal instanceof AbortSignal);
+    assert.equal(opts.body,undefined);
+    if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({animations:'disabled',path:join(process.env.MP_PRIVATE_SHOTS,'updates-'+width+'.png')});
+    await p.reload();
+    await fullHeight();
+    await about.click();
+    await p.getByText('发现新版本 v1.0.30',{exact:true}).waitFor();
+    assert.equal(await daily.isChecked(),true);
+    assert.equal(lookups.length,1);
+    const due=()=>{
+      const pref=JSON.parse(row().service_receipt);
+      pref.attempt-=86401;
+      pref.checked=pref.attempt;
+      db.prepare('UPDATE mp_installation SET service_receipt=?').run(JSON.stringify(pref));
+    };
+    due();
+    available='v1.0.31';
+    await p.reload();
+    await fullHeight();
+    await about.click();
+    await p.getByText('发现新版本 v1.0.31',{exact:true}).waitFor();
+    assert.equal(lookups.length,2);
+    await daily.click();
+    await p.locator('.mp-updates input:enabled:not(:checked)').waitFor();
+    assert.equal(row().service_receipt,null);
+    await p.reload();
+    await fullHeight();
+    await about.click();
+    assert.equal(await daily.isChecked(),false);
+    assert.equal(lookups.length,2);
+    offline=true;
+    await button('检查更新').click();
+    await p.getByText(/未能核实最新版本/).waitFor();
+    assert.equal(await p.getByRole('link',{name:'查看 GitHub 正式版'}).getAttribute('href'),'https://github.com/Chora666/musepot/releases/latest');
+    offline=false;
+    available='v1.0.29';
+    await button('检查更新').click();
+    await p.getByText('已是最新正式版',{exact:true}).waitFor();
+    invalid=true;
+    await button('检查更新').click();
+    await p.getByText(/未能核实最新版本/).waitFor();
+    assert.equal(JSON.parse(row().service_receipt).latest,'1.0.29');
+    invalid=false;
+    const run=async(mode,extra={})=>JSON.parse((await rpc({payload:JSON.stringify({...auth,mode,...extra})})).result);
+    assert.equal((await run('updates-check',{url:'wrong'})).status,403);
+    assert.equal((await run('updates-on',{hash:'wrong'})).status,403);
+    const initial=lookups.length;
+    assert.equal((await run('updates-auto')).data.daily,false);
+    assert.equal((await run('updates-on')).data.daily,true);
+    due();
+    let release;
+    hold=new Promise(r=>release=r);
+    const checking=run('updates-auto');
+    await new Promise(r=>setImmediate(r));
+    assert.equal((await run('updates-auto')).data.running,true);
+    assert.equal(lookups.length,initial+1);
+    assert.equal((await run('updates-off')).data.daily,false);
+    release();
+    assert.equal((await checking).data.daily,false);
+    hold=undefined;
+    assert.deepEqual(row(),before);
+    db.prepare("UPDATE mp_installation SET service_receipt='{}'").run();
+    assert.notEqual((await run('updates-on')).status,200);
+    assert.equal(row().service_receipt,'{}');
+    assert.equal(writes.filter(w=>!w.startsWith('updates-')).length,4);
+    assert.ok(writes.some(w=>w==='updates-on'));
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(external,[]);
   }
 });
 
@@ -233,7 +341,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.28'};
+  const read={op:'installation',version:'1.0.29'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

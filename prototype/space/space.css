@@ -24,6 +24,13 @@
 .mp-reads pre {line-height:1.75;white-space:pre-wrap;margin:0}
 .mp-private-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:16px;margin-top:8px;border-top:1px solid var(--line)}
 .mp-private-tools .mp-reads {display:contents}
+.mp-updates {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+.mp-updates label {display:flex;align-items:center;justify-content:center;min-height:44px;gap:6px;cursor:pointer}
+.mp-updates input {width:16px;height:16px;accent-color:var(--accent)}
+.mp-updates :is(small,div,p) {grid-column:1/-1;line-height:1.55;overflow-wrap:anywhere}
+.mp-updates div:empty {display:none}
+.mp-updates p {user-select:text;margin:0}
+.mp-updates :is(small,label) {font-size:13px}
 .mp-private-tools button {min-height:44px;color:var(--fg);font-size:14px}
 .mp-private-tools .mp-reads button {border:1px solid var(--line);border-radius:var(--r)}
 .mp-private-tools section {grid-column:1/-1;max-height:34dvh;overflow:auto;overflow-wrap:anywhere;font-size:12px}

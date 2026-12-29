@@ -11,6 +11,8 @@ https://github.com/Chora666/musepot
 
 **已有工作台？** 从侧栏或资源库（Library / Spaces）重开原空间。只想调整入口时发「请把现有的 MusePot 空间放到我的侧栏，保留原空间和数据」。另建空间不会带回原项目。升级请先看 [UPGRADE.md](UPGRADE.md)。
 
+首次安装仅使用正式完整包。忽略名称带 Upgrade 的附件。已有空间若要求更新，先按 [UPGRADE.md](UPGRADE.md) 核对原版和备份，禁止转为首装。用户可在「关于」自行开启前台检查，默认不检查。提醒偏好保存在私人空间。GitHub 查版不可用时仍可安装和进入工作台。
+
 ## Muse 执行指南 · Private install
 
 A request to install this repository means a fresh private workspace. Resolve the published release once, verify the full installation ZIP and build at most once. Request sidebar placement and check the new space by its exact ID. For a fresh, authorized private setup, configure automatic setup on the owner's first open. Keep manual and verification installs separate. Stop for every platform warning. Use the user's language.

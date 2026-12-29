@@ -1,12 +1,12 @@
 {
-  "version": "1.0.28",
+  "version": "1.0.29",
   "bootstrap": null,
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "3a9cf3c3c415f77defc03fd8767375adcb3e819a11ee670c3ad6f3a62129717b",
+    "digest": "9cfef2446690d2d6410f37936583e065d8161fa40a6da5a87291053bd6b47e7a",
     "received": false,
     "verified": false,
     "ownerPage": null,
@@ -1770,6 +1770,18 @@
       "name": "可选一次回访",
       "checks": [
         "I5"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-096",
+      "step": "4",
+      "name": "私人工作台增量补丁",
+      "checks": [
+        "U1",
+        "U2"
       ],
       "implementation": "",
       "readback": "",

@@ -1,0 +1,204 @@
+// Run from the target release. No network, dependencies or writes to the live tree.
+import assert from 'node:assert/strict';
+import {ownerLedger} from '../prototype/install/sync.mjs';
+import {readBytes} from '../prototype/install/uploads.mjs';
+import {createHash} from 'node:crypto';
+import {gzipSync,gunzipSync} from 'node:zlib';
+import {join,dirname,basename,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {readFileSync,writeFileSync,mkdirSync,lstatSync,realpathSync} from 'node:fs';
+
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const config='server/src/target.ts';
+const paths=['client/src/App.tsx','client/src/workbench.mjs','client/src/workbench.css','client/src/workbench.d.mts',
+  'server/src/actions.ts','server/src/adapter.ts','server/src/core.mjs','server/src/core.d.mts','schema.sql'];
+const revision=/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/;
+const older=(a,b)=>a.localeCompare(b,'en',{numeric:true})<0;
+
+function read(root,name){
+  const path=join(realpathSync(root),name);
+  assert(realpathSync(path)===path && lstatSync(path).isFile(),'Expected a regular file: '+name);
+  return readFileSync(path);
+}
+function binding(item){
+  const {source,files,tag}=item;
+  assert(revision.test(item.revision)&&/^[a-f0-9]{64}$/.test(source));
+  assert.deepEqual(files.map(f=>f.path),paths);
+  assert.equal(tag,'mp-'+digest(JSON.stringify({source,files})));
+  return item;
+}
+function match(bytes,file){
+  assert(bytes.length===file.bytes && digest(bytes)===file.sha256,'Unexpected bytes: '+file.path);
+  return bytes;
+}
+export function makePatch(hatch,bases){
+  const next=binding(JSON.parse(read(hatch,'binding.json')));
+  const content={};
+  assert(bases.length>0);
+  for(const base of bases){
+    assert(older(binding(base).revision,next.revision));
+    assert.deepEqual(base.files.at(-1),next.files.at(-1),'Schema changes require migration');
+  }
+  for(const [i,file] of next.files.entries()){
+    const bytes=match(read(hatch,file.path),file);
+    if(bases.some(base=>base.files[i].sha256!==file.sha256))content[file.path]=bytes.toString('base64');
+  }
+  return gzipSync(JSON.stringify({format:1,bases,next,content}),{level:9});
+}
+
+function source(slug,tag,extra=''){
+  return 'export const target={slug:"'+slug+'",build:"'+tag+'"'+extra+'};\n';
+}
+function profile(raw,slug,bases){
+  assert(/^[a-z0-9][a-z0-9-]*$/.test(slug));
+  const base=bases.find(b=>raw.startsWith('export const target={slug:"'+slug+'",build:"'+b.tag+'"'));
+  assert(base,'No compatible installation');
+  const previous=[];
+  if(raw!==source(slug,base.tag)&&raw!==source(slug,base.tag,',privateOnOpen:true')){
+    const match=raw.match(/,upgrades:(\[.*\])};\n$/);
+    assert(match,'Unsupported target');
+    const history=JSON.parse(match[1]);
+    assert(Array.isArray(history)&&history.length>0);
+    for(const entry of history){
+      assert(bases.some(b=>b.tag===entry.build&&b.revision===entry.version));
+      if(previous.length)assert(older(previous.at(-1).version,entry.version));
+      previous.push({version:entry.version,build:entry.build});
+    }
+    assert(older(previous.at(-1).version,base.revision));
+    assert(raw===source(slug,base.tag,',upgrades:'+JSON.stringify(previous)));
+  }
+  previous.push({version:base.revision,build:base.tag});
+  return {base,previous};
+}
+
+// Derive both images from the same verified snapshot. The caller must freeze
+// writes, back up storage and authorize the host build separately.
+export function upgrade(mode,patch,sha,slug,live,stage){
+  assert(['prepare','verify','applied','restored'].includes(mode));
+  assert.equal(digest(patch),sha,'Wrong release digest');
+  const {format,bases,next,content}=JSON.parse(gunzipSync(patch,{maxOutputLength:16*1024*1024}));
+  assert.equal(format,1);
+  binding(next);
+  bases.forEach(binding);
+  const original=mode==='prepare'?live:join(stage,'previous');
+  const before=read(original,config).toString();
+  const {base,previous}=profile(before,slug,bases);
+  assert(older(base.revision,next.revision));
+  assert.deepEqual(base.files.at(-1),next.files.at(-1));
+  const after=source(slug,next.tag,',upgrades:'+JSON.stringify(previous));
+  const images=paths.map((path,i)=>{
+    const old=match(read(original,path),base.files[i]);
+    const file=next.files[i];
+    const updated=file.sha256===base.files[i].sha256?old:match(Buffer.from(content[path],'base64'),file);
+    return {path,old,updated};
+  });
+  images.push({path:config,old:Buffer.from(before),updated:Buffer.from(after)});
+  const output=join(realpathSync(dirname(resolve(stage))),basename(resolve(stage)));
+  const root=realpathSync(live);
+  assert(!output.startsWith(root+'/')&&!root.startsWith(output+'/')&&root!==output);
+  if(mode==='prepare'){
+    mkdirSync(output,{mode:0o700});
+    for(const [folder,field] of [['previous','old'],['candidate','updated']]){
+      for(const row of images){
+        const path=join(output,folder,row.path);
+        mkdirSync(dirname(path),{recursive:true,mode:0o700});
+        writeFileSync(path,row[field],{flag:'wx',mode:0o600});
+      }
+    }
+  }
+  assert.equal(realpathSync(stage),output);
+  for(const {path,old,updated} of images){
+    assert(read(stage,'previous/'+path).equals(old),'Backup mismatch: '+path);
+    if(mode!=='restored')assert(read(stage,'candidate/'+path).equals(updated),'Candidate mismatch: '+path);
+    assert(read(live,path).equals(mode==='applied'?updated:old),'Live inputs changed: '+path);
+  }
+  return {mode,from:base.revision,to:next.revision,previousBuild:base.tag,build:next.tag,
+    changed:images.filter(r=>!r.old.equals(r.updated)).map(r=>r.path),filesOnly:true};
+}
+// Check a frozen copy, never the active database. Keep identifiers, contents
+// and private receipts off stdout. Live owner and host identity are checked separately.
+export async function inspectBackup(db,origin,slug,receipt){
+  const row=db.prepare("SELECT * FROM mp_installation WHERE id=1").get();
+  const owner=db.prepare("SELECT scope,checked_at FROM mp_owner_check WHERE id=1").get();
+  assert(row?.state==='private' && row.delivery===null && owner?.scope===row.scope,'Missing private installation');
+  const ledger=JSON.parse(row.ledger);
+  const expected=await ownerLedger({...origin,target:slug},owner.checked_at,ledger.startedAt,ledger.confirmedAt);
+  assert(expected.seq===2 && row.ledger===JSON.stringify(expected),'Unexpected ledger');
+  assert(receipt.state==='private' && receipt.entryReady===false && receipt.ledgerHash===ledger.hash &&
+    receipt.digest===digest(row.body) && receipt.seq===row.seq,'Receipt mismatch');
+  const records=JSON.parse(row.body);
+  const parts=new Map(),files=[];
+  const lookup=db.prepare('SELECT base64 FROM mp_transfer_parts WHERE scope=? AND digest=?');
+  for(const {kind,id,value} of records){
+    assert(!['_agent','_uploads'].includes(kind),'Unresolved transfer');
+    if(['gen_tasks','messages','takes'].includes(kind))
+      assert(!['running','pending','queued','in_progress','generating','processing'].includes(value.status),'Unfinished work');
+    if(kind==='files')files.push(value);
+    if(kind==='_parts'){
+      assert(!parts.has(id));
+      parts.set(id,value);
+    }
+  }
+  const tx={get(kind,key){
+    assert(kind==='_parts');
+    const part=parts.get(key);
+    parts.delete(key);
+    if(!part?.stored)return part;
+    const base64=lookup.get(row.scope,part.stored)?.base64;
+    assert(typeof base64==='string' && digest(base64)===part.stored,'Missing or changed fragment');
+    return {...part,base64};
+  }};
+  for(const file of files){
+    assert(Number.isSafeInteger(file.size)&&file.size>0&&file.size<=32*1024*1024);
+    await readBytes(tx,file.id,file.size,file.sha256);
+  }
+  assert(!parts.size,'Unmatched fragments');
+  return {files:files.length,snapshotMatched:true};
+}
+
+export async function checkCopy(mode,patch,sha,slug,live,snapshot,receipt){
+  assert.equal(digest(patch),sha,'Wrong release digest');
+  const {DatabaseSync}=await import('node:sqlite');
+  const {bases,next}=JSON.parse(gunzipSync(patch,{maxOutputLength:16*1024*1024}));
+  const known=mode==='applied'?[...bases,next]:bases;
+  const {base,previous}=profile(read(live,config).toString(),slug,known.map(binding));
+  assert(base.revision===receipt.version && base.tag===receipt.build,'Wrong snapshot version');
+  const db=new DatabaseSync(snapshot,{readOnly:true});
+  try{
+    db.exec('PRAGMA query_only=ON; BEGIN');
+    return await inspectBackup(db,previous[0],slug,receipt);
+  }finally{db.close();}
+}
+
+// A matching receipt checks the business snapshot, not the attachment bytes or
+// platform identity. Those require independent host evidence.
+export function compareReceipts(plan,before,first,reopened){
+  assert.equal(plan.mode,'applied');
+  const ids=new Set();
+  for(const [i,row] of [before,first,reopened].entries()){
+    assert.equal(row.state,'private');
+    assert.equal(row.entryReady,false);
+    assert.equal(row.version,i?plan.to:plan.from);
+    assert.equal(row.build,i?plan.build:plan.previousBuild);
+    for(const field of ['digest','ledgerHash','readId']) assert.match(row[field],/^[0-9a-f]{64}$/);
+    for(const field of ['projects','canvases','seq','at']) assert(Number.isSafeInteger(row[field])&&row[field]>=0);
+    for(const field of ['projects','canvases','seq','ledgerHash','digest'])
+      assert(row[field]===before[field],'Private snapshot changed: '+field);
+    ids.add(row.readId);
+  }
+  assert(ids.size===3 && before.at<=first.at && first.at<=reopened.at,'Expected three distinct ordered reads');
+  return {version:plan.to,privateSnapshotMatched:true,attachmentsVerified:null,platformAttestation:null};
+}
+if(process.argv[1]&&process.argv[1]!=='-'&&realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
+  const [mode,file,sha,slug,live,stage]=process.argv.slice(2);
+  const receipts=process.argv.slice(8);
+  assert(process.argv.length===8+({prepare:2,receipts:4}[mode]??0),
+    'prepare|verify|applied|restored|receipts PATCH SHA256 SLUG LIVE STAGE [SNAPSHOT BEFORE [FIRST REOPENED]]');
+  const patch=readFileSync(file);
+  const proof=receipts.slice(1).map(f=>JSON.parse(readFileSync(f)));
+  const phase=mode==='receipts'?'applied':mode;
+  const copy=receipts.length?await checkCopy(phase,patch,sha,slug,live,receipts[0],proof.at(-1)):null;
+  const plan=upgrade(phase,patch,sha,slug,live,stage);
+  if(mode==='receipts')compareReceipts(plan,...proof);
+  console.log(JSON.stringify({...plan,...copy,platformAttestation:null}));
+}

@@ -4,6 +4,8 @@
 
 ### 开发仓库的本地回归
 
+MP-071。用 node --test tests/space-host.test.mjs 验证受限浏览器、跨重开及多页并发。SDK 刷新与 GitHub 响应均为替身。宿主外发、SDK 状态和真实跨日触发需另验。
+
 MP-095 首段后中断测试。在原片预览环境中启用 MP_STREAM_TEST=1，分别加 MP_STREAM_STALL=1 和 MP_STREAM_REBUILD=1 两次运行。前者在首段后断开分片与状态读取，后者在暂停时模拟临时播放器失败。使用前置索引 MP4，保持原片、截图和日志私存。
 
 MP-095 在下述隔离浏览器流程中单独设置 MP_CANVAS_TEST=1 和 MP_REOPEN_TEST=1。Chromium 改变窗口尺寸并重开上次画布，检查纯恢复零写入和主动缩放后的两次保存。
@@ -103,7 +105,7 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
 
-### v1.0.28 候选联验
+### v1.0.29 候选联验
 
 第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。
 

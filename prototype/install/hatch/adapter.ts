@@ -1,4 +1,4 @@
-import {defineAction,z,type Ctx} from "@hatch/space-sdk";
+import {defineAction,z,refreshData,type Ctx} from "@hatch/space-sdk";
 import {sql} from "drizzle-orm";
 import * as schema from "./schema";
 import {target} from "./target";
@@ -12,15 +12,20 @@ export const n=(x:unknown)=>{
   return v;
 };
 export function text(x:unknown){if(typeof x!=="string")throw Error();return x;}
+// Only the checked host configuration may select the original installation.
+const upgrades=(target as {upgrades?:{version:string;build:string}[]}).upgrades;
+const originBuild=upgrades?.[0];
 export async function owner(ctx:Ctx){
+  if(upgrades!==undefined&&(!Array.isArray(upgrades)||!originBuild||!/^mp-[a-f0-9]{64}$/.test(originBuild.build)||
+    !/^\d+\.\d+\.\d+$/.test(originBuild.version)||"privateOnOpen" in target))return null;
   const v=ctx.viewer;
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.28"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,originBuild?.build??target.build,v.userId,originBuild?.version??"1.0.29"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.28",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.29",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
@@ -130,6 +135,78 @@ export const mediaInbox=defineAction({
   }
 });
 
+// In private mode the installation can never acquire an acceptance receipt.
+// Only our tagged value or NULL may occupy the private slot. Never touch the ledger or business sequence.
+const releaseTag=/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
+type Reminder={kind:"release-v1";daily:boolean;attempt:number;checked:number;latest:string;pending:string;failed:boolean};
+async function latestRelease(signal:AbortSignal){
+  const res=await fetch("https://api.github.com/repos/Chora666/musepot/releases/latest",{
+    headers:{"Accept":"application/vnd.github+json","User-Agent":"MusePot-Release-Check"},
+    credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal
+  });
+  if(!res.ok)throw Error("Release unavailable");
+  const data=await res.json() as Row;
+  const tag=text(data.tag_name);
+  if(!tag.startsWith("v")||!releaseTag.test(tag.slice(1))||data.draft!==false||data.prerelease!==false||
+    data.html_url!=="https://github.com/Chora666/musepot/releases/tag/"+tag||
+    !Array.isArray(data.assets)||!data.assets.some(a=>a?.name==="MusePot-"+tag+".zip"&&a.state==="uploaded"&&
+      Number.isSafeInteger(a.size)&&a.size>0&&/^sha256:[a-f0-9]{64}$/.test(a.digest)))throw Error("Invalid release");
+  return tag.slice(1);
+}
+
+async function releaseCheck(ctx:Ctx,key:string,ledger:string,mode:string){
+  const db=ctx.db<typeof schema>();
+  const bound=sql`id=1 AND scope=${key} AND ledger=${ledger} AND state='private' AND delivery IS NULL`;
+  const read=async()=>{
+    const [row]=await db.all<Row>(sql`SELECT service_receipt,${now()} AS stamp FROM mp_installation WHERE ${bound}`);
+    if(!row)throw Error();
+    const raw=row.service_receipt===null?null:text(row.service_receipt);
+    const pref:Reminder=raw===null?{kind:"release-v1",daily:false,attempt:0,checked:0,latest:"",pending:"",failed:false}:JSON.parse(raw);
+    if(pref.kind!=="release-v1"||typeof pref.daily!=="boolean"||typeof pref.failed!=="boolean"||
+      n(pref.attempt)<0||n(pref.checked)<0||pref.checked>pref.attempt||typeof pref.pending!=="string"||
+      typeof pref.latest!=="string"||(pref.latest!==""&&!releaseTag.test(pref.latest)))throw Error();
+    return {raw,pref,stamp:n(row.stamp)};
+  };
+  const save=async(previous:string|null,value:string|null)=>{
+    const rows=await db.all<Row>(sql`UPDATE mp_installation SET service_receipt=${value}
+      WHERE ${bound} AND service_receipt IS ${previous} RETURNING id`);
+    return rows.length===1&&n(rows[0]?.id)===1;
+  };
+  const reply=({pref,stamp}:Awaited<ReturnType<typeof read>>,notify=false)=>{
+    const {daily,attempt,checked,latest,pending,failed}=pref;
+    const running=!!pending&&stamp<attempt+20;
+    return {result:JSON.stringify({status:200,data:{daily,checked,latest,notify,running,
+      failed:failed||!!pending&&!running,delay:running?2:Math.max(0,attempt+86400-stamp)}})};
+  };
+  const current=await read();
+  const {raw,pref,stamp}=current;
+  if(mode==="updates-read")return reply(current);
+  if(mode==="updates-on"||mode==="updates-off"){
+    const enable=mode==="updates-on";
+    if(pref.daily!==enable&&!await save(raw,enable?JSON.stringify({...pref,daily:true}):null))return fail(409);
+    return reply(await read());
+  }
+  const auto=mode==="updates-auto";
+  if(!auto&&mode!=="updates-check")return fail(403);
+  if((auto&&(!pref.daily||stamp<pref.attempt+86400))||(pref.pending&&stamp<pref.attempt+20))return reply(current);
+  const claim=JSON.stringify({...pref,attempt:stamp,pending:await transferDigest(ctx.invocationId),failed:false});
+  if(!await save(raw,claim))return reply(await read());
+  let notify=false;
+  try{
+    await refreshData<string>(ctx,"musepot-release",{
+      timeoutMs:10000,label:"MusePot",fetch:latestRelease,
+      async save(latest){
+        const value=JSON.stringify({...pref,attempt:stamp,checked:stamp,latest,pending:"",failed:false});
+        if(!await save(claim,value))throw Error("Reminder changed");
+        notify=auto&&latest!==pref.latest;
+      }
+    });
+  }catch{
+    await save(claim,JSON.stringify({...pref,attempt:stamp,pending:"",failed:true}));
+  }
+  return reply(await read(),notify);
+}
+
 // Preview is selected in a separate build, never by an action parameter.
 export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)=>Pick<PrivateMedia,"referenceImage"|"video">){
   const active=(key:string)=>preview
@@ -146,6 +223,9 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
           CASE WHEN scope=${key} THEN delivery END AS delivery FROM mp_installation WHERE id=1`);
         if(row&&row.scope!==key)return fail(403);
         const query=JSON.parse(args.payload);
+        // A patch is never an installation, even if the host mounted an empty database.
+        if(upgrades&&(preview||!allowCheck||row?.state!=="private"||row.delivery!==null||
+          (query?.op!=="installation"&&query?.op!=="ownerPrivate")||query?.mode==="install-private"))return fail(409);
         // Only a dedicated first-install build can offer unattended setup.
         const firstOpen=!preview&&allowCheck&&"privateOnOpen" in target&&target.privateOnOpen===true;
         const emptyParts=firstOpen?sql`NOT EXISTS (SELECT 1 FROM mp_transfer_parts)`:sql`1=1`;
@@ -162,6 +242,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
         }
         const ledger=row?JSON.parse(text(row.ledger)):null;
         if(row&&!ledger)return fail(409);
+        if(upgrades&&ledger?.origin!=="owner")return fail(409);
         const bootstrap=query?.op==="ownerInstall";
         if(bootstrap&&(preview||!allowCheck||query.version!==scope.version||query.build!==scope.build||
           Object.keys(query).sort().join()!=="build,checkedAt,confirm,op,previous,version"))return fail(403);
@@ -178,7 +259,8 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
           const checkedAt=n(check.checked_at),stamp=n(check.stamp);
           if(row){
             if((row.state!=="locked"&&row.state!=="private")||row.delivery!==null||ledger.origin!=="owner")return fail(409);
-            const expected=await ownerLedger(scope,checkedAt,ledger.startedAt,ledger.confirmedAt).catch(()=>null);
+            const original=originBuild?{...scope,version:originBuild.version,build:originBuild.build}:scope;
+            const expected=await ownerLedger(original,checkedAt,ledger.startedAt,ledger.confirmedAt).catch(()=>null);
             if(JSON.stringify(expected)!==row.ledger||(row.state==="private"&&ledger.seq!==2))return fail(409);
           }
           if(personal){
@@ -195,6 +277,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
               return changed.length===1&&n(changed[0]?.id)===1?{result:JSON.stringify({status:201})}:fail(409);
             }
             if(row?.state!=="private")return fail(403);
+            if(typeof mode==="string"&&mode.startsWith("updates-"))return await releaseCheck(ctx,key,text(row.ledger),mode);
             if(mode==="status"){
               const [saved]=await db.all<Row>(sql`SELECT seq,body FROM mp_installation WHERE id=1 AND scope=${key}
                 AND state='private' AND ledger=${text(row.ledger)} AND delivery IS NULL`);
@@ -330,6 +413,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
         const reply=JSON.parse(result);
         if(query.op==="installation"&&receipt&&reply.status===200&&reply.data?.entryReady===false){
           reply.data.bootstrap=receipt;
+          if(upgrades)reply.data.upgrades=upgrades.map(item=>item.version);
           if(row?.state==="private")reply.data.privateInstalled=true;
           return {result:JSON.stringify(reply)};
         }
@@ -431,6 +515,7 @@ export async function packWorkspace(scope:NonNullable<Awaited<ReturnType<typeof 
 // Server-only. The host resolves the job and independent review/approval under
 // its own lock. Never register these helpers as frontend actions.
 export async function installer(ctx:Ctx){
+  if(upgrades)return null;
   const scope=await owner(ctx);
   if(!scope)return null;
   const db=ctx.db<typeof schema>(),key=scope.user,version=scope.version;

@@ -30,9 +30,19 @@ const name = 'MusePot-' + tag;
 const zip = join(out, name + '.zip');
 const bundle = join(out, name + '.md');
 // The tagged source and its compiled host ship together. Never include the acceptance overlay.
+const upgrades = [];
+const bases=JSON.parse(readFileSync(join(root,'tools/upgrade-bases.json'),'utf8'));
 const temp = mkdtempSync(join(tmpdir(), 'mp-release-'));
 try {
   await buildHost(join(temp, 'hatch'));
+  // This companion is never installed or run on a first install.
+  const {makePatch}=await import('./upgrade.mjs');
+  const patch=makePatch(join(temp,'hatch'),bases);
+  upgrades.push(name+'-Upgrade.json.gz',name+'-Upgrade.mjs');
+  writeFileSync(join(out,upgrades[0]),patch);
+  const {build}=await import('esbuild');
+  await build({entryPoints:[join(root,'tools/upgrade.mjs')],bundle:true,format:'esm',platform:'node',
+    target:'node22',outfile:join(out,upgrades[1])});
   copyFileSync(join(root, 'node_modules/zod/LICENSE'), join(temp, 'hatch/LICENSE-zod'));
   git('archive', '--format=zip', '-o', zip, tag);
   execFileSync('zip', ['-q', '-X', '-r', zip, 'hatch'], { cwd:temp });
@@ -58,6 +68,21 @@ writeFileSync(join(out,prompt), readFileSync(join(root,'docs/zero-history.txt'))
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 console.log(`${tag} ${tagged.slice(0, 7)}`);
 const privateKit = await writePrivateKit(out, name);
-const checksums = [name+'.zip',name+'.md',backend,prompt,...privateKit].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
+const [guide,install] = privateKit;
+const repo = 'https://github.com/Chora666/musepot';
+const download = repo+'/releases/download/'+tag+'/';
+const source = 'MusePot '+tag+' · '+repo+'/releases/tag/'+tag+'\n标签提交 '+tagged+'\n';
+const published = [name+'-Install-Prompt.txt',name+'-Private-Install-Guide.md',name+'-Upgrade-Prompt.txt'];
+writeFileSync(join(out,published[0]), source+'首次安装请优先下载完整包 '+download+name+'.zip\n'+
+  '如已安装请停止，改用同版升级提示词。\n\n'+readFileSync(join(out,install),'utf8'));
+copyFileSync(join(out,guide),join(out,published[1]));
+const files = upgrades.map(file => {
+  const bytes = readFileSync(join(out,file));
+  return download+file+'\n'+bytes.length+' 字节，SHA-256 '+createHash('sha256').update(bytes).digest('hex');
+});
+writeFileSync(join(out,published[2]), source+'仅适用于原版私人安装 '+bases.map(b=>'v'+b.revision).join('、')+
+  '\n升级指南 '+repo+'/blob/'+tag+'/UPGRADE.md\n'+files.join('\n')+'\n\n'+
+  readFileSync(join(root,'docs/private-upgrade.txt'),'utf8'));
+const checksums = [name+'.zip',name+'.md',backend,prompt,...privateKit,...upgrades,...published].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
 writeFileSync(join(out,name+'-SHA256.txt'),checksums);
 console.log(checksums);
