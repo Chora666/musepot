@@ -83,16 +83,16 @@ test('installation reads propagate the same cancellation through the single safe
   const caller=new AbortController();
   const signals=[];
   const invoke=async ({payload},signal)=>{
-    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.29'});
+    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.30'});
     signals.push(signal);
     if(signals.length===1)throw Error('offline');
     return new Promise((_,fail)=>signal.addEventListener('abort',()=>fail(signal.reason),{once:true}));
   };
-  const pending=readInstallation(invoke,'1.0.29',caller.signal);
+  const pending=readInstallation(invoke,'1.0.30',caller.signal);
   await new Promise(setImmediate);
   caller.abort();
   await assert.rejects(pending,{name:'AbortError'});
-  await assert.rejects(readInstallation(invoke,'1.0.29',caller.signal),{name:'AbortError'});
+  await assert.rejects(readInstallation(invoke,'1.0.30',caller.signal),{name:'AbortError'});
   assert.equal(signals.length,2);
   assert.notEqual(signals[0],signals[1]);
   assert.ok(signals.every(signal=>signal.aborted&&signal.reason===caller.signal.reason));
@@ -104,12 +104,12 @@ test('only installation and private status get one fresh read deadline, with no 
   for(const receipt of [undefined,{build:'mp-'+'1'.repeat(64),hash:'2'.repeat(64)}]){
     const late=Promise.withResolvers(),signals=[];
     const read=async({payload},signal)=>{
-      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.29',...receipt}:
-        {op:'installation',version:'1.0.29'});
+      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.30',...receipt}:
+        {op:'installation',version:'1.0.30'});
       signals.push(signal);
       return late.promise;
     };
-    await assert.rejects(readInstallation(read,'1.0.29',new AbortController().signal,receipt),{name:'TimeoutError'});
+    await assert.rejects(readInstallation(read,'1.0.30',new AbortController().signal,receipt),{name:'TimeoutError'});
     assert.deepEqual(timers.splice(0),receipt?[8000,16000]:[3000,5000]);
     assert.equal(signals.length,2);
     assert.ok(signals.every(s=>s.aborted));
@@ -125,7 +125,7 @@ test('installation and receipt recovery distinguish transient errors from denial
       if(sdk)throw Object.assign(Error(),{status:String(status)});
       return answer(1,status);
     };
-    const pending=readInstallation(read,'1.0.29',new AbortController().signal);
+    const pending=readInstallation(read,'1.0.30',new AbortController().signal);
     if(status>=500)assert.deepEqual(await pending,answer(2));
     else if(sdk)await assert.rejects(pending);
     else assert.deepEqual(await pending,answer(1,status));
@@ -133,7 +133,7 @@ test('installation and receipt recovery distinguish transient errors from denial
   }
   for(const result of ['{"status":503,"data":{"phase":"awaitingSync"}}','{']){
     let calls=0;
-    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.29',new AbortController().signal);
+    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.30',new AbortController().signal);
     if(result==='{')await assert.rejects(pending,SyntaxError);
     else assert.deepEqual(await pending,{result});
     assert.equal(calls,1);

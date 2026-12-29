@@ -12,15 +12,15 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const config='server/src/target.ts';
 const paths=['client/src/App.tsx','client/src/workbench.mjs','client/src/workbench.css','client/src/workbench.d.mts',
   'server/src/actions.ts','server/src/adapter.ts','server/src/core.mjs','server/src/core.d.mts','schema.sql'];
-const revision=/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/;
-const older=(a,b)=>a.localeCompare(b,'en',{numeric:true})<0;
+export const revision=/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/;
+export const older=(a,b)=>a.localeCompare(b,'en',{numeric:true})<0;
 
 function read(root,name){
   const path=join(realpathSync(root),name);
   assert(realpathSync(path)===path && lstatSync(path).isFile(),'Expected a regular file: '+name);
   return readFileSync(path);
 }
-function binding(item){
+export function binding(item){
   const {source,files,tag}=item;
   assert(revision.test(item.revision)&&/^[a-f0-9]{64}$/.test(source));
   assert.deepEqual(files.map(f=>f.path),paths);
@@ -35,9 +35,11 @@ export function makePatch(hatch,bases){
   const next=binding(JSON.parse(read(hatch,'binding.json')));
   const content={};
   assert(bases.length>0);
+  assert.equal(new Set(bases.map(b=>b.tag)).size,bases.length,'Duplicate build');
+  assert.equal(new Set(bases.map(b=>b.revision)).size,bases.length,'Duplicate revision');
   for(const base of bases){
     assert(older(binding(base).revision,next.revision));
-    assert.deepEqual(base.files.at(-1),next.files.at(-1),'Schema changes require migration');
+    assert.deepEqual(base.files.at(-1),next.files.at(-1),'Schema changes require migration: '+base.revision);
   }
   for(const [i,file] of next.files.entries()){
     const bytes=match(read(hatch,file.path),file);

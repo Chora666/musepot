@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {join,dirname} from 'node:path';
@@ -10,10 +11,10 @@ import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,rmSync,cpSync,existsSync} from 'node:fs';
 import {buildHost} from '../tools/space-host.mjs';
+import {prepareUpgrade,upgradePrompt} from '../tools/upgrade-history.mjs';
 import {makePatch,upgrade,compareReceipts,checkCopy,inspectBackup} from '../tools/upgrade.mjs';
 
 const sha=data=>createHash('sha256').update(data).digest('hex');
-const bases=JSON.parse(readFileSync('tools/upgrade-bases.json'));
 const slug='upgrade-test';
 const read=(dir,path)=>readFileSync(join(dir,path));
 const config='server/src/target.ts';
@@ -60,31 +61,70 @@ async function install(call,base){
   assert.equal((await call({...identity,mode:'install-private'})).status,201);
   return identity;
 }
-const fixture=process.env.MP_UPGRADE_ZIPS;
+// Exercise the real prior adapter with the original owner's existing SQLite rows.
+async function replayChain({inputs,bases,patch,live,stage,db,copy,grant,id,pieces,next}){
+  const bridge=bases.at(-1),first=stage+'-first',second=stage+'-second';
+  const prior=makePatch(join(inputs,bridge.revision),bases.slice(0,-1));
+  upgrade('prepare',prior,sha(prior),slug,live,first);
+  const middle=join(first,'candidate'),end=stage+'-mounted';
+  const mid=await host(middle,db);
+  const auth={...grant,version:bridge.revision,build:bridge.tag,mode:'status'};
+  const before=(await mid(auth)).data;
+  assert.equal((await checkCopy('prepare',patch,sha(patch),slug,middle,copy,before)).files,1);
+  upgrade('prepare',patch,sha(patch),slug,middle,second);
+  cpSync(join(second,'candidate'),end,{recursive:true});
+  const plan=upgrade('applied',patch,sha(patch),slug,end,second);
+  const final=await host(end,db);
+  const status=await final({op:'installation',version:next.revision});
+  assert.deepEqual(status.data.upgrades,[grant.version,bridge.revision]);
+  const current={...auth,version:next.revision,build:next.tag};
+  const after=(await final(current)).data;
+  const reopened=await host(end,db);
+  const receipt=(await reopened(current)).data;
+  assert(compareReceipts(plan,before,after,receipt).privateSnapshotMatched);
+  assert.equal((await checkCopy('applied',patch,sha(patch),slug,end,copy,receipt)).files,1);
+  const file=await reopened({...current,mode:'rpc',request:{op:'get',id,index:0,count:2}});
+  assert.deepEqual(file.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
+  cpSync(join(second,'previous'),end,{recursive:true});
+  upgrade('restored',patch,sha(patch),slug,end,second);
+  const restored=await host(end,db);
+  assert.equal((await restored(auth)).data.digest,before.digest);
+}
+const fixture=process.env.MP_RELEASE_REPLAY||process.env.MP_UPGRADE_ZIPS;
 test('MP-096 compatible files only, no blank upgrade, same ledger, project, media and rollback',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'mp-patch-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const kit=join(dir,'hatch');
-  const tool=join(dir,'Upgrade.mjs');
-  await build({entryPoints:['tools/upgrade.mjs'],bundle:true,format:'esm',platform:'node',target:'node22',outfile:tool});
-  const next=await buildHost(kit);
-  const patch=makePatch(kit,bases);
+  const inputs=process.env.MP_RELEASE_REPLAY||join(dir,'inputs');
+  const kit=join(inputs,'hatch');
+  const tool=join(inputs,'Upgrade.mjs');
+  if(!process.env.MP_RELEASE_REPLAY){
+    await buildHost(kit);
+    if(fixture)await prepareUpgrade(inputs,fixture);
+    else await build({entryPoints:['tools/upgrade.mjs'],bundle:true,format:'esm',platform:'node',target:'node22',outfile:tool});
+  }
+  const next=JSON.parse(read(kit,'binding.json'));
+  const patch=fixture?read(inputs,'patch.gz'):null;
+  const bases=fixture?JSON.parse(gunzipSync(patch)).bases:[{...next,revision:'0.0.1'}];
+  if(fixture){
+    assert.deepEqual(patch,makePatch(kit,bases));
+    assert(patch.length<1000000);
+  }
   const bad=structuredClone(bases[0]);
   bad.files.at(-1).bytes++;
   bad.tag='mp-'+sha(JSON.stringify({source:bad.source,files:bad.files}));
   assert.throws(()=>makePatch(kit,[bad]),/Schema/);
   assert.throws(()=>makePatch(kit,[next]));
-  assert(patch.length<1000000);
-  t.diagnostic('upgrade bytes '+patch.length+', fixture '+(fixture?'release ZIPs':'synthetic'));
+  assert.throws(()=>makePatch(kit,[bases[0],bases[0]]),/Duplicate build/);
+  t.diagnostic(fixture?'verified release ZIPs, upgrade bytes '+patch.length:'synthetic, offline only');
   for(const base of bases){
     const live=join(dir,base.revision),stage=live+'-stage';
-    const zip=name=>execFileSync('unzip',['-p',join(fixture,'MusePot-v'+base.revision+'.zip'),'hatch/'+name],{maxBuffer:4000000});
     // The portable suite synthesizes a previous build. Release replay additionally
     // exercises the original compiled adapters and workbenches, pinned by SHA.
     const original=structuredClone(base);
-    if(fixture) assert.deepEqual(JSON.parse(zip('binding.json')),base);
+    const archive=join(inputs,base.revision);
+    if(fixture) assert.deepEqual(JSON.parse(read(archive,'binding.json')),base);
     for(const f of original.files){
-      let bytes=fixture?zip(f.path):read(kit,f.path);
+      let bytes=fixture?read(archive,f.path):read(kit,f.path);
       if(fixture)assert.equal(sha(bytes),f.sha256);
       else {
         if(f.path==='server/src/adapter.ts')bytes=Buffer.from(bytes.toString().replaceAll(next.revision,base.revision));
@@ -94,6 +134,11 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     }
     if(!fixture)original.tag='mp-'+sha(JSON.stringify({source:original.source,files:original.files}));
     const bytes=fixture?patch:makePatch(kit,[original]);
+    const prompt=upgradePrompt('MusePot v'+next.revision+' · test\n',bytes,readFileSync(tool));
+    assert(prompt.includes('仅适用于原版私人安装 '+bases.map(b=>'v'+b.revision).join('、')+'\n'));
+    for(const [suffix,content] of [['.json.gz',bytes],['.mjs',readFileSync(tool)]])
+      assert(prompt.includes('/v'+next.revision+'/MusePot-v'+next.revision+'-Upgrade'+suffix+'\n'+
+        content.length+' 字节，SHA-256 '+sha(content)+'\n'));
     const apply=(mode,hash=sha(bytes),id=slug)=>upgrade(mode,bytes,hash,id,live,stage);
     const auto=base.revision==='1.0.26'?'':',privateOnOpen:true';
     write(live,config,'export const target={slug:"'+slug+'",build:"'+original.tag+'"'+auto+'};\n');
@@ -153,6 +198,10 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
       db.exec('ROLLBACK TO pending; RELEASE pending');
     }
     const n=db.prepare('SELECT total_changes() n').get().n;
+    if(fixture&&base!==bases.at(-1)){
+      await replayChain({inputs,bases,patch,live,stage,db,copy,grant,id,pieces,next});
+      t.diagnostic(base.revision+' → '+bases.at(-1).revision+' → '+next.revision+' chain OK');
+    }
     const updated={...grant,version:next.revision,build:next.tag};
     assert.equal((await upgraded(status,'foreign')).status,403);
     assert.equal((await upgraded({...grant,mode:'status'})).status,403);

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.29</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.30</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -33,7 +33,14 @@ Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://git
 
 **[继续创作](screenshots/desktop/home.png)**　首页横幅只显示最后打开的项目。手机显示最新一张画面，平板和电脑按可用宽度拼图。点横幅回到上次编辑的位置。
 
-**已有工作台？** 在「关于」点「检查更新」。「前台每日检查」默认关闭。开启后设置保存在私人空间，只在工作台可见时检查。连接失败可点「查看 GitHub 正式版」。老版本没有入口时，请 Muse 先只读核对[原空间升级条件](UPGRADE.md)。原项目请留在原空间，勿重装。
+**已有工作台？** 在原 Muse 私聊发送下面两行即可，不用填写版本号。Muse 会先核对[原空间升级条件](UPGRADE.md)，等你确认后再备份和升级。原项目留在原空间，勿重装。
+
+```text
+https://github.com/Chora666/musepot
+帮我升级到最新正式版
+```
+
+也可以在「关于」点「检查更新」。「前台每日检查」默认关闭。开启后设置保存在私人空间，只在工作台可见时检查。连接失败可点「查看 GitHub 正式版」。
 
 点左栏底部的[关于](screenshots/desktop/about.png)查看版本、作者、MIT 许可和 GitHub 仓库。侧栏收起时点 ⓘ，手机从[工作台页尾](screenshots/mobile/about.png)进入。私人工作台的[「关于」](docs/installation/about-390.png)里还可以查看安装详情和读取记录。
 

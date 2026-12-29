@@ -89,7 +89,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
   const dir=mkdtempSync(join(tmpdir(),'mp-first-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const kit=join(dir,'hatch'),host=join(dir,'mounted'),client=join(host,'client/src');
-  const {tag}=await buildHost(kit);
+  const {tag,revision}=await buildHost(kit);
   cpSync(kit,host,{recursive:true});
   configurePrivate(host,kit,'offline');
   const server=join(host,'server/src');
@@ -98,7 +98,9 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
   const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
   const lookups=[];
-  let available='v1.0.30',offline=false,invalid=false,hold;
+  const [major,minor,patch]=revision.split('.');
+  const newer=offset=>'v'+[major,minor,Number(patch)+offset].join('.');
+  let available=newer(1),offline=false,invalid=false,hold;
   const refresh=async(ctx,key,opts)=>{
     assert.equal(key,'musepot-release');
     assert.equal(opts.timeoutMs,10000);
@@ -134,7 +136,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     const p=await browser.newPage({locale:'zh-CN',viewport:{width,height:844}});
     p.setDefaultTimeout(9000);
     lookups.length=0;
-    available='v1.0.30';
+    available=newer(1);
     const writes=[],errors=[],external=[];
     await p.addInitScript(()=>{
       Object.defineProperty(navigator,'locks',{get(){throw Error('locks unavailable');}});
@@ -228,7 +230,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await about.click();
     const daily=p.getByRole('checkbox',{name:'前台每日检查'});
     await daily.click();
-    await p.getByText('发现新版本 v1.0.30',{exact:true}).waitFor();
+    await p.getByText('发现新版本 '+newer(1),{exact:true}).waitFor();
     assert.equal(lookups.length,1);
     const [url,opts]=lookups[0];
     assert.equal(url,'https://api.github.com/repos/Chora666/musepot/releases/latest');
@@ -242,7 +244,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await p.reload();
     await fullHeight();
     await about.click();
-    await p.getByText('发现新版本 v1.0.30',{exact:true}).waitFor();
+    await p.getByText('发现新版本 '+newer(1),{exact:true}).waitFor();
     assert.equal(await daily.isChecked(),true);
     assert.equal(lookups.length,1);
     const due=()=>{
@@ -252,11 +254,11 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       db.prepare('UPDATE mp_installation SET service_receipt=?').run(JSON.stringify(pref));
     };
     due();
-    available='v1.0.31';
+    available=newer(2);
     await p.reload();
     await fullHeight();
     await about.click();
-    await p.getByText('发现新版本 v1.0.31',{exact:true}).waitFor();
+    await p.getByText('发现新版本 '+newer(2),{exact:true}).waitFor();
     assert.equal(lookups.length,2);
     await daily.click();
     await p.locator('.mp-updates input:enabled:not(:checked)').waitFor();
@@ -271,13 +273,13 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await p.getByText(/未能核实最新版本/).waitFor();
     assert.equal(await p.getByRole('link',{name:'查看 GitHub 正式版'}).getAttribute('href'),'https://github.com/Chora666/musepot/releases/latest');
     offline=false;
-    available='v1.0.29';
+    available='v'+revision;
     await button('检查更新').click();
     await p.getByText('已是最新正式版',{exact:true}).waitFor();
     invalid=true;
     await button('检查更新').click();
     await p.getByText(/未能核实最新版本/).waitFor();
-    assert.equal(JSON.parse(row().service_receipt).latest,'1.0.29');
+    assert.equal(JSON.parse(row().service_receipt).latest,revision);
     invalid=false;
     const run=async(mode,extra={})=>JSON.parse((await rpc({payload:JSON.stringify({...auth,mode,...extra})})).result);
     assert.equal((await run('updates-check',{url:'wrong'})).status,403);
@@ -341,7 +343,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.29'};
+  const read={op:'installation',version:'1.0.30'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

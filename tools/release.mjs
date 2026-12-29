@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { buildHost } from './space-host.mjs';
 import { writePrivateKit } from './private-kit.mjs';
+import { prepareUpgrade, upgradePrompt } from './upgrade-history.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,18 +32,17 @@ const zip = join(out, name + '.zip');
 const bundle = join(out, name + '.md');
 // The tagged source and its compiled host ship together. Never include the acceptance overlay.
 const upgrades = [];
-const bases=JSON.parse(readFileSync(join(root,'tools/upgrade-bases.json'),'utf8'));
 const temp = mkdtempSync(join(tmpdir(), 'mp-release-'));
 try {
   await buildHost(join(temp, 'hatch'));
-  // This companion is never installed or run on a first install.
-  const {makePatch}=await import('./upgrade.mjs');
-  const patch=makePatch(join(temp,'hatch'),bases);
+  // Replay these exact bytes before emitting any release artifacts.
+  await prepareUpgrade(temp,resolve(process.env.MP_UPGRADE_ZIPS??join(root,'..')));
+  execFileSync(process.execPath,['--test','tests/upgrade.test.mjs'],{
+    cwd:root,stdio:'inherit',env:{...process.env,MP_RELEASE_REPLAY:temp}
+  });
   upgrades.push(name+'-Upgrade.json.gz',name+'-Upgrade.mjs');
-  writeFileSync(join(out,upgrades[0]),patch);
-  const {build}=await import('esbuild');
-  await build({entryPoints:[join(root,'tools/upgrade.mjs')],bundle:true,format:'esm',platform:'node',
-    target:'node22',outfile:join(out,upgrades[1])});
+  copyFileSync(join(temp,'patch.gz'),join(out,upgrades[0]));
+  copyFileSync(join(temp,'Upgrade.mjs'),join(out,upgrades[1]));
   copyFileSync(join(root, 'node_modules/zod/LICENSE'), join(temp, 'hatch/LICENSE-zod'));
   git('archive', '--format=zip', '-o', zip, tag);
   execFileSync('zip', ['-q', '-X', '-r', zip, 'hatch'], { cwd:temp });
@@ -76,13 +76,7 @@ const published = [name+'-Install-Prompt.txt',name+'-Private-Install-Guide.md',n
 writeFileSync(join(out,published[0]), source+'首次安装请优先下载完整包 '+download+name+'.zip\n'+
   '如已安装请停止，改用同版升级提示词。\n\n'+readFileSync(join(out,install),'utf8'));
 copyFileSync(join(out,guide),join(out,published[1]));
-const files = upgrades.map(file => {
-  const bytes = readFileSync(join(out,file));
-  return download+file+'\n'+bytes.length+' 字节，SHA-256 '+createHash('sha256').update(bytes).digest('hex');
-});
-writeFileSync(join(out,published[2]), source+'仅适用于原版私人安装 '+bases.map(b=>'v'+b.revision).join('、')+
-  '\n升级指南 '+repo+'/blob/'+tag+'/UPGRADE.md\n'+files.join('\n')+'\n\n'+
-  readFileSync(join(root,'docs/private-upgrade.txt'),'utf8'));
+writeFileSync(join(out,published[2]),upgradePrompt(source,readFileSync(join(out,upgrades[0])),readFileSync(join(out,upgrades[1]))));
 const checksums = [name+'.zip',name+'.md',backend,prompt,...privateKit,...upgrades,...published].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';
 writeFileSync(join(out,name+'-SHA256.txt'),checksums);
 console.log(checksums);
