@@ -24,6 +24,7 @@ A request to install this repository means a fresh private workspace. Resolve th
 - 普通仓库链接走 [最新正式 Release](https://github.com/Chora666/musepot/releases/latest)。可读取 [公开版本信息](https://api.github.com/repos/Chora666/musepot/releases/latest) 的 `tag_name` 和 `assets`。只选本仓库已发布、非预发布的 `vX.Y.Z`。用户明确指定版本时只查该版本。固定标签后按同条 Release 的资产链接下载 `MusePot-vX.Y.Z.zip`，无需用户上传或再次粘贴长提示词。
 - 以该版发布说明或 GitHub 资产元数据中的字节数和 SHA-256 核对整包，记录标签对应提交号。使用同版 `-Install-Prompt.txt` 和 `-Private-Install-Guide.md` 作为补充说明。其中的“本次附件”指已经核实的同一份发行包。若用户已给完整包或全部分卷，直接按同版摘要核对，不重复下载。分卷按同版提示词核对各卷和内部单个 `.part`，按编号拼接后再验整包。
 - 只使用正式安装资产。GitHub 自动生成的 Source code、分支源码、单文件稿和后台验证包都不能替代完整包。没有可验证的完整包时，说明缺项并请用户提供[同版附件](docs/private-install.md)。不换源、不混版。
+- 调用构建器前先取得并核对完整包，把同一个 ZIP 交给构建器。宿主无法传文件时，写明该版资产地址 `https://github.com/Chora666/musepot/releases/download/vX.Y.Z/MusePot-vX.Y.Z.zip`、字节数和 SHA-256，要求解压前复核。构建器不得自行从仓库、标签页或 Source code 链接取源码。让构建器回报实际文件名、字节数和 SHA-256，任一不符即停下，不导入、不构建。
 
 ### 2　先核对，再动空间
 

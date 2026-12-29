@@ -28,6 +28,8 @@ test('首页只需复制仓库地址和安装请求，入口指向正式 Release
   }
   for (const term of ['MusePot-vX.Y.Z.zip', 'SHA-256', '最多构建一次', '安装并进入私人工作台'])
     assert.ok(guide.includes(term), term);
+  for (const path of ['INSTALL.md', 'docs/private-install.txt'])
+    assert.match(read(path), /构建器不得自行从仓库、标签页或 Source code 链接取源码/, path);
 });
 
 test('私人安装分卷按字节重组，提示词锁定同包并保留本人操作范围', async t => {
