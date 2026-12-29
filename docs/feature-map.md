@@ -1,5 +1,7 @@
 # MusePot 功能与实现对照表
 
+MP-084、090（I1、F1）中英文仓库首页用《晚班列车》示例展示剧本、参考图、视频节点和剪辑顺序。封面中的安装用语与下方可复制的消息一致。双主题原图由 [render-covers.mjs](../tools/render-covers.mjs) 生成，见[示例说明](simulation.md)。不改变工作台内的项目封面。
+
 MP-084（I1、L1）首次私人安装从仓库首页进入 [INSTALL.md](../INSTALL.md)。Muse 根据用户的安装请求锁定一个已发布版本，核对完整发行包后按 Hatch 流程构建。已有空间、中断恢复、平台交付分别处理。附件仅在用户已提供或直链不可用时使用。所有者确认与服务端写入规则不变。
 
 MP-095、040、052（L2、F6、P6）。私人画布视频输出在分片中断后保留播放器和已验证的前缀。原修订、文件身份和摘要复核通过后自动补缺片，播放器需要重建时恢复原位置和暂停意图。见 prototype/space/bridge.ts、prototype/src/CanvasVideo.tsx、Takes.tsx、tests/private-resilience.test.mjs。

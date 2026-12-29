@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-zh-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-zh-light.png" />
-  <img width="100%" alt="MusePot · 雨夜站台和旧车票连向镜头 04，小雨抬头。" src="docs/covers/musepot-cover-zh-light.png" />
+  <img width="100%" alt="MusePot · 在无限画布上把剧本拍成短片。剧本与雨夜站台参考图连向 AI 视频节点，下方是六个镜头的剪辑顺序。把链接和「帮我安装这个项目」发给 Muse。" src="docs/covers/musepot-cover-zh-light.png" />
 </picture>
 
 <p align="center">

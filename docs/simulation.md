@@ -43,7 +43,7 @@ HANDOFF「隔离验收用例」T1–T16 使用另一组从空库手工建立的�
 
 维护者先在根目录安装依赖和浏览器，再在 `prototype/` 执行 `npm run build`、`node --import tsx tests/reference.mjs`。随后用 `REFERENCE=1 node tests/run-all.mjs walkthrough lifecycle long-video chat i18n` 更新 W8、启动、上游变化、长视频、侧栏两期与英文图。截图脚本会覆盖仓库基准，仅供维护者使用。接收方的实测图另存私有证据，不覆盖基准。
 
-仓库介绍图在 `docs/covers/`，与项目内封面、验收截图分开。维护者可在根目录运行 `node tools/render-covers.mjs`，用本地剧照、像素标识和图标排版中英文双主题 PNG（2560×1280，每张小于 1 MB）。
+仓库介绍图在 `docs/covers/`，与项目内封面、验收截图分开。维护者可在根目录运行 `node tools/render-covers.mjs`，用本地剧照、像素标识和图标排版中英文双主题 PNG（2560×1280，每张小于 1 MB）。剧本和站台参考图连向接电话的视频节点，下方按原顺序排列六个镜头。核对中英文首页的安装短句与封面一致，明暗模式切换后仍显示同一组素材。
 
 | 截图 | 起点 | 操作与状态 |
 |---|---|---|

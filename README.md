@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-en-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-en-light.png" />
-  <img width="100%" alt="MusePot · A rainy platform and a train ticket feed into shot 04. Xiaoyu looks up." src="docs/covers/musepot-cover-en-light.png" />
+  <img width="100%" alt="MusePot · From script to screen. A script and an AI image of a rainy platform feed a video node above a six-shot timeline. Send Muse the link and “Help me install this project”." src="docs/covers/musepot-cover-en-light.png" />
 </picture>
 
 <p align="center">
