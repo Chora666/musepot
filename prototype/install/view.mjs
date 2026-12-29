@@ -24,6 +24,7 @@ $('button').textContent=t('重新连接','Reconnect');
 $('#task').textContent=t('正在读取安装进度…','Checking installation status…');
 
 let last,timer,request;
+let failures=0;
 function identity(data){
  const box=$('#identity');
  box.hidden=!data.build;
@@ -211,13 +212,31 @@ function addWorkspace(data){
      trial.enter(hash,t('私人工作台 · 平台未验收','Private · Not platform verified'),t('返回安装页','Back to setup'),true);
      dispose();
    });
-   button(t('查看私人安装回执','View private receipt'),async()=>{
-     const state=await trial.call(hash,'status',true);
-     if(!ownerBox.contains(box)||state?.state!=='private'||state.build!==data.build||
-        state.ledgerHash!==hash||state.entryReady!==false)throw Error();
-     box.append(document.createElement('br'),t('项目 ','Projects ')+state.projects+t(' · 画布 ',' · Canvases ')+state.canvases);
-     addCopy(state,t('复制私人回执','Copy private receipt'),box);
-   }).className='record';
+   const caption=t('查看私人安装回执','View private receipt');
+   const view=button(caption,async()=>{
+     // Suspend progress polling while the explicit read computes the workspace digest.
+     clearTimeout(timer);
+     timer=undefined;
+     request.abort();
+     const controller=request=new AbortController();
+     view.textContent=t('正在读取私人回执…','Reading private receipt…');
+     try{
+       const state=await trial.call(hash,'status',true,controller.signal);
+       controller.signal.throwIfAborted();
+       if(!ownerBox.contains(box)||state?.state!=='private'||state.build!==data.build||state.version!==data.version||
+          state.ledgerHash!==hash||state.entryReady!==false||!/^[a-f0-9]{64}$/.test(state.readId)||
+          !/^[a-f0-9]{64}$/.test(state.digest)||![state.seq,state.projects,state.canvases].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error();
+       box.append(document.createElement('br'),t('项目 ','Projects ')+state.projects+t(' · 画布 ',' · Canvases ')+state.canvases);
+       addCopy(state,t('复制私人回执','Copy private receipt'),box);
+     }catch(error){
+       view.disabled=false;
+       if(request===controller&&!document.hidden)paused(error);
+     }finally{
+       view.textContent=caption;
+       schedule(controller);
+     }
+   });
+   view.className='record';
    return;
  }
  async function status(){
@@ -461,13 +480,15 @@ function render(data){
 async function refresh(){
  if(installing){if(document.hidden)request?.abort();return;}
  clearTimeout(timer);
+ timer=undefined;
  request?.abort();
  if(document.hidden)return;
  const controller=request=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),8000);
+ const recovering=!!root.host&&!$('#error').hidden;
+ const timeout=setTimeout(()=>controller.abort(),recovering?31000:8000);
  try{
    const signal=controller.signal;
-   const data=await Promise.race([read(signal),new Promise((_,fail)=>
+   const data=await Promise.race([read(signal,recovering),new Promise((_,fail)=>
      signal.addEventListener('abort',()=>fail(signal.reason),{once:true}))]);
    if(request!==controller||document.hidden)return;
    signal.throwIfAborted();
@@ -516,20 +537,40 @@ async function refresh(){
      }
      dispose();
    }else if(root.host)container.hidden=false;
- }catch{
-   if(request!==controller||document.hidden)return;
-   if(root.host)container.hidden=false;
-   hideOwner();
-   $('main').classList.remove('busy');
-   $('#task').textContent=last?t('上次同步的进度','Last synced progress'):t('尚未收到安装进度','No installation updates yet');
-   $('#heading').textContent=t('进度同步中断','Progress updates paused');
-   $('#notice').hidden=true;
-   $('#identity').hidden=true;
-   $('#error').hidden=false;
+ }catch(error){
+   if(request===controller&&!document.hidden)paused(error);
  }finally{
    clearTimeout(timeout);
-   if(request===controller&&!document.hidden)timer=setTimeout(refresh,$('#error').hidden&&last?.current!==-1?4000:10000);
+   schedule(controller);
  }
+}
+function paused(error){
+ if(root.host)container.hidden=false;
+ if(root.host){
+   const status=Number(error?.status);
+   const reason=Number.isInteger(status)&&status>=400&&status<=599?String(status):
+     request?.signal.aborted||error?.name==='TimeoutError'?t('超时','Timeout'):t('未确认','Unconfirmed');
+   failures++;
+   $('#error span').textContent=t('第 '+failures+' 次读取失败（'+reason+'），将自动重连。','Read '+failures+' failed ('+reason+'). Reconnecting automatically.');
+ }
+ hideOwner();
+ if(last?.privateInstalled)$('section').hidden=true;
+ $('main').classList.remove('busy');
+ $('#task').textContent=last?t('上次同步的进度','Last synced progress'):t('尚未收到安装进度','No installation updates yet');
+ $('#heading').textContent=t('进度同步中断','Progress updates paused');
+ if(last?.privateInstalled)$('#heading').textContent=t('正在重连私人工作台','Reconnecting to your workspace');
+ $('#notice').hidden=true;
+ $('#identity').hidden=true;
+ $('#error').hidden=false;
+}
+function schedule(controller){
+ if(request!==controller||document.hidden)return;
+ if($('#error').hidden)failures=0;
+ timer=setTimeout(refresh,!$('#error').hidden||last?.current===-1?10000:last?.privateInstalled?45000:4000);
+}
+function wake(){
+ // Ignore simultaneous focus/pageshow/online events during a read or receipt.
+ if(timer!==undefined&&!document.hidden&&!installing&&!$('#error').hidden)refresh();
 }
 function dispose(){
  clearTimeout(reveal);
@@ -538,10 +579,12 @@ function dispose(){
  request=null;
  pending?.abort();
  document.removeEventListener('visibilitychange',refresh);
+ for(const event of ['online','pageshow','focus'])window.removeEventListener(event,wake);
  $('button').onclick=null;
 }
 $('button').onclick=refresh;
 document.addEventListener('visibilitychange',refresh);
+if(root.host)for(const event of ['online','pageshow','focus'])window.addEventListener(event,wake);
 refresh();
 return dispose;
 }

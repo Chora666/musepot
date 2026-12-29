@@ -83,20 +83,64 @@ test('installation reads propagate the same cancellation through the single safe
   const caller=new AbortController();
   const signals=[];
   const invoke=async ({payload},signal)=>{
-    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.25'});
+    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.26'});
     signals.push(signal);
     if(signals.length===1)throw Error('offline');
     return new Promise((_,fail)=>signal.addEventListener('abort',()=>fail(signal.reason),{once:true}));
   };
-  const pending=readInstallation(invoke,'1.0.25',caller.signal);
+  const pending=readInstallation(invoke,'1.0.26',caller.signal);
   await new Promise(setImmediate);
   caller.abort();
   await assert.rejects(pending,{name:'AbortError'});
-  await assert.rejects(readInstallation(invoke,'1.0.25',caller.signal),{name:'AbortError'});
-  assert.deepEqual(signals,[caller.signal,caller.signal]);
+  await assert.rejects(readInstallation(invoke,'1.0.26',caller.signal),{name:'AbortError'});
+  assert.equal(signals.length,2);
+  assert.notEqual(signals[0],signals[1]);
+  assert.ok(signals.every(signal=>signal.aborted&&signal.reason===caller.signal.reason));
 });
 
-function privateVideo(intercept,count=12){
+test('only installation and private status get one fresh read deadline, with no late reply replay',async t=>{
+  const timers=[];
+  t.mock.method(globalThis,'setTimeout',(fire,ms)=>{timers.push(ms);queueMicrotask(fire);});
+  for(const receipt of [undefined,{build:'mp-'+'1'.repeat(64),hash:'2'.repeat(64)}]){
+    const late=Promise.withResolvers(),signals=[];
+    const read=async({payload},signal)=>{
+      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.26',...receipt}:
+        {op:'installation',version:'1.0.26'});
+      signals.push(signal);
+      return late.promise;
+    };
+    await assert.rejects(readInstallation(read,'1.0.26',new AbortController().signal,receipt),{name:'TimeoutError'});
+    assert.deepEqual(timers.splice(0),receipt?[8000,16000]:[3000,5000]);
+    assert.equal(signals.length,2);
+    assert.ok(signals.every(s=>s.aborted));
+    late.resolve(answer(1));
+  }
+});
+
+test('installation and receipt recovery distinguish transient errors from denials and valid empty setup',async()=>{
+  for(const sdk of [true,false])for(const status of [403,409,429,500,502,503,504]){
+    let count=0;
+    const read=async()=>{
+      if(++count===2)return answer(2);
+      if(sdk)throw Object.assign(Error(),{status:String(status)});
+      return answer(1,status);
+    };
+    const pending=readInstallation(read,'1.0.26',new AbortController().signal);
+    if(status>=500)assert.deepEqual(await pending,answer(2));
+    else if(sdk)await assert.rejects(pending);
+    else assert.deepEqual(await pending,answer(1,status));
+    assert.equal(count,status>=500?2:1);
+  }
+  for(const result of ['{"status":503,"data":{"phase":"awaitingSync"}}','{']){
+    let calls=0;
+    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.26',new AbortController().signal);
+    if(result==='{')await assert.rejects(pending,SyntaxError);
+    else assert.deepEqual(await pending,{result});
+    assert.equal(calls,1);
+  }
+});
+
+function privateVideo(intercept,count=12,bulk=false,maxGroup){
   const calls=[],url='/api/files/sample';
   const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
   const bytes=Buffer.alloc(count*131072-23);
@@ -104,7 +148,7 @@ function privateVideo(intercept,count=12){
     const part=bytes.subarray(index*131072,(index+1)*131072).fill(index);
     return {id:'sample',index,sha:sha(part),base64:part.toString('base64')};
   });
-  const file={id:'sample',group:4,size:bytes.length,mime:'video/mp4',sha:sha(bytes)};
+  const file={id:'sample',group:4,bulk,maxGroup,size:bytes.length,mime:'video/mp4',sha:sha(bytes)};
   const request=createTransport(async ({payload},signal)=>{
     const q=JSON.parse(payload);
     calls.push(q);
@@ -114,8 +158,119 @@ function privateVideo(intercept,count=12){
     if(q.path?.startsWith(url))return {result:JSON.stringify({status:200,revision:1,file})};
     return answer(1);
   },()=>assert.fail(),true);
-  return {calls,url,bytes,request};
+  return {calls,url,bytes,request,file};
 }
+
+test('a timed-out file lookup checks the original revision before a longer automatic read',async t=>{
+  const timers=[];
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    const timer=new AbortController();
+    timers.push({timer,ms});
+    return timer.signal;
+  });
+  for(const status of [200,403,409,201]){
+    timers.length=0;
+    let first=true;
+    const {request,calls,url,bytes}=privateVideo(q=>{
+      if(q.path==='/api/status')return status===201?answer(9):answer(1,status);
+      if(q.path===url&&first){
+        first=false;
+        const {timer}=timers.at(-1);
+        queueMicrotask(()=>timer.abort(new DOMException('late','TimeoutError')));
+        return new Promise(()=>{});
+      }
+    },1);
+    await request('/api/t/projects');
+    if(status===200){
+      assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
+      assert.deepEqual(timers.map(t=>t.ms),[30000,30000,5000,60000,60000]);
+    }else{
+      await assert.rejects(request(url),{name:'ConnectionInterrupted'});
+      assert.equal(calls.filter(q=>q.path===url).length,1);
+      assert(!calls.some(q=>q.op==='get'));
+    }
+    assert.equal(calls.filter(q=>q.path==='/api/status').length,1);
+  }
+});
+
+test('preview gets only consecutive verified bytes and cannot mutate or replay the original',async()=>{
+  const gate=Promise.withResolvers(),seen=[];
+  const {request,url,bytes}=privateVideo(async q=>{
+    if(q.op==='get'&&q.index===0)await gate.promise;
+    if(q.op==='get'&&q.index===8)setImmediate(()=>gate.resolve());
+  },25,true,8);
+  const original=await request(url,{onPreview:(chunk,offset)=>{
+    seen.push([offset,chunk[0]]);
+    chunk.fill(99);
+  }});
+  assert.deepEqual(Buffer.from(await original.arrayBuffer()),bytes);
+  assert.deepEqual(seen,Array.from({length:25},(_,i)=>[i*131072,i]));
+  await request(url,{onPreview:()=>assert.fail()});
+  const corrupt=privateVideo(q=>q.op==='get'&&q.index===0?
+    {result:JSON.stringify({status:200,data:Array(8).fill({id:'sample',index:0,base64:'AQ==',sha:'bad'})})}:undefined,25,true,8);
+  await assert.rejects(corrupt.request(url,{onPreview:()=>assert.fail()}),/Invalid file chunk/);
+  const mismatch=privateVideo(()=>{},25,true,8);
+  mismatch.file.sha='0'.repeat(64);
+  let delivered=0;
+  await assert.rejects(mismatch.request(url,{onPreview:chunk=>{delivered+=chunk.length;}}),/Invalid file digest/);
+  assert.equal(delivered,bytes.length);
+});
+
+test('batched cold video reports verified progress, keeps groups at four on steady links and never writes',async t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const {request,calls,url,bytes}=privateVideo(q=>{if(q.op==='get')now+=3500;},65,true);
+  const updates=[];
+  const raw=await (await request(url,{onProgress:(n,total)=>updates.push([n,total])})).arrayBuffer();
+  assert.deepEqual(Buffer.from(raw),bytes);
+  assert(updates.length>2);
+  assert(updates.every(([n,total],i)=>total===bytes.length&&n<total&&n>(updates[i-1]?.[0]??0)));
+  const gets=calls.filter(q=>q.op==='get');
+  assert.equal(gets.length,17);
+  assert.equal(gets.reduce((n,q)=>n+q.count,0),65);
+  assert(calls.every(q=>q.method==='GET'||q.op==='get'));
+  assert.equal((await request(url)).status,200);
+  assert.equal(calls.filter(q=>q.op==='get').length,17);
+});
+
+test('eight-part preview requires the explicit private bulk capability and verifies all 65 parts',async()=>{
+  for(const [bulk,maxGroup,expected] of [[true,8,9],[true,16,17],[false,8,undefined]]){
+    const {request,calls,url,bytes}=privateVideo(()=>{},65,bulk,maxGroup);
+    const updates=[];
+    assert.deepEqual(Buffer.from(await (await request(url,{onProgress:n=>updates.push(n)})).arrayBuffer()),bytes);
+    const reads=calls.filter(q=>q.op==='get');
+    if(expected)assert.equal(reads.length,expected);
+    assert(reads.every(q=>q.count<=(expected===9?8:4)));
+    assert.deepEqual(reads.flatMap(q=>Array.from({length:q.count},(_,i)=>q.index+i)).sort((a,b)=>a-b),
+      Array.from({length:65},(_,i)=>i));
+    assert.equal(updates.length,reads.length-1);
+    assert(calls.every(q=>q.method==='GET'||q.op==='get'));
+  }
+});
+
+test('oversized private replies split only the failed range and keep later groups small',async()=>{
+  for(const failure of [413,503,'thrown']){
+    const {request,calls,url,bytes}=privateVideo(q=>{
+      if(q.op!=='get'||q.count<=4)return;
+      if(failure==='thrown')throw Object.assign(Error(),{status:413});
+      return answer(1,failure);
+    },49,true,8);
+    assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
+    const reads=calls.filter(q=>q.op==='get');
+    assert.equal(reads[0].count,8);
+    assert(reads.slice(3).every(q=>q.count<=4));
+    assert.deepEqual(reads.filter(q=>q.count<=4).flatMap(q=>Array.from({length:q.count},(_,i)=>q.index+i))
+      .sort((a,b)=>a-b),Array.from({length:49},(_,i)=>i));
+  }
+});
+
+test('wide preview never retries a denial or a corrupt success as smaller batches',async()=>{
+  for(const failure of [403,409,200]){
+    const {request,calls,url}=privateVideo(q=>q.op==='get'?answer(1,failure):undefined,8,true,8);
+    await assert.rejects(request(url));
+    assert.deepEqual(calls.filter(q=>q.op==='get').map(q=>q.count),[8]);
+  }
+});
 
 test('private home covers and the active preview survive navigation but still require permission',async()=>{
   const bytes=Buffer.from('cover'),sha=createHash('sha256').update(bytes).digest('hex');
@@ -200,6 +355,22 @@ test('private cold groups leave capacity for business reads, accelerate and back
   assert(peak<=3);
 });
 
+test('slow bulk groups halve in stages and regain four parts on a steady high-latency link',async t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const {request,calls,url,bytes}=privateVideo(q=>{
+    if(q.op==='get')now+=q.index<36?11000:6500;
+  },65,true,8);
+  assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
+  const gets=calls.filter(q=>q.op==='get');
+  assert.equal(gets[0].count,8);
+  assert(gets.some(q=>q.count===4));
+  assert(gets.some(q=>q.count===2));
+  assert(gets.some(q=>q.count===1&&q.index<50));
+  assert.equal(gets.at(-2).count,4);
+  assert(gets.length<=22,`65 parts used ${gets.length} calls`);
+});
+
 test('very slow private media narrows to a single lane without blocking the project list',async t=>{
   let now=0;
   t.mock.method(performance,'now',()=>now);
@@ -219,7 +390,106 @@ test('very slow private media narrows to a single lane without blocking the proj
   gate.resolve();
   assert.equal((await pending).status,200);
   assert.equal(peak,1);
-  assert(calls.filter(q=>q.op==='get').slice(-6).every(q=>q.count===1));
+  const gets=calls.filter(q=>q.op==='get');
+  assert(gets.some(q=>q.count===1));
+  assert(gets.at(-2).count>=2);
+});
+
+test('private chunk timeout checks status and serializes smaller reads without replaying received bytes',async t=>{
+  let now=0,active=0,peak=0,probed=false;
+  t.mock.method(performance,'now',()=>now);
+  const timers=[];
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    const timer=new AbortController();
+    timers.push({timer,ms});
+    return timer.signal;
+  });
+  const {request,calls,url,bytes}=privateVideo(async q=>{
+    if(q.path==='/api/status')probed=true;
+    if(q.op!=='get')return;
+    if(q.index===0&&!probed){
+      const {timer}=timers.at(-1);
+      queueMicrotask(()=>timer.abort(new DOMException('timeout','TimeoutError')));
+      return new Promise(()=>{});
+    }
+    if(!probed)return;
+    peak=Math.max(peak,++active);
+    await new Promise(setImmediate);
+    now+=6500;
+    active--;
+  },65,true,8);
+  assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
+  assert.equal(peak,1);
+  const reads=calls.filter(q=>q.op==='get');
+  assert.equal(timers.find(t=>t.timer.signal.aborted).ms,60000);
+  assert.equal(reads.shift().count,8);
+  assert(reads.filter(r=>r.index>=24).every(r=>r.count<=4));
+  assert.equal(reads.reduce((n,r)=>n+r.count,0),65);
+  assert.equal(calls.filter(q=>q.path==='/api/status').length,1);
+});
+
+test('active preview keeps the verified prefix after repeated lost groups, reauthorizes and never rewrites',async()=>{
+  let failed=0;
+  const prefix=Promise.withResolvers();
+  const {request,url,calls,bytes}=privateVideo(async q=>{
+    if(q.op==='get'&&q.index<=8&&q.index+q.count>8&&failed<4){
+      await prefix.promise;
+      failed++;
+      throw new DOMException('timeout','TimeoutError');
+    }
+  },33,true,8);
+  const offsets=[],progress=[];
+  const file=await request(url,{previewSignal:new AbortController().signal,onPreview:(_,offset)=>{
+    offsets.push(offset);
+    if(offset===7*131072)prefix.resolve();
+  },
+    onProgress:n=>progress.push(n)});
+  assert.equal(failed,4);
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+  assert.deepEqual(offsets,Array.from({length:33},(_,i)=>i*131072));
+  assert(progress.every((n,i)=>!i||n>=progress[i-1]));
+  assert.equal(calls.filter(q=>q.op==='get'&&q.index===0).length,1);
+  assert(calls.filter(q=>q.path===url).length>=2);
+  assert(calls.every(q=>q.method==='GET'||q.op==='get'));
+});
+
+test('preview recovery stops at changed file, changed revision, denial or closing the preview',async()=>{
+  for(const reason of ['digest','revision','denied','closed']){
+    let reads=0;
+    const prefix=Promise.withResolvers(),c=new AbortController();
+    const {request,url,file,calls}=privateVideo(async q=>{
+      if(q.path===url&&++reads>1)return {result:JSON.stringify({status:reason==='denied'?403:200,
+        revision:reason==='revision'?2:1,file:{...file,sha:reason==='digest'?'different':file.sha}})};
+      if(q.op==='get'&&q.index===8){
+        await prefix.promise;
+        if(reason==='closed')c.abort();
+        throw new TypeError('network');
+      }
+    },25,true,8);
+    await assert.rejects(request(url,{previewSignal:c.signal,onPreview:()=>prefix.resolve()}));
+    assert.equal(reads,reason==='closed'?1:2);
+    assert(calls.filter(q=>q.op==='get'&&q.index===8).length<=2);
+  }
+});
+
+test('only private part transfers get longer waits and a lost upload ack still requires begin',async t=>{
+  let ms,late=true;
+  t.mock.method(AbortSignal,'timeout',n=>{ms=n;return new AbortController().signal;});
+  const waits=[];
+  const {request,url}=privateVideo(q=>{waits.push([q.op,ms]);},1);
+  assert.equal((await request(url)).status,200);
+  assert.deepEqual(waits,[['request',30000],['get',60000]]);
+  const {file,messages,run}=await fixture(t,async(q,send)=>{
+    waits.push([q.op,ms]);
+    // The isolated business fixture has no private /api/status route.
+    const reply=q.path==='/api/status'?await run(get('/api/t/projects')):await send();
+    if(q.op==='put'&&late){late=false;throw new DOMException('timeout','TimeoutError');}
+    return reply;
+  },true);
+  assert.equal((await file(new Uint8Array(131073))).ok,true);
+  assert.deepEqual(messages.map(q=>q.op),['request','begin','put','request','begin','put','commit']);
+  assert.deepEqual(messages.filter(q=>q.op==='put').map(q=>q.index),[0,1]);
+  assert.deepEqual(waits.filter(([op])=>op==='begin'||op==='put').map(([,n])=>n),[30000,60000,30000,60000]);
 });
 
 test('private group failure cancels siblings, resumes verified ranges and merges forced preview reads',async()=>{
@@ -373,10 +643,20 @@ test('private wake checks only a visible, idle workspace, detaches on exit and n
   win.dispatchEvent(new Event('online'));
   await new Promise(setImmediate);
   assert.equal(states.at(-1),'ready');
+  const beforeLostEvent=calls.length;
+  win.dispatchEvent(new Event('offline'));
+  now+=15000;
+  tick();
+  assert.equal(calls.length,beforeLostEvent+1,'timer recovers even if the online event was lost');
+  win.dispatchEvent(new Event('pageshow'));
+  win.dispatchEvent(new Event('focus'));
+  await new Promise(setImmediate);
+  assert.equal(states.at(-1),'ready');
+  assert.equal(calls.length,beforeLostEvent+1,'coalesce pageshow and focus with the pending status read');
   stop();
   assert(cleared);
   now+=90000;win.dispatchEvent(new Event('focus'));
-  assert.deepEqual(calls,['/api/t/projects','/api/status','/api/takes/render','/api/status']);
+  assert.deepEqual(calls,['/api/t/projects','/api/status','/api/takes/render','/api/status','/api/status']);
 });
 
 test('read snapshots are bounded and omit identifiers, query values and unrecognized routes',async()=>{
@@ -392,14 +672,14 @@ test('read snapshots are bounded and omit identifiers, query values and unrecogn
   assert.equal(readSnapshot().length,32);
 });
 
-async function fixture(t,intercept){
+async function fixture(t,intercept,personal=false){
   const {run}=await setup(t,createTransport);
   const messages=[];
   const request=createTransport(async ({payload})=>{
     const q=JSON.parse(payload);
     messages.push(q);
     return {result:JSON.stringify(await intercept(q,()=>run(q)))};
-  },bytes=>Buffer.from(bytes).toString('base64'));
+  },bytes=>Buffer.from(bytes).toString('base64'),personal);
   await request('/api/t/projects');
   const post=async(path,body)=>request(path,{method:'POST',body:JSON.stringify(body)});
   const file=bytes=>request('/api/files?name=test.png',{method:'POST',body:bytes,headers:{'content-type':'image/png'}});

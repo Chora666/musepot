@@ -1,9 +1,10 @@
-import { request as fetch, inSpace } from './transport';
+import { request as fetch, inSpace, recordPreview } from './transport';
 import { t, tn } from './i18n';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { SaveReference } from './SaveReference';
-import { useMedia } from './Media';
-import { fileUrl } from './api';
+import { posterFrame, stopPreview, useInterruptedMedia, useMedia, useMediaProgress, useVideoPreview } from './Media';
+import { fileUrl, q, useQuery } from './api';
+import type { Take } from '../shared/model';
 import { isPhoneLike, saveFrom } from './download';
 import { toast } from './ui-store';
 import { Icon } from './ui';
@@ -30,7 +31,11 @@ export function useCanvasVideos() {
     if (previous?.state === 'ready') return previous.blob;
     if (previous?.state === 'loading') return previous.request.catch(() => undefined);
     const pending: Clip = { state: 'loading', progress: null, request: null as unknown as Promise<Blob> };
-    const request = fetch(fileUrl(id)).then(async response => {
+    const request = fetch(fileUrl(id), {onProgress:(bytes,total)=>{
+      if(cache.get(id)!==pending||total<=0)return;
+      pending.progress=Math.min(.99,bytes/total);
+      refresh(n=>n+1);
+    }}).then(async response => {
       if (!response.ok) throw new Error();
       const total = Number(response.headers.get('content-length') || 0);
       if (response.body && total > 0) {
@@ -103,17 +108,60 @@ function shouldIgnoreVideoClick(el: HTMLElement) {
   );
 }
 
-export function ClipPlayer({player, ...props}:ComponentPropsWithoutRef<'video'> & {player?:{readonly current: HTMLVideoElement | null}}) {
-  const source=useMedia(props.src), thumbnail=useMedia(props.poster);
+export function ClipPoster({src,videoId,progress,interrupted}:{
+  src?:string; videoId?:string; progress?:number|null; interrupted?:boolean;
+}){
+  const [decoded,setDecoded]=useState<string>();
+  const [broken,setBroken]=useState<string>();
+  const [blank,setBlank]=useState<string>();
+  const {skin}=useMusePotTheme();
+  // Only a reference actually submitted for this video can stand in for a blank
+  // poster. Don't follow current canvas wires or fetch the movie for a thumbnail.
+  const replace=!!src&&blank===src;
+  const {data,loading}=useQuery<Take[]>(replace&&videoId?q('takes'):null);
+  const matches=data?.filter(take=>take.status==='done'&&take.spec.video&&take.file===videoId&&!take.fileMissing);
+  const file=matches?.length===1?matches[0].spec.refs.find(r=>
+    !r.missing&&r.media==='image'&&r.file&&r.file!==videoId)?.file:undefined;
+  const fallback=useMedia(file?fileUrl(file):undefined);
+  const url=replace?fallback:src;
+  const failed=url==='data:,'||!!url&&broken===url||replace&&!file&&(!videoId||!loading);
+  const ready=!!url&&decoded===url&&!failed;
+  return <div className="clip-poster">
+    {url&&!failed&&<img className="generation-video" src={url} draggable={false} alt=""
+      style={{visibility:ready?'visible':'hidden'}} onLoad={e=>{
+        try{
+          if(posterFrame(e.currentTarget).blank){
+            if(replace)setBroken(url);
+            else setBlank(url);
+          }else setDecoded(url);
+        }catch{setBroken(url);}
+      }} onError={()=>setBroken(url)}/>}
+    {replace&&ready&&<span className="clip-reference">{t('参考图')}</span>}
+    {interrupted?<span className="clip-status" role="status">{t('正在恢复连接…')}</span>:
+      progress!==undefined?<MusePotLoadCurtain skin={skin} progress={progress}/>:
+      !ready&&<span className="clip-status" role="status">{t(failed?'无法读取视频封面':'正在加载…')}</span>}
+  </div>;
+}
+
+export function ClipPlayer({player, videoId, playback, ...props}:ComponentPropsWithoutRef<'video'> & {
+  playback?:{current:{id:string;time:number;paused:boolean}|undefined};videoId?:string;player?:{readonly current: HTMLVideoElement | null}}) {
+  const original=useMedia(props.src), thumbnail=useMedia(props.poster);
+  const preview=useVideoPreview(props.autoPlay?props.src:undefined);
+  const source=preview||original;
+  const progress=useMediaProgress(props.src);
+  const interrupted=useInterruptedMedia(props.src);
   const local=useRef<HTMLVideoElement>(null);
   const ref=player??local;
   const [paused,setPaused]=useState(true);
   const [muted,setMuted]=useState(true);
   const [time,setTime]=useState(0);
   const [duration,setDuration]=useState(0);
+  const started=useRef<number>();
+  useEffect(()=>{started.current=performance.now();},[props.src]);
   function toggle(){
     const video=ref.current;
     if(!video)return;
+    if(playback&&videoId)playback.current={id:videoId,time:video.currentTime,paused:!video.paused};
     if(video.paused)void video.play().catch(()=>toast('视频无法播放','err'));
     else video.pause();
   }
@@ -123,17 +171,38 @@ export function ClipPlayer({player, ...props}:ComponentPropsWithoutRef<'video'> 
     const onTap=()=>toggle();
     el.addEventListener('canvas-video-tap',onTap);
     return ()=>el.removeEventListener('canvas-video-tap',onTap);
-  },[ref]);
+  },[ref,source]);
+  if(!source)return <ClipPoster src={thumbnail} videoId={videoId} progress={props.src?progress:undefined} interrupted={!!props.src&&interrupted}/>;
   return <div className="clip-player">
     <video {...props} src={source} poster={thumbnail} ref={ref} data-video-toggle="" playsInline muted={muted} disablePictureInPicture
+      onError={e=>preview?stopPreview(props.src!):props.onError?.(e)}
       onClick={e=>{if(!shouldIgnoreVideoClick(e.currentTarget))toggle();}}
+      onLoadedMetadata={e=>{
+        const el=e.currentTarget,point=playback?.current;
+        if(point&&point.id===videoId){
+          if(point.time>0&&point.time<el.duration)el.currentTime=point.time;
+          if(point.paused)el.pause();
+        }
+        props.onLoadedMetadata?.(e);
+      }}
+      autoPlay={props.autoPlay&&!(playback?.current?.id===videoId&&playback?.current?.paused)}
       onPlaying={()=>setPaused(false)} onPause={()=>setPaused(true)}
-      onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}
+      onTimeUpdate={e=>{
+        const video=e.currentTarget;
+        if(playback&&videoId&&video.readyState>=1&&video.currentTime>0)
+          playback.current={id:videoId,time:video.currentTime,paused:playback.current?.id===videoId&&playback.current.paused};
+        if(preview&&!original&&started.current!==undefined&&video.played.length&&video.played.end(0)>video.played.start(0)){
+          recordPreview(started.current);
+          started.current=undefined;
+        }
+        setTime(video.currentTime);
+      }}
       onDurationChange={e=>{
         const length=e.currentTarget.duration;
         setDuration(Number.isFinite(length)?length:0);
         props.onDurationChange?.(e);
       }}/>
+    {preview&&!original&&<span className="clip-reference" style={{top:8,bottom:'auto',pointerEvents:'none'}} role="status">{t('正在加载…')} {Math.floor((progress??0)*100)}%</span>}
     <div className="clip-controls" onPointerDown={e=>e.stopPropagation()}>
       <button aria-label={t(paused?'播放视频':'暂停')} onClick={toggle}><Icon name={paused?'play':'pause'} size={18}/></button>
       <span>{Math.floor(time/60)}:{String(Math.floor(time%60)).padStart(2,'0')}</span>
@@ -153,7 +222,6 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
   poster?: string;
   id: string; title: string; prompt?: string; requested?: number; videos: ReturnType<typeof useCanvasVideos>;
 }) {
-  const { skin } = useMusePotTheme();
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const playBtn = useRef<HTMLButtonElement>(null);
@@ -221,13 +289,14 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
     onPointerDown={e => { if (large) e.stopPropagation(); }} onContextMenu={e => { if (large) e.stopPropagation(); }}>
     {large && <header><button className="btn line" onClick={close}>{t('关闭')}</button><strong className="ellipsis grow">{title}</strong><SaveReference file={id} title={title}/>{saveButton}</header>}
     <div className="clip-frame">
-      {loaded ? <ClipPlayer player={video} src={clip.src} autoPlay={autoplay}
+      {loaded ? <ClipPlayer player={video} src={clip.src} poster={posterUrl} autoPlay={autoplay}
           onLoadedMetadata={readDuration} onDurationChange={readDuration} onPlay={e => videos.playing(e.currentTarget)} />
-        : <div className="v-clip" style={posterUrl?{background:'center / cover url('+posterUrl+')',borderRadius:'var(--r)'}:undefined}>
+        : <div className="v-clip">
+          {(poster||clip?.state==='loading')&&<ClipPoster src={posterUrl} videoId={id} progress={clip?.state==='loading'?clip.progress:undefined}/>}
           {!inSpace()&&selected&&!poster&&!clip&&<video muted playsInline disablePictureInPicture preload="metadata" aria-hidden="true"
             style={{position:'absolute',inset:0,pointerEvents:'none'}} src={fileUrl(id)}
             onLoadedMetadata={e=>{const el=e.currentTarget;if(Number.isFinite(el.duration))el.currentTime=Math.min(.5,el.duration/3);}}/>}
-          {clip?.state === 'loading' ? <MusePotLoadCurtain skin={skin} progress={clip.progress} /> :
+          {clip?.state !== 'loading' &&
             <button ref={playBtn} data-video-toggle="" className="v-play" aria-label={clip?.state==='failed'?undefined:t('播放视频')}
               onClick={e => { if (!shouldIgnoreVideoClick(e.currentTarget)) startLoad(); }}>
               {clip?.state==='failed'?t('读取失败，重新加载'):<Icon name="play" size={24}/>}

@@ -1,4 +1,4 @@
-import { Picture, useMedia, useInterruptedMedia, retryInterruptedMedia } from './Media';
+import { Picture, useMedia, useMediaProgress, useInterruptedMedia, retryInterruptedMedia } from './Media';
 import { ManualTake, cover } from './ManualTake';
 import { t, tn, tParts, tMention, displayPrompt, storedPrompt } from './i18n';
 import { usageLabel } from './LongVideo';
@@ -9,10 +9,10 @@ import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, db, ApiError, fileUrl, invalidate, q, uploadFile, useQuery } from './api';
 import { nav } from './router';
-import { ClipPlayer } from './CanvasVideo';
+import { ClipPlayer, ClipPoster } from './CanvasVideo';
 import { SaveReference } from './SaveReference';
 import { DownloadButton } from './DownloadButton';
-import { inSpace } from './transport';
+import { inPrivateSpace, inSpace } from './transport';
 import { EXT } from '../shared/labels';
 import { Icon, Select, useModal } from './ui';
 import { pushUndo } from './ui-store';
@@ -425,7 +425,11 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
   const [broken,setBroken]=useState<string>();
   const [attempt,reload]=useState(0);
   const path=take.file&&!take.fileMissing?fileUrl(take.file)+(inSpace()&&!attempt?'':'?v='+attempt):undefined;
+  const poster=useMedia(path&&take.spec.video&&take.poster?fileUrl(take.poster):undefined);
   const preview=useMedia(path);
+  const progressive=canvas&&take.spec.video&&inPrivateSpace()&&!!path;
+  const playback=useRef<{id:string;time:number;paused:boolean}>();
+  const progress=useMediaProgress(path);
   const interrupted=useInterruptedMedia(path);
   const failed=!!path&&interrupted||preview==='data:,'||!!preview&&broken===preview;
   const [confirm,ask]=useState(false);
@@ -487,21 +491,21 @@ export function Versions({items,target,close,canvas=false,newest=false,onRemix,o
   return <Dialog title={context||tParts(take.spec.label)} close={close} wide>
     <section className="v-stack">
       {confirm && old ? <div className="v-compare">{[old,take].map((item,i)=><figure key={item.id}>
-          {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} src={fileUrl(item.file)} poster={src(item)}/>:<Picture src={src(item)}/>}
+          {item.fileMissing?t('附件缺失'):item.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} videoId={item.file} src={fileUrl(item.file)} poster={src(item)}/>:<Picture src={src(item)}/>}
           <figcaption>{t(i?'新版本':'当前采用')}</figcaption>
         </figure>)}</div> :
-        <div className="v-screen">{take.fileMissing?t('附件缺失'):preview==='data:,'?t('媒体读取失败'):failed?
-          <button className="btn" onClick={()=>{
+        <div className="v-screen" data-await-video={progressive&&!preview&&!failed?'true':undefined}>{take.fileMissing?t('附件缺失'):preview==='data:,'?t('媒体读取失败'):failed?
+          <button className="btn" data-host-wake="" onClick={()=>{
             if(interrupted)retryInterruptedMedia(true,path);
             else {setBroken(undefined);reload(n=>n+1);}
           }}><Icon name="refresh"/>{t('重新加载')}</button>
-          :!preview?<span role="status" className="sub">{t('正在加载…')}</span>
-          :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} poster={src(take)} src={preview} autoPlay loop onError={()=>setBroken(preview)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
+          :!preview&&!progressive?take.spec.video?<ClipPoster src={poster} videoId={take.file} progress={progress}/>:<span role="status" className="sub">{t('正在加载…')}</span>
+          :take.spec.video?<ClipPlayer onPlay={e=>onPlay?.(e.currentTarget)} key={take.file} videoId={take.file} playback={progressive?playback:undefined} poster={poster} src={progressive?path:preview} autoPlay loop onError={()=>setBroken(preview)} onLoadedMetadata={e=>measured(e.currentTarget.duration)}/>
           :<Picture key={take.file} src={preview} onError={()=>setBroken(preview)} alt={tParts(take.spec.label)}/>}</div>}
       <div className="v-line version-actions"><span className="sub grow">{t(take.spec.video?'视频':'图片')}　{take.spec.aspect}　{take.spec.video && seconds>0 && (!take.spec.previous && take.spec.seconds && Math.abs(take.spec.seconds-seconds)>.1?t('目标 {n} 秒', { n: take.spec.seconds })+' · '+t('实际 {n} 秒', { n: Math.round(seconds*10)/10 }):tn('{n} 秒', Math.round(seconds*10)/10))}</span>
-        {!confirm&&take.file&&!take.fileMissing&&!failed&&<SaveReference key={take.file} file={take.file}
+        {!confirm&&take.file&&!take.fileMissing&&!failed&&(!progressive||preview)&&<SaveReference key={take.file} file={take.file}
           title={(owner?.title||take.spec.label)+(items.length>1?' · V'+(items.indexOf(take)+1):'')}/>}
-        {take.fileMissing?null:inSpace()||file?<DownloadButton url={fileUrl(take.file)} name={file?take.spec.label+(EXT[file.mime]??''):''}/>:<a href={fileUrl(take.file)+'?download=1'} download className="btn"><Icon name="download" size={16}/>{t('下载')}</a>}</div>
+        {take.fileMissing||progressive&&!preview?null:inSpace()||file?<DownloadButton url={fileUrl(take.file)} name={file?take.spec.label+(EXT[file.mime]??''):''}/>:<a href={fileUrl(take.file)+'?download=1'} download className="btn"><Icon name="download" size={16}/>{t('下载')}</a>}</div>
       {!confirm && items.length>1 && <div className="v-versions">{items.map((v,i)=><button key={v.id} aria-pressed={take.id===v.id} onClick={()=>{choose(v.id);measured(0);setPick(undefined);fail('');}}>
         <Picture src={src(v)}/>V{i+1} {v.id===s?.chosen&&'✓'}</button>)}</div>}
       {take.stage==='手动导回'&&take.spec.previous&&<span className="sub">{t('仅含新增片段，原片保留。')}</span>}

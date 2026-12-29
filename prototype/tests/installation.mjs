@@ -217,10 +217,13 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   const build='mp-'+'abcd'.repeat(16);
   const status={version,build,current:4,recordCount:4,rows,phase:'installing',entryReady:false};
   let awaiting=true;
-  let offline=false,delay=false;
+  let offline=false,delay=false,cold;
   const late=Promise.withResolvers();
-  await p.exposeFunction('host',message=>{
+  let receipt;
+  await p.exposeFunction('host',async message=>{
     calls.push(message);
+    if(message.op==='ownerPrivate'&&message.mode==='status')return receipt();
+    if(cold)await cold.promise;
     if(delay)return late.promise;
     if(offline)return {result:'{"status":501}'};
     if(awaiting)return {result:JSON.stringify({status:503,data:{version,build,entryReady:false,
@@ -351,5 +354,61 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   Object.assign(status,{current:2,partialApproved:true});
   await p.reload();
   await p.locator('#mp-space .app').waitFor();
+
+  // An old connection can stall both a background poll and a private receipt.
+  rows.forEach(r=>Object.assign(r,{state:'waiting',at:null}));
+  const hash='1'.repeat(64),readId='2'.repeat(64);
+  Object.assign(status,{phase:'awaitingConfirmation',current:0,entryReady:false,recordCount:2,
+    bootstrap:{seq:2,checkedAt:1,hash,readId},privateInstalled:true,services:{candidates:[],manual:[],direct:[]}});
+  await p.reload();
+  const view=p.getByText('查看私人安装回执',{exact:true}),open=p.getByText('进入私人工作台',{exact:true});
+  await view.waitFor();
+  const start=calls.length;
+  const stalled=Promise.withResolvers();
+  let requests=0;
+  receipt=()=>++requests===1?stalled.promise:{result:'{"status":409}'};
+  await view.click();
+  await p.clock.fastForward(8500);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  assert.equal(requests,2);
+  assert.equal(calls.length,start+2);
+  assert.ok(await open.isHidden());
+  await p.getByText('重新连接',{exact:true}).click();
+  await view.waitFor();
+  assert.ok(await open.isEnabled());
+  const saved={version,build,ledgerHash:hash,readId,digest:'3'.repeat(64),state:'private',
+    entryReady:false,seq:7,projects:1,canvases:1};
+  receipt=()=>({result:JSON.stringify(++requests===3?{status:503}:{status:200,data:saved})});
+  await view.click();
+  await p.getByText('复制私人回执',{exact:true}).waitFor();
+  stalled.resolve({result:JSON.stringify({status:200,data:{...saved,seq:1}})});
+  await p.clock.fastForward(5000);
+  assert.equal(requests,4);
+  assert.deepEqual(JSON.parse(await p.locator('#owner .private textarea').inputValue()),saved);
+  assert.ok(await open.isEnabled());
+  assert.ok(calls.slice(start).every(m=>m.op==='installation'||m.op==='ownerPrivate'&&m.mode==='status'&&m.hash===hash));
+  if(process.env.MP_RECEIPT_SHOTS)await p.screenshot({path:join(process.env.MP_RECEIPT_SHOTS,'receipt-'+p.viewportSize().width+'.png')});
+
+  // The host can stay unavailable long after the tab comes back online.
+  const beforeOutage=calls.length;
+  offline=true;
+  await p.clock.fastForward(60000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  await p.clock.fastForward(1200000);
+  await p.getByText('重新连接',{exact:true}).waitFor();
+  if(process.env.MP_LINK_SHOTS)await p.screenshot({path:join(process.env.MP_LINK_SHOTS,'link-'+p.viewportSize().width+'.png')});
+  offline=false;
+  cold=Promise.withResolvers();
+  const beforeCold=calls.length;
+  await p.clock.fastForward(11000);
+  await p.evaluate(()=>{for(const event of ['online','pageshow','focus'])window.dispatchEvent(new Event(event));});
+  await p.clock.fastForward(15000);
+  assert.equal(calls.length,beforeCold+1,'do not cut off a cold host or start overlapping reads');
+  cold.resolve();
+  await open.waitFor();
+  assert.ok(calls.slice(beforeOutage).every(m=>m.op==='installation'));
+  assert.equal(requests,4);
+  assert.equal(await p.locator('#identity code').innerText(),build);
+  assert.equal(await p.locator('#error').isHidden(),true);
 });
 }

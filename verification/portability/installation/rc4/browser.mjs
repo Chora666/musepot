@@ -47,6 +47,11 @@ for(const engine of [chromium,webkit]){
   const positionWrites=[];
   let canvasReads=0,previewFile,failedGroup;
   const dropPreview=process.env.MP_PREVIEW_DROP==='1';
+  const streaming=process.env.MP_STREAM_TEST==='1';
+  const tail=Promise.withResolvers();
+  const stall=streaming&&process.env.MP_STREAM_STALL==='1';
+  let cut=false,starts=0;
+  let metadata=0,held=0;
   let disconnected=dropPreview,lostParts=0;
   const recoveredParts=[];
   let blocked='',blockedCalls=0;
@@ -195,16 +200,24 @@ for(const engine of [chromium,webkit]){
       }
       if(slowRead&&request.request?.method==='GET'&&request.request.path.startsWith('/api/t/canvases/')&&++canvasReads===1)
         return {result:JSON.stringify({status:503})};
+      if(cut&&request.request?.path==='/api/status')return {dropped:true};
+      if(streaming&&previewFile&&request.request?.path==='/api/files/'+previewFile&&++metadata===1)
+        return {dropped:true};
       if(slowRead&&request.request?.op==='get'&&request.request.count){
         groupReads++;
         const q=request.request;
+        if(stall&&q.id===previewFile&&q.index===0)starts++;
+        if(streaming&&q.id===previewFile&&q.index>=8){
+          held++;
+          await tail.promise;
+          if(cut)return {dropped:true};
+        }
         if(disconnected&&q.id===previewFile&&q.index===0){
           lostParts++;
           await new Promise(resolve=>setTimeout(resolve,300));
           return {dropped:true};
         }
-        const failSize=sampleResult.length>8*131072?4:2;
-        if(!dropPreview&&!failedGroup&&q.id===previewFile&&q.count===failSize){
+        if(!streaming&&!dropPreview&&!failedGroup&&q.id===previewFile&&q.count>1&&sampleResult.length>3*131072){
           failedGroup=q;
           return {result:JSON.stringify({status:503})};
         }
@@ -226,6 +239,10 @@ for(const engine of [chromium,webkit]){
       }
       if(resume&&q?.path==='/api/takes/render'&&q.body?.confirm==='delegate-once')transfer.render++;
       const response=await f.act('musepot',args);
+      if(stall&&previewFile&&q?.path&&[('/api/files/'+previewFile),'/api/status'].includes(q.path)){
+        const {status,revision,file}=JSON.parse(response.result);
+        console.log({metadata,status,revision,bytes:file?.size,privateWrites});
+      }
       if(reopenTest&&q?.op==='request'&&(
         q.method==='POST'&&q.path.endsWith('/position')||
         q.method==='PATCH'&&q.path.startsWith('/api/t/canvases/')))
@@ -684,8 +701,18 @@ for(const engine of [chromium,webkit]){
                   }
                   await page.setViewportSize({width:1280,height:800});
                   const before=JSON.stringify(transfer);
-                  disconnected=false;
-                  await reload.click();
+                  if(process.env.MP_AUTO_LINK){
+                    const count=privateWrites;
+                    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+                    await page.getByText('连接已中断，请保留当前页面。').waitFor();
+                    disconnected=false;
+                    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+                    await reload.waitFor({state:'hidden',timeout:4500});
+                    assert.equal(privateWrites,count);
+                  }else{
+                    disconnected=false;
+                    await reload.click();
+                  }
                   await viewer.getByText('正在加载…').waitFor();
                   assert.equal(JSON.stringify(transfer),before);
                 }
@@ -696,12 +723,81 @@ for(const engine of [chromium,webkit]){
                     {timeout:7500+1500*Math.ceil(sampleResult.length/(16*131072))});
                 };
                 await decoded();
+                if(streaming){
+                  const video=viewer.locator('video');
+                  await page.waitForFunction(()=>document.querySelector('.v-screen video')?.currentTime>.25,null,{timeout:5000});
+                  assert(held>0&&metadata===2);
+                  assert.equal(await button('存入素材库').count(),0);
+                  const first=await video.evaluate(v=>[v.currentTime,v.duration,v.videoWidth,v.videoHeight,v.buffered.end(0)]);
+                  assert(first[0]>0&&first[4]<first[1]);
+                  console.log({metadata,held,first});
+                  for(const width of [1280,390]){
+                    await page.setViewportSize({width,height:width===390?844:800});
+                    await page.screenshot({path:join(out,'stream-'+width+'.png')});
+                  }
+                  await page.setViewportSize({width:1280,height:800});
+                  const rebuild=process.env.MP_STREAM_REBUILD==='1';
+                  let stoppedAt;
+                  if(rebuild){
+                    await viewer.getByRole('button',{name:'暂停'}).click();
+                    stoppedAt=await video.evaluate(v=>v.currentTime);
+                    await video.dispatchEvent('error');
+                    await video.waitFor({state:'detached'});
+                  }
+                  const writesBefore=privateWrites;
+                  cut=stall;
+                  tail.resolve();
+                  if(stall){
+                    await page.getByText('连接已中断，请保留当前页面。').waitFor({timeout:12000});
+                    const at=await video.evaluate(v=>v.currentTime);
+                    assert(at>=first[0]);
+                    assert.equal(await button('存入素材库').count(),0);
+                    cut=false;
+                    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+                    await page.waitForFunction(t=>document.querySelector('.v-screen video')?.currentTime>t+.2,at,{timeout:16000}).catch(async error=>{
+                      console.log({at,metadata,starts,groupReads,held,errors,reads:await page.evaluate(()=>{
+                        const v=document.querySelector('.v-screen video');
+                        return [document.querySelector('.mp-connection')?.innerText,document.querySelector('.v-screen')?.innerText,v?.currentTime,v?.readyState,v?.paused,v?.buffered.length&&v.buffered.end(0)];
+                      })});
+                      throw error;
+                    });
+                    assert(metadata>=3);
+                    assert.equal(starts,1);
+                    console.log({at,starts,metadata,resumed:await video.evaluate(v=>v.currentTime)});
+                  }
+                  await button('存入素材库').waitFor({timeout:30000});
+                  if(stall)assert.equal(privateWrites,writesBefore);
+                  if(rebuild){
+                    await page.waitForFunction(t=>{
+                      const v=document.querySelector('.v-screen video');
+                      return v&&v.paused&&v.readyState>=2&&Math.abs(v.currentTime-t)<.1;
+                    },stoppedAt);
+                    console.log({stoppedAt,restored:await video.evaluate(v=>v.currentTime)});
+                    await viewer.getByRole('button',{name:'播放视频'}).click();
+                  }
+                  await page.waitForFunction(()=>{const v=document.querySelector('.v-screen video');return v?.played.length&&v.played.end(0)>v.duration-.15;},null,{timeout:45000});
+                  console.log('played',await video.evaluate(v=>[v.played.start(0),v.played.end(0),v.error?.code]));
+                }
+                if(!referenceImage)await button('存入素材库').waitFor({timeout:30000});
                 const loaded=groupReads;
                 assert(loaded>0);
                 assert(canvasReads>=2);
-                if(!dropPreview&&sampleResult.length>3*128*1024)
-                  assert.deepEqual(recoveredParts,sampleResult.length>8*131072?[[0,2],[2,2]]:[[0,1],[1,1]]);
+                if(!streaming&&!dropPreview&&sampleResult.length>3*128*1024){
+                  assert(failedGroup,'must inject a transient failure into a real preview group');
+                  const size=failedGroup.count;
+                  assert(size>=2&&size<=8);
+                  const step=Math.ceil(size/2);
+                  assert.deepEqual(recoveredParts,[[0,step],[step,size-step]]);
+                }
                 await button('关闭').and(page.locator('.v-dialog button')).first().click();
+                if(streaming){
+                  await button('读取记录').click();
+                  const log=await page.locator('pre').innerText();
+                  // A prolonged outage can evict the start record from the 32-entry log.
+                  if(stall)assert.match(log,/media · verified · \d+ ms/);
+                  if(!stall||log.trim().split('\n').length<32)assert.match(log,/media · playing · \d+ ms/);
+                  await button('读取记录').click();
+                }
                 await open();
                 await decoded();
                 assert.equal(groupReads,loaded);

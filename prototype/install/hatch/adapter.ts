@@ -17,10 +17,10 @@ export async function owner(ctx:Ctx){
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.25"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,target.build,v.userId,"1.0.26"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.25",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.26",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
@@ -312,6 +312,8 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
             return digest;
           },
           expandPart:part=>expandPart(ctx,key,part),
+          maxGroup:privateBody?8:4,
+          expandBatch:parts=>expandBatch(ctx,key,parts),
           load:async()=>{
             const [r]=await db.all<Row>(sql`SELECT seq,body FROM mp_installation WHERE ${access}`);
             return r&&(preview||privateBody||approved?.entryReady===true)?{seq:n(r.seq),body:text(r.body)}:null;
@@ -363,6 +365,25 @@ export async function storedData(ctx:Ctx,key:string,digest:string){
   if(await transferDigest(data)!==digest)throw Error("Invalid stored fragment");
   return data;
 }
+// The file and each requested index have already been checked in one snapshot.
+async function expandBatch(ctx:Ctx,key:string,parts:Row[]){
+  const digests=new Set(parts.map(part=>text(part.stored)));
+  const [a,b=a,c=a,d=a,e=a,f=a,g=a,h=a]=digests;
+  if(!a||parts.length>8)throw Error("Invalid fragment group");
+  const rows=await ctx.db<typeof schema>().all<Row>(sql`SELECT digest,base64 FROM mp_transfer_parts
+    WHERE scope=${key} AND digest IN (${a},${b},${c},${d},${e},${f},${g},${h})`);
+  const data=new Map<string,string>();
+  for(const row of rows){
+    const digest=text(row.digest),raw=text(row.base64);
+    if(!digests.has(digest)||await transferDigest(raw)!==digest)throw Error("Invalid stored fragment");
+    data.set(digest,raw);
+  }
+  for(const part of parts){
+    part.base64=text(data.get(text(part.stored)));
+    delete part.stored;
+  }
+}
+
 async function expandPart(ctx:Ctx,key:string,value:Row){
   const data=await storedData(ctx,key,text(value.stored));
   delete value.stored;

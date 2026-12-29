@@ -5,17 +5,35 @@ import { Dialog } from './Takes';
 import { Select } from './ui';
 import { DownloadButton } from './DownloadButton';
 import { VideoDuration } from './DurationInput';
-import { Movie, Picture } from './Media';
+import { Movie, Picture, posterFrame } from './Media';
 import { toast } from './ui-store';
 import { inSpace } from './transport';
 import type { Shot, Take, FileRow } from '../shared/model';
 import type { Spec } from '../shared/studio';
 
 export async function cover(video:HTMLVideoElement) {
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.min(480,video.videoWidth);
-  canvas.height=Math.round(canvas.width*video.videoHeight/video.videoWidth);
-  canvas.getContext('2d')!.drawImage(video,0,0,canvas.width,canvas.height);
+  let frame=posterFrame(video);
+  // loadeddata may arrive before the first drawable frame. Only seek a local
+  // video when necessary, and never block a deliberately black clip.
+  const original=video.currentTime;
+  const limit=Math.min(2,video.duration/2);
+  for(const time of new Set([Math.min(.5,limit),limit])){
+    if(!frame.blank||!(time>0))break;
+    const ready=await new Promise<boolean>(resolve=>{
+      function done(){
+        clearTimeout(timer);
+        video.removeEventListener('seeked',done);
+        resolve(!video.seeking&&video.readyState>=2);
+      }
+      const timer=setTimeout(done,1500);
+      video.addEventListener('seeked',done);
+      video.currentTime=time;
+    });
+    if(!ready)break;
+    frame=posterFrame(video);
+  }
+  if(video.isConnected&&video.paused&&video.currentTime!==original)video.currentTime=original;
+  const {canvas}=frame;
   const image=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.84));
   if(!image)throw Error('无法读取视频封面');
   return image;

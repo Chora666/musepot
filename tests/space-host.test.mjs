@@ -108,15 +108,16 @@ test('official host refuses unverified activation, binds the ledger, and support
   assert(ddl.endsWith(core.transferPartsDDL+';'));
   // Reproduce a legacy two-table host until the explicit split-media test.
   db.exec(ddl.slice(0,-core.transferPartsDDL.length-1));
-  let queries=0,snapshots=0;
+  let queries=0,snapshots=0,partReads=0;
   const viewer={source:'local',authenticated:true,isOwner:true,userId:'a',ownerUserId:'a',spaceSlug:'offline'};
   const ctx={viewer,slug:target.slug,invocationId:'call',db:()=>({all:async({text,values})=>{
     queries++;
     if(text.includes('SELECT seq,body FROM mp_installation'))snapshots++;
+    if(text.includes('FROM mp_transfer_parts'))partReads++;
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.25'};
+  const read={op:'installation',version:'1.0.26'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])
@@ -188,6 +189,34 @@ test('official host refuses unverified activation, binds the ledger, and support
     assert.equal((await call({...personal,mode:'install-private'})).status,201);
     const rpc=(request,v)=>call({...personal,mode:'rpc',request},v);
     const req=(path,body,expected)=>({op:'request',method:body?'POST':'GET',path,body,expected});
+    await t.test('private batch reads advertise eight, keep legacy groups and check every fragment',async()=>{
+      db.exec('SAVEPOINT private_parts');
+      try{
+        db.exec(core.transferPartsDDL);
+        const digest=data=>createHash('sha256').update(data).digest('hex');
+        const parts=Array.from({length:8},(_,i)=>Buffer.alloc(131072,i+1));
+        const file={path:'/api/files?name=sample.mp4',size:8*131072,mime:'video/mp4',sha:digest(Buffer.concat(parts))};
+        const id=(await rpc({op:'begin',...file})).data.id;
+        for(const [index,part] of parts.entries())
+          assert.equal((await rpc({op:'put',id,index,sha:digest(part),base64:part.toString('base64')})).status,200);
+        assert.equal((await rpc({op:'commit',method:'POST',id,...file,expected:0})).status,200);
+        const meta=await rpc(req('/api/files/'+id));
+        assert.deepEqual([meta.file.group,meta.file.bulk,meta.file.maxGroup],[4,true,8]);
+        const group={op:'get',id,index:0,count:8};
+        const snap=snapshots,reads=partReads;
+        const got=await rpc(group);
+        assert.equal(got.status,200);
+        assert.equal(snapshots-snap,1);
+        assert.equal(partReads-reads,1);
+        assert.deepEqual(got.data.map(p=>Buffer.from(p.base64,'base64')),parts);
+        assert.equal((await rpc({...group,index:1})).status,404);
+        assert.equal((await rpc({...group,count:9})).status,400);
+        assert.equal((await rpc(group,{...viewer,isOwner:false})).status,403);
+        db.prepare('DELETE FROM mp_transfer_parts WHERE base64=?').run(parts.at(-1).toString('base64'));
+        assert.equal((await rpc({...group,count:4})).status,200);
+        assert.equal((await rpc(group)).status,500);
+      }finally{db.exec('ROLLBACK TO private_parts; RELEASE private_parts');}
+    });
     const board='a'.repeat(16),image='b'.repeat(16),video='c'.repeat(16),script='d'.repeat(16);
     const seed=[
       ['canvases',board,{}],
@@ -731,6 +760,8 @@ test('official host refuses unverified activation, binds the ledger, and support
   assert.equal((await call({op:'request',method:'GET',path:'/api/t/projects'})).data.length,1);
   const hashBytes=bytes=>createHash('sha256').update(bytes).digest('hex');
   const bytes=Buffer.alloc(680000,5);
+  bytes[131072]=18;
+  bytes[3*131072]=11;
   const start={op:'begin',path:'/api/files?name=manual.mp4',size:bytes.length,mime:'video/mp4',sha:hashBytes(bytes)};
   assert.equal((await call(start)).status,413);
   db.exec(core.transferPartsDDL);
@@ -755,10 +786,11 @@ test('official host refuses unverified activation, binds the ledger, and support
   assert(db.prepare('SELECT length(body) n FROM mp_installation').get().n<8192);
   const group={op:'get',id:upload,index:0,count:4};
   for(let count=1;count<=4;count++){
-    const before=snapshots;
+    const before=snapshots,prior=partReads;
     const batch=await call({...group,count});
     assert.equal(batch.status,200);
     assert.equal(snapshots-before,1);
+    assert.equal(partReads-prior,1,'expand each group with one scoped lookup, including duplicate digests');
     assert.deepEqual(batch.data.map(part=>Buffer.from(part.base64,'base64')),parts.slice(0,count));
   }
   assert.equal((await call({...group,index:parts.length-1,count:2})).status,404);

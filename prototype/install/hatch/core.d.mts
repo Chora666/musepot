@@ -22,6 +22,8 @@ type Port={
   canSplit?:()=>Promise<boolean>;
   savePart?:(base64:string)=>Promise<string>;
   expandPart?:(part:Record<string,unknown>)=>Promise<void>;
+  maxGroup?:4|8;
+  expandBatch?:(parts:Record<string,unknown>[])=>Promise<void>;
 };
 export function dispatch(scope:Scope,port:Port,payload:string,ledger:Entry|null,delivery:unknown):Promise<string>;
 export type Reply={status:number;data?:unknown;error?:string};

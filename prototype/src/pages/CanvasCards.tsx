@@ -153,7 +153,8 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
 }){
   const [playing,play]=useState(false);
   const video=media?.type==='video';
-  const poster=video?media.poster:media?.file;
+  // Keep the same poster subscription before and during explicit playback.
+  const poster=video&&media.poster?fileUrl(media.poster):undefined;
   const playEl=useRef<HTMLButtonElement>(null);
   const canTapPlay=!!(media&&video&&!playing&&!running&&!failed);
   useEffect(()=>{
@@ -164,22 +165,22 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
     return ()=>el.removeEventListener('canvas-video-tap',onTap);
   },[canTapPlay]);
   return <div className={'generation-frame'+(!media?' empty':'')+(revealed?' musepot-just-revealed':'')}>
-    {media&&(video&&playing&&!running?
-      <ClipPlayer src={fileUrl(media.file)} autoPlay onPlay={e=>onPlay(e.currentTarget)}
+    {media&&(video?(media.poster||playing&&!running)&&
+      <ClipPlayer src={playing&&!running?fileUrl(media.file):undefined} videoId={media.file} poster={poster} autoPlay onPlay={e=>onPlay(e.currentTarget)}
         onEnded={()=>play(false)} onError={()=>{play(false);toast('视频读取失败','err');}}/>:
-      poster&&<Picture className={video?'generation-video':'generation-image'} draggable={false} src={fileUrl(poster)} alt=""/>)}
+      <Picture className="generation-image" draggable={false} src={fileUrl(media.file)} alt=""/>)}
     {running?<MusePotProgress stage={stage} skin={skin} refUrl={refUrl} busy={busy}/>:<>
       {failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
         <Icon name="refresh" size={16}/>{t('生成失败 · 重试')}</button>
       :!media?<CardUpload node={node} select={edit} onUploaded={onUploaded}/>
-      :video&&!playing&&<button ref={playEl} className="generation-play" data-video-toggle="" aria-label={t('播放视频')}
+      :video&&!playing&&<button ref={playEl} className="generation-play" data-video-toggle="" data-host-wake="" aria-label={t('播放视频')}
         onClick={e=>{
           const now=Date.now();
           if(now-Number(e.currentTarget.dataset.dragSuppressed||0)<350||now-Number(e.currentTarget.dataset.handledTap||0)<350)return;
           play(true);
         }}><Icon name="play" size={23}/></button>}
       {media&&(video||media.take)&&<CardDownload id={media.file}/>}
-      {media?.take&&<button className="output-thumb" aria-label={t('查看结果')} title={t('查看结果')} onPointerDown={e=>e.stopPropagation()}
+      {media?.take&&<button className="output-thumb" data-host-wake="" aria-label={t('查看结果')} title={t('查看结果')} onPointerDown={e=>e.stopPropagation()}
         onClick={()=>{play(false);watch();}}><Icon name="fit" size={18}/></button>}
     </>}
   </div>;

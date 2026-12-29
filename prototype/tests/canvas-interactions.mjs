@@ -586,6 +586,49 @@ for(const width of [1366,390]){
   });
 }
 
+for(const width of [1280,390]){
+  test('T4 重开视口变化后能看见完整工作流，选中节点与主动视角保留 '+width,async t=>{
+    const c=await board(),a=await make(c,'剧本','text',-800),b=await make(c,'参考','image',-300),v=await make(c,'成片','video',200);
+    await api('t/canvas_edges',{canvas_id:c,from_id:a.id,to_id:b.id,kind:'ref',ord:0});
+    await api('t/canvas_edges',{canvas_id:c,from_id:b.id,to_id:v.id,kind:'ref',ord:0});
+    const p=await browser.newPage({viewport:{width,height:844},hasTouch:width<600,locale:'zh-CN'});
+    t.after(()=>p.close());p.setDefaultTimeout(3500);
+    await p.goto(root);
+    await p.evaluate(({c,v,width})=>sessionStorage.setItem('canvas-view:'+c,JSON.stringify({
+      canvas:c,selected:[v],editing:true,viewport:{x:10,y:100,zoom:.81},
+      ...(width>600?{width:860,height:700}:{})
+    })),{c,v:v.id,width});
+    const writes=[];
+    p.on('request',req=>{
+      if(req.method()!=='GET'&&/\/(position|canvases\/[^/]+)$/.test(new URL(req.url()).pathname))writes.push(req.method());
+    });
+    await p.goto(url(c));await p.waitForLoadState('networkidle');
+    const panel=p.locator('.node-composer');
+    await panel.waitFor();
+    assert.equal(await p.locator('.node.sel').getAttribute('data-node'),v.id);
+    assert.equal(await p.locator('.node').count(),3);
+    await visible(p);
+    const box=await card(p,v).boundingBox();
+    assert.ok(box.y+box.height<=(await panel.boundingBox()).y);
+    await capture(p,'T4-reopen',width);
+    const layer=p.locator('.canvas-layer'),transform=()=>layer.evaluate(el=>el.style.transform);
+    const before=await transform();
+    await p.locator('.canvas-frame').evaluate(el=>el.style.width='75%');
+    await p.waitForFunction(old=>document.querySelector('.canvas-layer').style.transform!==old,before);
+    await visible(p);
+    await p.locator('.canvas-frame').evaluate(el=>el.style.width='');
+    await p.waitForFunction(old=>document.querySelector('.canvas-layer').style.transform===old,before);
+    await delay(1400);
+    assert.deepEqual(writes,[],'恢复和侧栏变化不保存自动适配的视口');
+    await useNavigator(p,'放大');
+    const active=await transform();
+    assert.notEqual(active,before);
+    await delay(1400);
+    assert.deepEqual(writes,['POST','PATCH'],'主动缩放恢复保存项目位置和视口');
+    await p.reload();await panel.waitFor();await p.waitForLoadState('networkidle');
+    assert.equal(await transform(),active,'同尺寸恢复本人主动缩放后的视口');
+  });
+}
 for(const width of [1440,768,375,320]){
   test('F17 画布导航器 · 视野同步、缩放、定位与折叠 '+width,async t=>{
     const c=await board(),a=await make(c,'上游','image',-920,-120,{file}),b=await make(c,'下游','video',720,100);

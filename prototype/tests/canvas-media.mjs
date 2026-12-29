@@ -17,6 +17,102 @@ async function api(path,body) {
   assert(res.ok,JSON.stringify(obj.error));
   return obj;
 }
+// Hold real poster and video reads independently so a cold space cannot pass on a hot URL.
+async function coldPreview(page,take,width,legacy=false){
+  const ref=take.poster;
+  if(legacy)take={...take,poster:'black',spec:{...take.spec,refs:[
+    {name:'视频',media:'video',file:take.file,use:'上游'},
+    {name:'原图',media:'image',file:ref,use:'参考图'}
+  ]}};
+  const {build}=await import('esbuild');
+  const {outputFiles}=await build({
+    stdin:{loader:'tsx',resolveDir:process.cwd(),contents:`
+      import {createRoot} from 'react-dom/client';
+      import {useState} from 'react';
+      import {bindSpace} from './src/transport';
+      import {GenerationFrame} from './src/pages/CanvasCards';
+      import {Versions} from './src/Takes';
+      import {cover} from './src/ManualTake';
+      window.extractCover=cover;
+      import './src/styles.css';import './src/composer.css';import './src/studio.css';import './src/musepot.css';
+      const take=${JSON.stringify(take)};
+      window.reads=[];
+      bindSpace(async(path,options)=>{
+        if(path==='/api/t/takes')return Response.json([take]);
+        if(!path.startsWith('/api/files/'))return Response.json([]);
+        window.reads.push(path);
+        if(path.endsWith(take.poster)){
+          await new Promise(r=>window.coverReady=r);
+          if(take.poster==='black'){
+            const c=document.createElement('canvas');
+            c.width=480;c.height=270;
+            return new Response(await new Promise(r=>c.toBlob(r,'image/jpeg')));
+          }
+        }else if(path.endsWith(take.file)){
+          options?.onProgress?.(4,10);
+          await new Promise(r=>window.videoReady=r);
+        }
+        return fetch(path);
+      },true);
+      function Demo(){
+        const [view,setView]=useState(false);
+        return <>
+          <GenerationFrame media={{...take,take:take.id,type:'video'}} onPlay={()=>{}} watch={()=>setView(true)}/>
+          {view&&<Versions items={[take]} canvas close={()=>setView(false)}/>}
+        </>;
+      }
+      createRoot(document.querySelector('main')).render(<Demo/>);`},
+    bundle:true,format:'esm',jsx:'automatic',write:false,outdir:'checks'
+  });
+  const shell=host+'/cold-preview';
+  await page.route(shell,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:
+    '<!doctype html><html data-musepot="paper"><meta name="viewport" content="width=device-width"><main style="display:flex;width:min(100%,560px);aspect-ratio:16/9"></main></html>'}));
+  await page.goto(shell);
+  await page.addStyleTag({content:outputFiles.find(f=>f.path.endsWith('.css')).text});
+  await page.addScriptTag({type:'module',content:outputFiles.find(f=>f.path.endsWith('.js')).text});
+  const card=page.locator('.generation-frame');
+  await card.getByRole('button',{name:'播放视频'}).waitFor();
+  assert.ok(await card.getByRole('status').isVisible(),'show delayed poster status before play');
+  await page.evaluate(()=>window.coverReady());
+  const covers=['/api/files/'+take.poster];
+  if(legacy){
+    await card.getByText('参考图',{exact:true}).waitFor();
+    covers.push('/api/files/'+ref);
+  }
+  await page.waitForFunction(()=>document.querySelector('.generation-video')?.naturalWidth>0);
+  assert.deepEqual(await page.evaluate(()=>window.reads),covers);
+  await card.getByRole('button',{name:width>600?'播放视频':'查看结果'}).click();
+  const view=width>600?card:page.locator('.v-screen');
+  await view.getByText(/40%/).waitFor();
+  assert.ok(await view.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));
+  if(legacy)assert.ok(await view.getByText('参考图',{exact:true}).isVisible());
+  else await (width>600?card:page).screenshot({path:'checks/'+width+'-cold-video.png',animations:'disabled'});
+  await page.evaluate(()=>window.videoReady());
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  assert.equal(await view.getByRole('status').count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.reads),[...covers,'/api/files/'+take.file]);
+  if(!legacy){
+    // Reproduce a successful but empty first canvas draw using a real decoded clip.
+    const visible=await page.evaluate(async()=>{
+      const v=document.querySelector('video');
+      v.pause();
+      const p=CanvasRenderingContext2D.prototype,draw=p.drawImage;
+      let first=true;
+      p.drawImage=function(source,...args){
+        if(source===v&&first){first=false;return;}
+        return draw.call(this,source,...args);
+      };
+      let frame;
+      try{frame=await window.extractCover(v);}finally{p.drawImage=draw;}
+      const image=await createImageBitmap(frame);
+      const c=document.createElement('canvas').getContext('2d');
+      c.drawImage(image,0,0,80,45);
+      image.close();
+      return c.getImageData(0,0,80,45).data.some((n,i)=>i%4!==3&&n>8);
+    });
+    assert.ok(visible,'a successful empty first draw must not become a black poster');
+  }
+}
 mkdirSync('checks',{recursive:true});
 try {
   const shot=await api('t/shots/shot0');
@@ -162,7 +258,9 @@ try {
         await fitCanvas(page);
         await card(video).locator('.clip-view').waitFor();
       }
-      console.log('PASS linked generation, video, reload',width);
+      await coldPreview(page,take,width);
+      await coldPreview(page,take,width,true);
+      console.log('PASS linked generation, video, reload, delayed poster and video',width);
     }catch(error){
       await capture('media-debug');
       console.error(errors,(await page.locator('body').innerText()).slice(-400));

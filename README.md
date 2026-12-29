@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.25</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.26</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -112,7 +112,15 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 
 ## Set up MusePot in Muse
 
-If a preview is still blank after reconnection, choose **Retry media** on the canvas or **Reload** in the preview. Both read the existing file. Neither starts a generation.
+When the available canvas size changes, MusePot fits the workflow into view. Reopening at the same size keeps your saved view. A video can show its cover and loading progress while the original is being verified. If an old cover is blank, a labeled reference image may appear until playback starts. If a private receipt times out, let the read retry before reconnecting.
+
+On a slow connection, the private workspace reads smaller batches and increases the batch size again as transfers stabilize. Allow up to 60 seconds per batch. Leave the tab open during an outage. Setup reconnects automatically. When the same workspace revision is confirmed, the canvas retries interrupted previews. If a preview is still blank, choose **Retry media** on the canvas or **Reload** in the preview. Both read the existing file. Neither starts a generation.
+
+Keep the canvas video preview open during an outage. Once the first part has loaded, MusePot can reuse checked parts and continue playback after it confirms the connection and file. If the player is rebuilt, the same dialog remembers the position and whether you paused. Closing the dialog clears this position.
+
+Private video results can start playing while the rest of a compatible MP4 loads. Wait for verification before downloading the original. If the file lookup times out, the workspace checks the project revision before retrying.
+
+During a disconnection or after 45 seconds between views, opening a result, playing a video, reading diagnostics or checking the connection can briefly return focus to Muse. The workspace immediately requests focus back. Browser support varies.
 
 When a private workspace opens, it loads projects first. The canvas then restores in three stages. Choose **Retry read** after a temporary error or open **Read log** to check recent timings. The log stays in page memory and clears on refresh.
 
@@ -134,11 +142,11 @@ For a short trial before choosing private installation, verify the receipts and 
 
 Setup may take several hours. Muse checks the progress view first and uses the language of your request (Chinese or English), falling back to your device’s primary language. During setup, it can show [installation progress](screenshots/en/desktop/install.png) and an [expandable report](screenshots/en/mobile/install.png) if your host supports private pages before the studio is ready. Otherwise, follow the same steps in your private side chat. Where supported, Muse prepares the interface, data and checks in parallel. If this is unavailable or interrupted, standard setup continues from verified progress. The percentage counts verified steps. Blue means passed, amber means limited and red means failed. When you see “Waiting for your confirmation”, return to the private Muse chat to respond. During the first installation, opening or refreshing the space shows progress. Choose **Reconnect** if updates stop. The studio opens automatically once handover is confirmed. The report appears after the first successful sync. If updates stop, the page labels the last synced progress. Select Reconnect to try again.
 
-**Use the repository link or the full v1.0.25 ZIP.**
+**Use the repository link or the full v1.0.26 ZIP.**
 
 **If you see an execution-risk warning, return to the original private chat.** Processing the package can run untrusted code. Review the source, version, warning and proposed action. You can stop and keep your progress. Muse can resume at the paused step only with your explicit consent and platform permission. Keep the existing space and upload. See the [confirmation procedure in Chinese](docs/space-install.md#执行风险确认).
 
-The full release includes [prebuilt Hatch wiring](docs/space-install.md#hatch-安装). New v1.0.25 private installs store images and videos up to 32 MiB in chunks. Older two-table spaces keep the 192 KiB file limit. Business snapshots remain limited to 512 KiB. With verified chunk storage in both spaces, the server can transfer images and videos up to 32 MiB each. The workspace checks for missing chunks up to twice after a temporary interruption. If the upload still stalls, keep the same file and resume when connected. Returning to the canvas checks pending jobs without submitting a new generation. If the final save is unconfirmed, check the candidates first.
+The full release includes [prebuilt Hatch wiring](docs/space-install.md#hatch-安装). New v1.0.26 private installs store images and videos up to 32 MiB in chunks. Older two-table spaces keep the 192 KiB file limit. Business snapshots remain limited to 512 KiB. With verified chunk storage in both spaces, the server can transfer images and videos up to 32 MiB each. The workspace checks for missing chunks up to twice after a temporary interruption. If the upload still stalls, keep the same file and resume when connected. Returning to the canvas checks pending jobs without submitting a new generation. If the final save is unconfirmed, check the candidates first.
 
 If you attach the full ZIP, Muse should use it directly. The builder needs the [original frontend files and six server modules](docs/space-install.md) and must return both JSON records. First-time installation testers can copy the [test prompt in Chinese](docs/zero-history.txt), which includes the repository link and instructions for documenting permission requests.
 
@@ -150,7 +158,7 @@ https://github.com/chora666/musepot
 Open one private side chat to install MusePot. Reuse it for this task. If already in a private side chat, continue here.
 If you or the builder receive an execution-risk warning, pause and explain the risk, current progress and next action here.
 Resume only with my explicit consent and platform permission. Verify the same package and target first. Do not repeat a build.
-Pin tag v1.0.25. Start with MUSE.md and follow the feature map
+Pin tag v1.0.26. Start with MUSE.md and follow the feature map
 to build MusePot in my private space, visible only to me.
 Use the matching ZIP's hatch/ files for the UI, private actions and storage.
 Verify the originals and the installed build per docs/space-install.md. Configure only the copy of target.ts.

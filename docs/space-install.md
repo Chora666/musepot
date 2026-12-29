@@ -1,6 +1,14 @@
 # MusePot 原件安装与生效核验
 
-分片读取与所有者连接分开验收。连接恢复后若仍有缺图，在画布点「重新读取媒体」，在版本预览可点「重新加载」。核对图片能解码、视频可播放、同页第二次打开结果一致，记录原任务尝试数。只出现海报时保留原片未验状态。
+私人工作台 MP4 渐进预览使用已打进客户端的 MP4Box.js 2.6.0。无需宿主安装依赖、改动作或迁移数据。测量现有结果的播放和完整校验时间，宿主受限时保留完整读取路径。
+
+私人工作台的焦点请求仅在内嵌页失联、恢复中或已知修订且间隔至少 45 秒再次查看时尝试。用已有结果验证，先保留同一页面并查看读取记录，分开记录焦点变化与真正的连接恢复。旧安装只更换已核对的客户端文件，保留原安装标识。
+
+安装页提示正在重连时保留该页，等待同一构建的真实状态返回。记录失败次数和状态码。入口重新出现后核对原账本，只有明确点击查看才重新计算私人回执。长断线测试单列宿主恢复、画布自动补读、人工重开与离线模拟。
+
+私人空间原地修订须保留原 target.ts、安装标识、三表和已有数据。另记修订包指纹和实际挂载差异，核对已安装状态、业务序号及任务尝试数。只读重开旧画布，在不同宽度下观察视口、连线与预览。返回安装页时等待私人回执补读结束再手动重连，不重复安装或生成。
+
+分片读取与所有者连接分开验收。连接恢复后若仍有缺图，在画布点「重新读取媒体」，在版本预览可点「重新加载」。核对图片能解码、视频可播放、同页第二次打开结果一致，记录原任务尝试数。只出现海报或标注的「参考图」时保留原片未验状态。
 
 私人版的 SDK 客户端按请求附加取消信号。安装前确认 @hatch/space-sdk/client 的 createActionClient 支持自定义 fetch，保持模板默认端点和鉴权。传入的 fetch 须保留宿主函数自带的属性（包括部分宿主要求的 preconnect），只在实际请求时附加 signal。遇到「连接已中断」先保留原页，等待只读检查或点「检查连接」。只有确认无未保存草稿、未决提交和上传后才考虑重开。不得重装或重新生成。
 
@@ -39,13 +47,13 @@
 | initialBuild、reopenedBuild | 分别抄录首开和重开时实际所见的标签 |
 | evidence、reopenEvidence | 不同的首屏及重开观察证据位置，至少五个字符 |
 
-工具对照签收、目标和构建，重算两笔摘要、前缀和十行进度。三个 readId 必须不同，后二者的记录和服务清单一致。每次调用不同不证明关页，须核对页面观察。退出 0 仅表示安装页材料一致，退出 1 先查原始材料。把成功输出的 JSON 原样放在工作副本报告 bootstrap，progress 使用其两条事实作为前缀，frontend.ownerPage 使用上述观察对象。真实构建及私有状态另经人工核对后才能填 effective。六项工作台生效证据不足仍填 frontend.verified=false。在补录后续页面证据前，原样私存签收文件为 original-signoff.json。仅在 frontend-receipt.json 工作副本补录 evidence。v1.0.25 计算 evidenceDigest 时逐层按对象键排序，保留数组顺序和全部字段值。仅键序变化不影响复核。原件仍逐字保留，旧候选报告请用同版工具复算，不跨版本补写。
+工具对照签收、目标和构建，重算两笔摘要、前缀和十行进度。三个 readId 必须不同，后二者的记录和服务清单一致。每次调用不同不证明关页，须核对页面观察。退出 0 仅表示安装页材料一致，退出 1 先查原始材料。把成功输出的 JSON 原样放在工作副本报告 bootstrap，progress 使用其两条事实作为前缀，frontend.ownerPage 使用上述观察对象。真实构建及私有状态另经人工核对后才能填 effective。六项工作台生效证据不足仍填 frontend.verified=false。在补录后续页面证据前，原样私存签收文件为 original-signoff.json。仅在 frontend-receipt.json 工作副本补录 evidence。v1.0.26 计算 evidenceDigest 时逐层按对象键排序，保留数组顺序和全部字段值。仅键序变化不影响复核。原件仍逐字保留，旧候选报告请用同版工具复算，不跨版本补写。
 
 有可核对的独立平台调用日志时，在本机私有目录另存 read-logs.json。按三次复制对应的读取顺序列出三个对象，字段为 target、build、action、op、status、invocationId、source。每项应为同目标同构建的 musepot、installation、200，source 指向不同的原始日志条目。工具对照调用号摘要，匹配后仍需人工核实来源。不得上传原始调用号、用页面反填或把应用读回当平台证明。没有日志就不创建该文件，readLogs 和平台证明保留 null。第 4 轮缺读回日志或独立后台核验不能交付。补齐后重新运行。后台的 platform.json、guard.json、formal.json 和独立日志仍按 verification/reports/README.md 校验，构建器 actions.json 分开。不得从这条路径取得完整安装者、交付或业务权限。
 
 ## 私人安装
 
-v1.0.25 在同一新空间提供两条互斥路径。想长期保存个人项目时选私人安装。需要平台验收和交付时保持原锁定状态，按下一节继续。两者都要求先核实私有空间、独立存储、实际所有者、目标与构建标签。私人安装不要求平台安装任务，也不把本地授权当成独立证明。
+v1.0.26 在同一新空间提供两条互斥路径。想长期保存个人项目时选私人安装。需要平台验收和交付时保持原锁定状态，按下一节继续。两者都要求先核实私有空间、独立存储、实际所有者、目标与构建标签。私人安装不要求平台安装任务，也不把本地授权当成独立证明。
 
 **首次一键安装**。所有者核对标签、明确接受不可转平台交付后点「安装并进入私人工作台」。页面依次提交 ownerCheck、两笔 ownerInstall，每步以新调用复读，核对构建、时间、序号、摘要和读回标识。ownerTrial 状态须为 unused，随后仅提交一次 ownerPrivate 的 install-private，复读 private、同一账本摘要、零业务序号和项目画布空库后进入。此路径不产生逐步验收所需的三份人工回执。中途离开、超时或返回不符即停止推进，重开原空间只核对已保存的状态。已安装可直接进入。未完成的记录按实报告，禁止重放未知写入。
 
@@ -111,7 +119,7 @@ v1.0.25 在同一新空间提供两条互斥路径。想长期保存个人项目
 
 ### 大于单行容量的迁移
 
-v1.0.25 新装的 schema.sql 已含 mp_transfer_parts，与服务端 transferPartsDDL 一致。不得额外再执行建表语句。跨空间迁移独立授权，两端均核对表结构后才可在迁移授权中设 `splitMedia:true`。禁止在已有库重放迁移。旧格式每个附件限 192 KiB，原始 body 上限为 2 MiB，拆出附件后索引和业务数据总和仍须满足 512 KiB。超限或宿主未核实存储能力就停下，禁止压缩画质、删减素材或忽略错误。
+v1.0.26 新装的 schema.sql 已含 mp_transfer_parts，与服务端 transferPartsDDL 一致。不得额外再执行建表语句。跨空间迁移独立授权，两端均核对表结构后才可在迁移授权中设 `splitMedia:true`。禁止在已有库重放迁移。旧格式每个附件限 192 KiB，原始 body 上限为 2 MiB，拆出附件后索引和业务数据总和仍须满足 512 KiB。超限或宿主未核实存储能力就停下，禁止压缩画质、删减素材或忽略错误。
 
 分片按空间范围与编码内容摘要保存，不覆盖。中断后若工作台仍为锁定空库，只能用相同授权和相同内容续传。索引提交前分片对工作台不可见，未引用的暂存分片可能占用空间，不能声称已回滚或自动清理。重开复核及再次导出必须用分片模式，还原完整正文后比对原始摘要。迁移和手动上传的容量分别核对。
 
@@ -123,13 +131,13 @@ v1.0.25 新装的 schema.sql 已含 mp_transfer_parts，与服务端 transferPar
 
 ## 手动导回的文件限制
 
-v1.0.25 手动加一镜默认 4 秒。旧项目短镜头未指定目标时，交接可从 4 秒起填，不回写剪辑时长。保存后从版本页点下载，再在保存栏选择下载，核对扩展名、文件长度和 SHA-256。参见本地虚构演示 [桌面](installation/private-video-1280.png) 和 [窄屏](installation/private-video-375.png)。
+v1.0.26 手动加一镜默认 4 秒。旧项目短镜头未指定目标时，交接可从 4 秒起填，不回写剪辑时长。保存后从版本页点下载，再在保存栏选择下载，核对扩展名、文件长度和 SHA-256。参见本地虚构演示 [桌面](installation/private-video-1280.png) 和 [窄屏](installation/private-video-375.png)。
 
 安装状态在连接异常时至多补读一次。私人工作台的业务 GET 和取片在断连、内部超时或瞬时服务故障后给失败项一次独立计时的补读机会。分组失败时拆小后顺序补读，保留其余已校验分片。取消、权限拒绝、数据损坏和修订冲突不重试。分镜列表读取失败时点「分镜读取失败，重试」，列表恢复后才加镜。提交无回执时先刷新核对已有记录。不得自动补发写入。
 
 可导回 JPEG、PNG、WebP、MP4 或 WebM，先在本机预览。无分片表的旧库和隔离预览每件最多 192 KiB。新装私人模式或正式交付后，独立分片表可用时，图片和视频单件最高 32 MiB。超过 32 MiB 时选择文件即提示。未启用分片的空间返回文件超限时保留预览，提示保留原件、把副本压缩到 192 KiB 以内或另选文件。其他 413 不据此判断分片是否开启。不要为导回自动建表或改动旧库。
 
-大文件上传沿用 128 KiB 分片和摘要校验，业务索引仍限 512 KiB。中断后相同内容可复用存储分片，不保证浏览器自动续传。分片 30 秒未确认时保留同一文件再次保存。提交 60 秒无回执或结果不明，先刷新检查文件和候选，禁止自动重发。在确认能迁移前不要把空间作为唯一备份。
+大文件上传沿用 128 KiB 分片和摘要校验，业务索引仍限 512 KiB。中断后相同内容可复用存储分片，不保证浏览器自动续传。私人工作台每组取片或每片上传可等待 60 秒。传片中断时先核对会话，自动恢复用尽后保留同一文件再次保存。提交 60 秒无回执或结果不明，先刷新检查文件和候选，禁止自动重发。在确认能迁移前不要把空间作为唯一备份。
 
 ## 交给接单旁聊
 
@@ -146,7 +154,7 @@ v1.0.25 手动加一镜默认 4 秒。旧项目短镜头未指定目标时，交
 
 ## Hatch 安装
 
-适用 v1.0.25 新装、私有本地所有者页面与 SDK 0.21.1。其他宿主沿用下节原件直装。新库只执行一次 schema.sql，仅建 mp_installation、mp_owner_check、mp_transfer_parts 三张空表，不覆盖已有安装。旧库先走升级和备份流程。保留宿主生成的入口、api.ts、Drizzle schema.ts 和项目严格选项。首次核验和实际构建后各做一次下列比对。
+适用 v1.0.26 新装、私有本地所有者页面与 SDK 0.21.1。其他宿主沿用下节原件直装。新库只执行一次 schema.sql，仅建 mp_installation、mp_owner_check、mp_transfer_parts 三张空表，不覆盖已有安装。旧库先走升级和备份流程。保留宿主生成的入口、api.ts、Drizzle schema.ts 和项目严格选项。首次核验和实际构建后各做一次下列比对。
 
 1. 发行 ZIP 的 `hatch/` 由 `node tools/space-host.mjs build EMPTY_DIR` 使用仓库锁定依赖生成。Git 源码没有成品时在具备同版依赖的受信环境运行该命令。不能编译就取同版完整 ZIP。签收原件与执行产物分别清点。先执行 `node tools/space-host.mjs verify hatch`，核对 binding.json 中输入摘要、各文件字节数、SHA-256、完整 mp- 标签与空配置。成品核对不需要联网或 npm 安装。
 2. 将 STAGE 交构建器作为原件核对目录，保留在实际构建工作区的独立目录，并执行 capture 和 capture-server。将 hatch/client/src 和 hatch/server/src 按路径导入实际工程，拷贝 schema.sql 到工程根，迁移内容须相同。只在副本 server/src/target.ts 的两个空串填可信管理记录的真实 slug 与清单 tag。运行 `node tools/space-host.mjs verify SPACE_ROOT hatch SLUG`。另存两次实际输出、迁移记录、真实构建依赖和授权范围。此标签不证明宿主当前构建身份。未经实测不得将输入清单复制成签收或生效回执。
@@ -168,7 +176,7 @@ node tools/space-host.mjs measure after hatch STAGE SPACE_ROOT SLUG EVIDENCE
 
 两次命令分别落盘一份 STAGE 和一份挂载清点，已有文件不覆盖。成功只表示源码清点一致。后续按[签收和验收角色](#编译版签收和验收角色)核对 profile 和 signoff。平台缺证时运行 `python3 verification/scripts/sidechat.py readiness 计划.json 回执目录`，退出 2 输出缺项。正式 preflight 必须独立通过，不允许把诊断清单当作回执。
 
-在报告同目录保存两次实读 STAGE 的 stage-received.json、stage-after-build.json，各含 files 数组。每项为 path、bytes、sha256，本版 99 份前端加 6 份服务端及 manifest.json 共 106 项。如需独立核查挂载，可在构建前后对实际工程运行 `node tools/space-host.mjs capture SPACE_ROOT hatch SLUG`，输出另存比对，不覆盖 measure 原件。设置报告 frontend.layout 为 hatch，target 填实际 slug，build 填完整 tag。frontend-receipt.json 的 received 与 serverReceived 填签收清点，built 和 serverBuilt 留空数组。仍须提供独立的挂载、动作与六个页面检查点证据才可标 verified。
+在报告同目录保存两次实读 STAGE 的 stage-received.json、stage-after-build.json，各含 files 数组。每项为 path、bytes、sha256，本版 100 份前端加 6 份服务端及 manifest.json 共 107 项。如需独立核查挂载，可在构建前后对实际工程运行 `node tools/space-host.mjs capture SPACE_ROOT hatch SLUG`，输出另存比对，不覆盖 measure 原件。设置报告 frontend.layout 为 hatch，target 填实际 slug，build 填完整 tag。frontend-receipt.json 的 received 与 serverReceived 填签收清点，built 和 serverBuilt 留空数组。仍须提供独立的挂载、动作与六个页面检查点证据才可标 verified。
 
 仅隔离候选使用 frontend.layout 为 acceptance 和 acceptance/capture.mjs，保留验收层与正式模块分别核对的清单。将封存后新页面实际读到的完整 JSON 存为 service-readback.json。服务 probe.target 取本次独立内存副本 services.target。检查器比较分支、参数摘要格式、截停点和应用计数，另由人工对照原始输入。未取得回执如实保留失败。进入正式安装须移除验收层、重做当前构建验收。
 
@@ -351,7 +359,7 @@ async function business(scope, caller, {payload}) {
 
 验收层用 musepot 提供同版正式业务路由，suiteBegin 绑定固定样本与本轮编号，suiteChunk 上传，runSuite 提交两轮并执行场景，suiteRead 读状态和 B01，suiteExport 仅导出 B07，inspect 查状态，audit 读封存计数。preview、verifyServices 仅限隔离操作。核对请求结构与实际回执，不能按名字自动放行。角色覆盖不能替代平台隔离和逐次调用证明，缺项只做独立实验，禁止交付。
 
-## v1.0.25 独立验收与六项媒体适配
+## v1.0.26 独立验收与六项媒体适配
 
 Proof 双空间实验仅对照原件、八项动作和本空间固定样本运行。预览与交付动作不挂载。独立复读须匹配本次会话和原件。平台私有性、存储隔离、派发日志与可信签发另查，缺失不得标正式通过。 模拟接收不计生产通过。
 

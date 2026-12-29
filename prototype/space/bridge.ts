@@ -1,9 +1,8 @@
 // The only boundary between the embedded client and the private space action.
-import {recordRead} from '../src/transport';
+import {recordFocus,recordRead,type TransferInit} from '../src/transport';
 export type Invoke = (input: {payload: string},signal?:AbortSignal) => Promise<{result: string}>;
 const chunkSize = 128 * 1024;
-type TransferInit = RequestInit & {onProgress?:(confirmed:number,total:number)=>void};
-type Binary = {id:string;group?:number; size:number; sha:string; mime:string; name?:string};
+type Binary = {id:string;group?:number; bulk?:boolean; maxGroup?:number; size:number; sha:string; mime:string; name?:string};
 type Reply = {status:number; data?:unknown; error?:string; revision?:number; file?:Binary; missing?:number};
 const hash = async (buffer: ArrayBuffer) => Array.from(
   new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),
@@ -15,16 +14,37 @@ function reject(status:number, error:string) {
 }
 const valid = (value:unknown):value is number => Number.isSafeInteger(value) && Number(value)>=0;
 
-// Only a lost read can be repeated. Parse and validate the returned receipt outside this helper.
-export async function readInstallation(invoke:Invoke,version:string,signal:AbortSignal){
-  const read=()=>invoke({payload:JSON.stringify({op:'installation',version})},signal);
-  signal.throwIfAborted();
-  try { return await read(); }
-  catch(error) {
-    if(signal.aborted||(error instanceof Error&&error.name==='AbortError')||
-        (typeof error==='object'&&error!==null&&'status' in error))throw error;
-    return read();
+// Restrict recovery to the two read-only calls. Each attempt can be cancelled even
+// when the host never settles its promise. An empty installation is a valid 503.
+export async function readInstallation(invoke:Invoke,version:string,signal:AbortSignal,receipt?:{build:string;hash:string},recovering=false){
+  const payload=JSON.stringify(receipt?
+    {op:'ownerPrivate',mode:'status',version,build:receipt.build,hash:receipt.hash}:{op:'installation',version});
+  const transient=[408,500,502,503,504];
+  async function attempt(ms:number){
+    signal.throwIfAborted();
+    const timeout=new AbortController();
+    const current=AbortSignal.any([signal,timeout.signal]);
+    const timer=setTimeout(()=>timeout.abort(new DOMException('Read timed out','TimeoutError')),ms);
+    try{
+      const cancelled=new Promise<never>((_,fail)=>current.addEventListener('abort',()=>fail(current.reason),{once:true}));
+      const response=await Promise.race([invoke({payload},current),cancelled]);
+      current.throwIfAborted();
+      return response;
+    }finally{clearTimeout(timer);}
   }
+  // A paused poll already has an outer deadline. Give a sleeping host one
+  // uninterrupted request instead of restarting the short first-load budget.
+  if(recovering&&!receipt)return attempt(30000);
+  try{
+    const response=await attempt(receipt?8000:3000);
+    const reply=JSON.parse(response.result);
+    if(!transient.includes(reply?.status)||(!receipt&&reply.status===503&&reply.data?.phase==='awaitingSync'))return response;
+  }catch(error){
+    const status=error&&typeof error==='object'&&'status' in error?error.status:undefined;
+    if(signal.aborted||error instanceof SyntaxError||(error instanceof Error&&error.name==='AbortError')||
+       (status!=null&&status!==0&&status!==''&&!transient.includes(Number(status))))throw error;
+  }
+  return attempt(receipt?16000:5000);
 }
 
 export type LinkState = 'ready'|'checking'|'offline'|'changed'|'denied';
@@ -40,10 +60,14 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   let checking:Promise<void>|undefined;
   let committing:Promise<Reply>|undefined;
   let last=Date.now(), epoch=0, busy=0;
+  let focusAfter=0;
+  const waitingForLink=new Set<()=>void>();
   function report(next:LinkState){
     state=next;
+    if(next==='ready')focusAfter=0;
     if(next==='denied'||next==='changed')discardPartial();
     notify?.(next);
+    if(next==='ready'||next==='denied'||next==='changed')for(const resume of waitingForLink)resume();
   }
   const interrupted=()=>new DOMException('连接已中断','ConnectionInterrupted');
   const transient=[408,500,502,503,504];
@@ -58,9 +82,30 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   const networkLoss=(e:unknown)=>!(e instanceof SyntaxError||
     e instanceof Error&&(e.name==='AbortError'||e.message==='Invalid space reply')||
     httpStatus(e)!==undefined);
+  function requestFocus(button:HTMLButtonElement){
+    if(!window.top||window.top===window)return;
+    const start=performance.now();
+    if(start<focusAfter)return;
+    focusAfter=start+30000;
+    try{
+      window.top.focus();
+      if(document.hasFocus())recordFocus('ignored',start);
+      else{
+        button.focus({preventScroll:true});
+        recordFocus(document.hasFocus()&&document.activeElement===button?'returned':'lost',start);
+      }
+    }catch{recordFocus('blocked',start);}
+  }
   async function probe(){
     for(const [pause,deadline] of [[0,5000],[1000,10000],[3000,15000]] as const){
       if(pause)await new Promise(resolve=>setTimeout(resolve,pause));
+      // One foreground handback after a lost probe while the output dialog owns
+      // focus. Never move focus away from text entry, another tab or window.
+      if(pause===1000&&notify&&document.hasFocus?.()&&!document.hidden&&navigator.onLine){
+        const owner=document.activeElement;
+        if(owner instanceof HTMLButtonElement&&!owner.disabled&&
+          owner.closest('dialog[open]')?.querySelector('[data-await-video="true"]'))requestFocus(owner);
+      }
       try{
         const before=revision;
         const reply=await attempt({op:'request',method:'GET',path:'/api/status'},null,deadline);
@@ -106,17 +151,40 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       if(state==='offline')void check();
       else if(state==='ready'&&revision!==undefined&&Date.now()-last>=45000)void check(true);
     };
-    const timer=setInterval(()=>{if(Date.now()-last>=45000)wake();},15000);
+    // Outside a stalled video dialog only deliberate read controls request focus.
+    // Hand it back before the preview opens. Only probe() can confirm recovery.
+    let lastView=Date.now();
+    const activate=(event:MouseEvent)=>{
+      if(state==='changed'||state==='denied'||!event.isTrusted||event.defaultPrevented||
+         event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||
+         document.hidden||!document.hasFocus()||!navigator.onLine||!window.top||window.top===window)return;
+      const button=event.target instanceof Element&&event.target.closest<HTMLButtonElement>('button[data-host-wake]');
+      if(!button||button.disabled||Date.now()-Number(button.dataset.dragSuppressed||0)<350||
+         (document.activeElement!==button&&document.activeElement!==document.body))return;
+      // The outer host can sleep even while the last background poll was healthy.
+      const idle=Date.now()-lastView>=45000;
+      lastView=Date.now();
+      if(state==='ready'&&(!idle||revision===undefined))return;
+      requestFocus(button);
+      if(state==='ready')void check(true);
+      else wake();
+    };
+    document.addEventListener('click',activate,true);
+    const timer=setInterval(()=>{if(state==='offline'||Date.now()-last>=45000)wake();},15000);
     window.addEventListener('offline',lost);
     window.addEventListener('online',wake);
     window.addEventListener('focus',wake);
+    window.addEventListener('pageshow',wake);
     document.addEventListener('visibilitychange',wake);
     return ()=>{
       notify=undefined;
+      for(const resume of waitingForLink)resume();
+      document.removeEventListener('click',activate,true);
       clearInterval(timer);
       window.removeEventListener('offline',lost);
       window.removeEventListener('online',wake);
       window.removeEventListener('focus',wake);
+      window.removeEventListener('pageshow',wake);
       document.removeEventListener('visibilitychange',wake);
     };
   }
@@ -143,7 +211,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       if(reply&&!(reply.status===200&&before!==undefined&&reply.revision===before&&revision!==before&&
         (/^\/api\/gen\/(pending|result)\//.test(message.path??'')||personal&&message.path?.startsWith('/api/files/'))))return reply;
     }
-    return attempt(message,signal);
+    return attempt(message,signal,undefined,true);
   }
   // Only for reads and uncommitted parts. A missing reply requires reconciliation.
   async function tryRecoverable(message:Message,signal?:AbortSignal|null):Promise<Reply|undefined>{
@@ -166,10 +234,15 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   }
   // Limit both normal reads and file workers. Status and the serial write queue
   // have independent capacity. A waiting read consumes none of its RPC timeout.
-  let slots=3, quickGroups=0, slowLink=false;
+  let slots=3, quickGroups=0, slowLimit=0, steadyGroups=0;
+  function narrow(count:number){
+    quickGroups=steadyGroups=0;
+    // Concurrent slow replies for the same width should only reduce it once.
+    slowLimit=Math.min(slowLimit||4,count>4?4:count>2?2:1);
+  }
   const waiting:Array<()=>void>=[], chunks:Array<()=>void>=[];
   function admit(){
-    const reserve=slowLink?2:quickGroups>=2?0:1;
+    const reserve=slowLimit?2:quickGroups>=2?0:1;
     while(slots){
       const next=waiting.shift()??(slots>reserve?chunks.shift():undefined);
       if(!next)return;
@@ -177,7 +250,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       next();
     }
   }
-  async function attempt(message:Message, signal?:AbortSignal|null, deadline?:number):Promise<Reply> {
+  async function attempt(message:Message, signal?:AbortSignal|null, deadline?:number,retry=false):Promise<Reply> {
     if(!personal||deadline||!isRead(message))return send(message,signal,deadline);
     const chunk=message.op==='get';
     const queue=chunk?chunks:waiting;
@@ -195,16 +268,17 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     try{
       await connected(signal);
       const start=performance.now();
-      const reply=await send(message,signal);
+      const reply=await send(message,signal,undefined,retry&&!!message.path?.startsWith('/api/files/'));
       if(chunk){
         const elapsed=performance.now()-start;
-        if(elapsed>=10000)slowLink=true;
-        if(elapsed>=3000)quickGroups=0;
-        else if(reply.status===200){
-          quickGroups++;
-          if(slowLink&&quickGroups>=2){
-            slowLink=false;
-            quickGroups=0;
+        if(elapsed>=10000)narrow(Number(message.count));
+        else if(reply.status!==200)quickGroups=steadyGroups=0;
+        else{
+          quickGroups=elapsed<3000?quickGroups+1:0;
+          // High latency alone need not strand a file at one RPC per part.
+          if(slowLimit&&++steadyGroups>=2){
+            slowLimit=quickGroups>=2?0:Math.min(4,slowLimit*2);
+            steadyGroups=quickGroups=0;
           }
         }
       }
@@ -214,12 +288,13 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       admit();
     }
   }
-  async function send(message:Message, signal?:AbortSignal|null, deadline?:number):Promise<Reply> {
+  async function send(message:Message, signal?:AbortSignal|null, deadline?:number,metadataRetry=false):Promise<Reply> {
     const resumable=message.op==='begin'||message.op==='put';
     const submitting=message.op==='commit'||message.path==='/api/takes/manual'||(message.method==='POST'&&message.path==='/api/t/projects');
     const reading=isRead(message);
     const started=performance.now();
-    const timeout=AbortSignal.timeout(deadline??(message.path==='/api/takes/render'?180000:submitting?60000:30000));
+    const part=personal&&(message.op==='get'||message.op==='put');
+    const timeout=AbortSignal.timeout(deadline??(message.path==='/api/takes/render'?180000:submitting||part||metadataRetry?60000:30000));
     const active=signal?AbortSignal.any([signal,timeout]):timeout;
     active.throwIfAborted();
     let abort: (()=>void)|undefined;
@@ -249,6 +324,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
         if(typeof status==='number'&&transient.includes(status))return {status};
       }
       if(personal&&reading&&!deadline&&!signal?.aborted&&networkLoss(e)){
+        if(message.op==='get')narrow(Number(message.count));
         quickGroups=0;
         if(state==='ready')void check();
         if(message.op==='get'||message.path?.startsWith('/api/files/'))throw interrupted();
@@ -265,14 +341,25 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     if(state==='ready')void check();
     return interrupted();
   }
-  async function read(file:Binary,caller?:AbortSignal|null,parts:Uint8Array[] = []) {
+  async function read(file:Binary,caller?:AbortSignal|null,parts:Uint8Array[] = [],progress?:TransferInit['onProgress'],preview?:TransferInit['onPreview']) {
     if(!file.id||!valid(file.size)||!file.mime||!file.sha)throw Error('Invalid file metadata');
     // Stop only sibling requests for this file, including those waiting for a slot.
     const stop=personal?new AbortController():null;
     const signal=stop?(caller?AbortSignal.any([caller,stop.signal]):stop.signal):caller;
     const count=Math.ceil(file.size/chunkSize);
     const group=file.group===4?4:1;
-    let next=0;
+    // Both endpoints must opt in. Never infer the host's response limit from its input limit.
+    let wide=personal&&group===4&&file.bulk===true&&file.maxGroup===8&&!slowLimit;
+    let confirmed=parts.reduce((n,part)=>n+part.byteLength,0);
+    let next=0,prefix=0;
+    function feed(){
+      if(!preview||!personal||file.mime!=='video/mp4'||count<=8)return;
+      while(parts[prefix]){
+        preview(parts[prefix].slice(),prefix*chunkSize);
+        prefix++;
+      }
+    }
+    feed();
     async function receive(first:number,length:number,reply:Reply){
       if(personal&&transient.includes(reply.status))throw fileInterrupted();
       const batch=group>1?reply.data:[reply.data];
@@ -285,22 +372,30 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
           throw Error('Invalid file chunk');
         signal?.throwIfAborted();
         parts[index]=bytes;
+        confirmed+=bytes.byteLength;
       }
+      // Completion belongs to the whole-file digest below.
+      feed();
+      if(confirmed<file.size)progress?.(confirmed,file.size);
     }
     async function worker() {
       while(next<count) {
         while(parts[next])next++;
         if(next>=count)return;
         const first=next;
-        const limit=personal&&slowLink?1:personal&&quickGroups<2?Math.min(group,2):group;
+        const limit=personal&&slowLimit?Math.min(group,slowLimit):wide?8:personal&&!file.bulk&&quickGroups<2?Math.min(group,2):group;
         while(next<count&&next-first<limit&&!parts[next])next++;
         const length=next-first;
         try {
           const query=(index:number,size:number)=>({op:'get',id:file.id,index,...(group>1?{count:size}:{})});
-          const reply=await tryRecoverable(query(first,length),signal);
-          if(reply)await receive(first,length,reply);
+          const reply=await tryRecoverable(query(first,length),signal).catch(error=>{
+            if(length<=4||signal?.aborted||httpStatus(error)!==413)throw error;
+            return undefined;
+          });
+          if(reply&&!(length>4&&reply.status===413))await receive(first,length,reply);
           else {
             // Retry only the failed range, in smaller sequential batches on this worker.
+            wide=false;
             const step=Math.ceil(length/2);
             for(let offset=0;offset<length;offset+=step){
               const size=Math.min(step,length-offset);
@@ -339,8 +434,28 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     }
     recent.set(key,data);
   }
-  async function media(file:Binary,signal:AbortSignal|null|undefined,force:boolean){
-    if(file.group!==4||signal||!personal&&(force||file.size>16*1024*1024))return read(file,signal);
+  // Keep the existing decoder and the verified parts alive across a host outage.
+  // Only watch() probes while offline. A dismissed preview must not leave a waiter.
+  async function resumeLink(signal:AbortSignal){
+    signal.throwIfAborted();
+    if(state==='ready'&&!checking)void check();
+    if(checking)await checking;
+    if(state==='offline'&&notify){
+      await new Promise<void>(resolve=>{
+        signal.throwIfAborted();
+        const finish=()=>{
+          waitingForLink.delete(finish);
+          signal.removeEventListener('abort',finish);
+          resolve();
+        };
+        waitingForLink.add(finish);
+        signal.addEventListener('abort',finish,{once:true});
+      });
+    }
+    await connected(signal);
+  }
+  async function media(file:Binary,{signal,onProgress:progress,onPreview,previewSignal}:TransferInit,force:boolean,path:string){
+    if(file.group!==4||signal||!personal&&(force||file.size>16*1024*1024))return read(file,signal,[],progress);
     const key=JSON.stringify([file.id,file.sha,file.mime,file.size]);
     const active=loading.get(key);
     if(active)return active;
@@ -351,7 +466,41 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       return cached;
     }
     const parts=Array.isArray(cached)?cached:[];
-    const pending=read(file,signal,parts);
+    const pending=(async()=>{
+      if(!personal||force||!onPreview||!previewSignal||file.mime!=='video/mp4'||file.size<=8*chunkSize)
+        return read(file,signal,parts,progress,force?undefined:onPreview);
+      // revision advances only on a confirmed write by this tab. The probe
+      // and the new receipt must agree with it, even after an earlier autosave.
+      let sent=0,stalls=0,high=0;
+      const feed=(bytes:Uint8Array,offset:number)=>{
+        if(offset<sent)return;
+        onPreview(bytes,offset);
+        sent+=bytes.length;
+      };
+      for(let round=0;;round++){
+        try{
+          if(round){
+            await resumeLink(previewSignal);
+            const fresh=await rpc({op:'request',method:'GET',path},previewSignal);
+            if(transient.includes(fresh.status))throw fileInterrupted();
+            const next=fresh.file;
+            if(fresh.status!==200||fresh.revision!==revision||
+              !next||next.id!==file.id||next.sha!==file.sha||next.size!==file.size||next.mime!==file.mime||
+              next.group!==file.group||next.bulk!==file.bulk||next.maxGroup!==file.maxGroup)
+              throw Error('Preview changed');
+          }
+          return await read(file,previewSignal,parts,progress,feed);
+        }catch(error){
+          if(previewSignal.aborted)throw interrupted();
+          if(state==='denied'||state==='changed')throw Error('Preview unavailable');
+          if(!sent||!(error instanceof DOMException&&error.name==='ConnectionInterrupted')||round>=8)throw error;
+          const received=parts.filter(Boolean).length;
+          stalls=received>high?0:stalls+1;
+          if(stalls>=3)throw error;
+          high=received;
+        }
+      }
+    })();
     loading.set(key,pending);
     try{
       const blob=await pending;
@@ -476,7 +625,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       throw Error('Wrong file receipt');
     }
     if(reply.file){
-      const blob=await media(reply.file,signal,/[?&]v=[1-9]/.test(path)).catch(error=>{
+      const blob=await media(reply.file,init,/[?&]v=[1-9]/.test(path),path).catch(error=>{
         if(!write)recordRead(path,'file-failed',started);
         throw error;
       });

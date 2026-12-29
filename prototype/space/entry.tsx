@@ -8,7 +8,7 @@ import { t } from '../src/i18n';
 function ReadLog(){
   const [lines,set]=useState<string[]>();
   return <div className="mp-reads">
-    <button aria-expanded={!!lines} onClick={()=>set(lines?undefined:readSnapshot())}>{t('读取记录')}</button>
+    <button data-host-wake="" aria-expanded={!!lines} onClick={()=>set(lines?undefined:readSnapshot())}>{t('读取记录')}</button>
     {lines&&<section>
       <strong>{t('本页最近的读取 · 最新在前')}</strong>
       <p>{t('仅在本页保留。重新展开可更新。')}</p>
@@ -37,14 +37,14 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
       root.innerHTML = markup;
       let build = session?.build;
       let synchronized = false;
-      async function read(signal: AbortSignal) {
-        const { result } = await readInstallation(invoke,revision,signal);
+      async function read(signal: AbortSignal,recovering=false) {
+        const { result } = await readInstallation(invoke,revision,signal,undefined,recovering);
         signal.throwIfAborted();
         const { status, data } = JSON.parse(result);
         const empty = status === 503 && data?.phase === 'awaitingSync' && data.entryReady === false && !synchronized;
         if ((!empty && (status !== 200 || data?.phase === 'awaitingSync')) ||
             data?.version !== revision || typeof data.build !== 'string' || !/^mp-[a-f0-9]{64}$/.test(data.build) ||
-            (build && data.build !== build)) throw Error('Installation status unavailable');
+            (build && data.build !== build)) throw Object.assign(Error('Installation status unavailable'),{status});
         build = data.build;
         if (!empty) synchronized = true;
         return data;
@@ -66,13 +66,14 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
       }
       const workspaceCall=(hash:string,mode:string,personal:boolean,request?:unknown,signal?:AbortSignal) => {
         if(!build || !synchronized) throw Error('Trial unavailable');
+        if(personal&&mode==='status'&&signal)return readInstallation(invoke,revision,signal,{build,hash});
         return invoke({payload:JSON.stringify({op:personal?'ownerPrivate':'ownerTrial',version:revision,build,hash,mode,request})},signal);
       };
       return mountProgress(root, read, () => session ? false : setReady(true), startCheck, record, {
         async call(hash:string,mode:string,personal=false,signal?:AbortSignal) {
-          const timeout=mode==='status'?AbortSignal.timeout(8000):undefined;
+          const timeout=mode==='status'&&!personal?AbortSignal.timeout(8000):undefined;
           const {result}=await workspaceCall(hash,mode,personal,undefined,
-            timeout&&signal?AbortSignal.any([timeout,signal]):timeout);
+            timeout&&signal?AbortSignal.any([timeout,signal]):timeout??signal);
           const reply=JSON.parse(result);
           if(reply.status!==(mode==='status'?200:201))throw Error('Trial not confirmed');
           return reply.data;

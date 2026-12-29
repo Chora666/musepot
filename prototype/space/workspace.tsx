@@ -33,13 +33,21 @@ export async function createWorkspace(invoke: Invoke, encode: Encode, personal=f
     const mediaInterrupted=useInterruptedMedia();
     useEffect(()=>{
       let timer:number|undefined;
+      let offline=false;
       const stop=transport.watch(state=>{
         setLink(state);
         window.clearTimeout(timer);
+        if(state==='offline')offline=true;
+        if(state==='changed'||state==='denied')offline=false;
         if(state==='ready'){
           retryInterrupted();
           // Let a failed media request settle even when the probe responds immediately.
-          timer=window.setTimeout(retryInterruptedMedia,0);
+          // A healthy heartbeat alone must not loop on a persistently failing file.
+          timer=window.setTimeout(()=>{
+            const restored=offline;
+            offline=false;
+            retryInterruptedMedia(restored);
+          },0);
         }
       });
       return ()=>{window.clearTimeout(timer);stop?.();};
@@ -51,7 +59,7 @@ export async function createWorkspace(invoke: Invoke, encode: Encode, personal=f
       {link!=='ready'&&<div className="mp-connection" role="status">
         <span>{link==='checking'?t('正在恢复连接…'):link==='changed'?t('版本已变化，请先复制未同步内容，再重开核对。'):
           link==='denied'?t('请使用空间所有者账号重新打开。'):t('连接已中断，请保留当前页面。')}</span>
-        {link!=='checking'&&<button onClick={()=>void transport.check()}>{t('检查连接')}</button>}
+        {link!=='checking'&&<button data-host-wake="" onClick={()=>void transport.check()}>{t('检查连接')}</button>}
       </div>}
       <MusePotProvider><Startup connected={link==='ready'}/></MusePotProvider>
     </div>;

@@ -77,8 +77,9 @@ export async function dispatch(scope,port,payload,ledger,delivery){
   }))}:store;
   const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline});
   const business=caller(scope,'business');
+  const maxGroup=port.expandBatch&&port.maxGroup===8?8:4;
   if(q.op==='get'&&q.count!==undefined&&port.expandPart){
-    if(!Number.isInteger(q.count)||q.count<1||q.count>4||!Number.isSafeInteger(q.index))return JSON.stringify({status:400});
+    if(!Number.isInteger(q.count)||q.count<1||q.count>maxGroup||!Number.isSafeInteger(q.index))return JSON.stringify({status:400});
     // Each batch uses one scoped read snapshot. Keep the normal business and
     // file checks on every index, without sharing a transaction across actions.
     try{
@@ -88,9 +89,11 @@ export async function dispatch(scope,port,payload,ledger,delivery){
         for(let i=0;i<q.count;i++){
           const part=await read(business,{op:'get',id:q.id,index:q.index+i});
           if(part.status!==200)return JSON.stringify(part);
-          if(part.data.stored)await port.expandPart(part.data);
           data.push(part.data);
         }
+        const stored=data.filter(part=>part.stored);
+        if(stored.length>1&&port.expandBatch)await port.expandBatch(stored);
+        else for(const part of stored)await port.expandPart(part);
         return JSON.stringify({status:200,data});
       });
     }catch(error){
@@ -98,7 +101,11 @@ export async function dispatch(scope,port,payload,ledger,delivery){
     }
   }
   const reply=await act(business,q);
-  if(reply.file&&port.expandPart)reply.file.group=4;
+  if(reply.file&&port.expandPart){
+    reply.file.group=4;
+    if(port.expandBatch)reply.file.bulk=true;
+    if(maxGroup>4)reply.file.maxGroup=maxGroup;
+  }
   return JSON.stringify(reply);
 }
 export function inspectBody(body){

@@ -4,7 +4,7 @@ import '../musepot.css';
 import { MusePotDotGrid, MusePotFxOverlay, MusePotHeaderBrand, MusePotMarkSvg, useMusePotTheme, type MusePotFxHandle } from '../MusePot';
 import { CaptureButton } from './QuickCapture';
 import { DirectionPicker } from '../DirectionPicker';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { pendingSource } from '../SourceReview';
 import { GenerationChoice } from '../ui';
@@ -149,7 +149,7 @@ function CanvasEditor({ id }: { id: string }) {
       const current=sessionStorage.getItem('canvas-view:'+id);
       if(current)return JSON.parse(current)??{};
       const legacy=sessionStorage.getItem('vp:'+id);
-      return legacy?{viewport:JSON.parse(legacy)}:{};
+      return legacy?{canvas:id,viewport:JSON.parse(legacy)}:{};
     }catch{return {};}
   });
   const [vp, setVpState] = useState<Viewport>(session.viewport??{x:40,y:80,zoom:1});
@@ -211,6 +211,7 @@ function CanvasEditor({ id }: { id: string }) {
   const [ready, setReady] = useState(false);
   const [focusIds,focusOn]=useState<string[]>();
   const mobileTarget = useRef<string>();
+  const frameSize = useRef<{width:number;height:number}>();
 
   const nodes = useMemo(() => (rawNodes ?? []).map((n) => {
     const node = local[n.id] ? { ...n, ...local[n.id] } : n;
@@ -269,9 +270,12 @@ function CanvasEditor({ id }: { id: string }) {
       const a=byId.get(e.from_id)!;
       return a.x+a.w>=byId.get(e.to_id)!.x;
     });
-    const pad = Math.min(reversed?60:r.width < 768 ? 24 : 48, r.height / 6, r.width / 6);
+    // 恢复选区时给卡下编辑区留出空间，手动「适应全部」会自行收起编辑区。
+    const panel=apply===layoutVp?el.parentElement?.querySelector<HTMLElement>('.node-composer'):null;
+    const height=r.height-(panel?panel.offsetHeight+(r.width<660?60:8)+12:0);
+    const pad = Math.min(reversed?60:r.width < 768 ? 24 : 48, height / 6, r.width / 6);
     const head=grouping||(back&&ids&&ids.length>1)?64:0;
-    let W = r.width - pad * 2, H = r.height - pad * 2-head;
+    let W = r.width - pad * 2, H = height - pad * 2-head;
     if(W<=0 || H<=0)return;
     const scale=()=>Math.min(1.15, W / (maxX - minX || 1), H / (maxY - minY || 1));
     let zoom=scale(), offset=0;
@@ -279,7 +283,7 @@ function CanvasEditor({ id }: { id: string }) {
     const map=el.parentElement?.querySelector('.nav-panel')?.getBoundingClientRect();
     if(map && !ids?.length && map.width>184 && ns.some(n=>
       r.left+r.width/2+(n.x+n.w-(minX+maxX)/2)*zoom>map.left-24 &&
-      r.top+r.height/2+(n.y-(minY+maxY)/2)*zoom<map.bottom+40)){
+      r.top+height/2+(n.y-(minY+maxY)/2)*zoom<map.bottom+40)){
       const trimX=r.right-map.left, trimY=map.bottom-r.top;
       if(trimX/W<trimY/H && W>trimX)W-=trimX;
       else if(H>trimY){offset=trimY;H-=offset;}
@@ -310,10 +314,10 @@ function CanvasEditor({ id }: { id: string }) {
       setCompose(saved.composing);
       if(!selected.length&&!saved.composing&&liveEdges.some(e=>e.id===session.edge))setSelEdge(session.edge!);
       const lostSelection=selected.length!==(saved.selected?.length??0);
-      if (!lostSelection && saved.width === wrap.current?.parentElement?.clientWidth && saved.height === wrap.current?.parentElement?.clientHeight) {
-        mobileTarget.current = selected.length === 1 ? selected[0] : undefined;
-        setVp(saved.viewport);
-      } else requestAnimationFrame(() => fit(selected,false,layoutVp));
+      mobileTarget.current = selected.length === 1 ? selected[0] : undefined;
+      layoutVp(saved.viewport);
+      // 选中某个结果并不等于请求只定位该卡。等编辑区挂载后再按新尺寸适配。
+      frameSize.current={width:lostSelection?0:saved.width??0,height:saved.height??0};
     } else if (!session.viewport) {
       if (canvas.viewport) setVp(canvas.viewport);
       else if (wrap.current && wrap.current.clientWidth < 768 && nodes.length > 1) {
@@ -1015,21 +1019,25 @@ function CanvasEditor({ id }: { id: string }) {
       return tip<y&&tip>above-14?Math.max(6,tip-66):above;
     return Math.min(height-52,tip>=y&&tip<below+60?tip+20:below);
   }
-  useEffect(() => {
-    if (!ready) return;
-    function resize() {
-      if (drag || !wrap.current || document.documentElement.classList.contains('keyboard')) return;
-      const area = rect();
-      if(floating&&single)return frameComposer(single);
-      const clipped = (n: CanvasNode) => {
-        const x = n.x * vp.zoom + vp.x, y = n.y * vp.zoom + vp.y;
-        return x < 0 || y < 0 || x + n.w * vp.zoom > area.width || y + n.h * vp.zoom > area.height;
-      };
-      if (sel.size ? nodes.some(n => sel.has(n.id) && clipped(n)) : nodes.every(clipped)) fit([...sel],false,layoutVp);
-    }
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, [ready, drag, vp, nodes, sel, fit, floating]);
+  useLayoutEffect(() => {
+    const frame=wrap.current?.parentElement;
+    if(!ready||!frame)return;
+    const resize=()=>{
+      const width=frame.clientWidth,height=frame.clientHeight;
+      if(!width||!height)return;
+      const previous=frameSize.current;
+      frameSize.current={width,height};
+      if(!previous||(width===previous.width&&height===previous.height))return;
+      if(drag||navigating||document.documentElement.classList.contains('keyboard'))return;
+      // 只调整当前显示，后续主动平移、缩放或更换选区仍走正常保存路径。
+      restoredView.current??={};
+      fit(undefined,false,layoutVp);
+    };
+    resize();
+    const observer=new ResizeObserver(resize);
+    observer.observe(frame);
+    return ()=>observer.disconnect();
+  },[ready,drag,navigating,fit,layoutVp]);
 
   function frameComposer(single:CanvasNode) {
       const area=rect();
