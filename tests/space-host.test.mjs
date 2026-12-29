@@ -134,7 +134,18 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       if(q.op==='ownerCheck'&&loseReply){loseReply=false;throw Error('Lost check response');}
       return response;
     });
-    const details=p.getByRole('button',{name:'安装详情',exact:true});
+    const button=name=>p.getByRole('button',{name,exact:true});
+    const details=button('安装详情');
+    const fullHeight=async()=>{
+      await button('快速创作').waitFor();
+      assert.equal(await p.locator('.mp-trial').count(),0);
+      assert.equal(await p.locator('#mp-space .app').evaluate(el=>{
+        const rect=el.getBoundingClientRect();
+        return rect.top===0&&Math.abs(rect.height-innerHeight)<1&&document.documentElement.scrollWidth<=innerWidth;
+      }),true);
+      assert.equal(await details.count(),0);
+      assert.equal(await button('读取记录').count(),0);
+    };
     await p.goto('https://localhost/');
     await p.getByText('重新连接',{exact:true}).waitFor();
     assert.deepEqual(writes,[]);
@@ -148,7 +159,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     db.exec('ROLLBACK TO missing; RELEASE missing');
     writes.length=0;
     await p.reload();
-    await p.getByRole('button',{name:'快速创作',exact:true}).waitFor();
+    await fullHeight();
     assert.deepEqual(writes,['ownerCheck','ownerInstall','ownerInstall','install-private']);
     const row=()=>db.prepare('SELECT * FROM mp_installation').get();
     const before=row();
@@ -157,9 +168,22 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     assert.equal(before.seq,0);
     assert.equal(JSON.parse(before.ledger).seq,2);
     await p.reload();
-    await p.getByRole('button',{name:'快速创作',exact:true}).waitFor();
+    await fullHeight();
     assert.equal(await p.locator('#owner').count(),0);
     if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({path:join(process.env.MP_PRIVATE_SHOTS,'workspace-'+width+'.png')});
+    const about=button('关于');
+    await about.click();
+    await details.waitFor();
+    if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({animations:'disabled',path:join(process.env.MP_PRIVATE_SHOTS,'about-'+width+'.png')});
+    const log=button('读取记录');
+    await log.click();
+    await p.locator('.about-content pre').waitFor();
+    assert.equal(await p.locator('.about-content').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+    await log.click();
+    assert.equal(await p.locator('.about-content pre').count(),0);
+    await button('关闭').click();
+    await fullHeight();
+    await about.click();
     await details.click();
     await p.getByText('私人工作台已安装',{exact:true}).waitFor();
     assert.equal(await p.locator('#identity code').innerText(),tag);
@@ -167,7 +191,7 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     assert.ok(await p.locator('details > ol').isHidden());
     if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({path:join(process.env.MP_PRIVATE_SHOTS,'details-'+width+'.png')});
     await p.getByRole('button',{name:'进入私人工作台',exact:true}).click();
-    await details.waitFor();
+    await fullHeight();
     assert.deepEqual(row(),before);
     assert.equal(writes.length,4);
     assert.deepEqual(errors,[]);
@@ -209,7 +233,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.27'};
+  const read={op:'installation',version:'1.0.28'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

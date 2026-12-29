@@ -230,7 +230,7 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
       phase:'awaitingSync',services:{candidates:['image']}}})};
     return {result:JSON.stringify(message.op==='installation'?{status:200,data:status}:{status:200,data:[],revision:1})};
   });
-  await p.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">'+
+  await p.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><style>'+outputFiles.find(f=>f.path.endsWith('.css')).text+'</style><div id="root"></div><script type="module">'+
     outputFiles.find(f=>f.path.endsWith('.js')).text.replaceAll('</script','<\\/script')+'</script>'}));
   await p.clock.install();
   await p.addInitScript(()=>{ if(!sessionStorage.started){ localStorage['onset:test']='draft';sessionStorage.started='1'; } });
@@ -366,7 +366,8 @@ test('MP-084 暂存的真实空间入口在交付前只取进度，返工、重�
   await p.getByText('重新连接',{exact:true}).waitFor();
   assert.ok(calls.slice(checkpoint).every(q=>q.op==='installation'));
   status.bootstrap.confirmedAt=3;
-  await p.reload();
+  await p.goto('http://127.0.0.1:5188/');
+  await p.getByRole('button',{name:'关于',exact:true}).click();
   const details=p.getByRole('button',{name:'安装详情'});
   await details.waitFor();
   assert.ok(await p.locator('#owner').isHidden());

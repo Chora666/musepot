@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.27</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.28</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -33,7 +33,7 @@ Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://git
 
 **[继续创作](screenshots/desktop/home.png)**　首页横幅只显示最后打开的项目。手机显示最新一张画面，平板和电脑按可用宽度拼图。点横幅回到上次编辑的位置。
 
-点左栏底部的[关于](screenshots/desktop/about.png)查看版本、作者、MIT 许可和 GitHub 仓库。侧栏收起时点 ⓘ，手机从[工作台页尾](screenshots/mobile/about.png)进入。
+点左栏底部的[关于](screenshots/desktop/about.png)查看版本、作者、MIT 许可和 GitHub 仓库。侧栏收起时点 ⓘ，手机从[工作台页尾](screenshots/mobile/about.png)进入。私人工作台的[「关于」](docs/installation/about-390.png)里还可以查看安装详情和读取记录。
 
 ## 《晚班列车》是怎么拍的
 

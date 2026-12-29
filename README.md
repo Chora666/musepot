@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.27</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.28</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -35,7 +35,7 @@ Muse follows [INSTALL.md](INSTALL.md) to verify and install `MusePot-vX.Y.Z.zip`
 
 **[Keep creating](screenshots/en/desktop/home.png)** shows only the last project you opened. Phones show the latest still. Tablets and computers fit more stills as space allows. Select the banner to pick up where you left off.
 
-Select [About](screenshots/en/desktop/about.png) at the bottom of the sidebar to see the version, creator, MIT license and GitHub link. When the sidebar is collapsed, select ⓘ. On phones, find [About](screenshots/en/mobile/about.png) at the bottom of Home.
+Select [About](screenshots/en/desktop/about.png) at the bottom of the sidebar to see the version, creator, MIT license and GitHub link. When the sidebar is collapsed, select ⓘ. On phones, find [About](screenshots/en/mobile/about.png) at the bottom of Home. In a private workspace, [About](docs/installation/about-390.png) also contains Setup details and the read log.
 
 ## Making The Late Train
 

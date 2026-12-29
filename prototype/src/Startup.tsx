@@ -4,7 +4,8 @@ import { useRoute } from './router';
 import { t } from './i18n';
 import { MusePotLogoSvg, MusePotPotSvg, useReducedMotion } from './MusePot';
 import { App } from './App';
-import { inSpace } from './transport';
+import { inPrivateSpace, inSpace } from './transport';
+import { AboutButton } from './ui';
 
 function firstReads(page: string, id?: string) {
   switch (page) {
@@ -56,6 +57,7 @@ function Opening({enter,connected}: {enter:(ready:boolean)=>void;connected:boole
       </div>
       {inSpace()&&!failed&&!page&&<span>{t('正在读取项目…')}</span>}
       {failed&&<button className="btn primary" onClick={()=>{setState('waiting');retry(n=>n+1);}}>{t('重试')}</button>}
+      {failed&&inPrivateSpace()&&<AboutButton/>}
     </section>
   </main>;
 }

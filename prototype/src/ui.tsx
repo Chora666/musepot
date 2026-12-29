@@ -1,6 +1,6 @@
 import { t, tn, locale } from './i18n';
 import { revision } from '../../version.json';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { useToasts } from './ui-store';
 import { getPixelIconRects, PIXEL_ICON_GRIDS } from './PixelIcons';
@@ -93,7 +93,10 @@ export function useModal(open=true) {
   return ref;
 }
 
+export const AboutTools = createContext<ReactNode>(null);
+
 export function AboutButton({ compact = false }: { compact?: boolean }) {
+  const tools = useContext(AboutTools);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return <>
@@ -110,6 +113,7 @@ export function AboutButton({ compact = false }: { compact?: boolean }) {
         <div>Created by chora666</div>
         <div>Open Source · MIT License</div>
         <a href="https://github.com/Chora666/musepot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        {tools}
       </div>
     </Sheet>
   </>;

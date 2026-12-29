@@ -23,6 +23,11 @@ export async function exercise({page,f,out,narrow,errors}){
   };
   const back=async()=>{
     const origin=await page.evaluate(()=>performance.timeOrigin);
+    if(narrow&&await page.locator('.canvas-wrap').isVisible()){
+      await button('返回项目','Back to project').click();
+      await button('工作台','Home').click();
+    }
+    await button('关于','About').click();
     await button('安装详情','Setup details').click();
     const state=await receipt();
     assert.equal(await page.evaluate(()=>performance.timeOrigin),origin);

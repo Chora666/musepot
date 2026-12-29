@@ -3,7 +3,8 @@ import '../src/styles.css';
 import '../src/studio.css';
 import '../src/musepot.css';
 import './space.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AboutTools } from '../src/ui';
 import { t } from '../src/i18n';
 import { retryInterrupted } from '../src/api';
 import { retryInterruptedMedia, useInterruptedMedia } from '../src/Media';
@@ -28,7 +29,7 @@ export async function createWorkspace(invoke: Invoke, encode: Encode, personal=f
     event.preventDefault();
     saveFrom(url,link.download || '',null);
   });
-  return function MusePotSpace() {
+  return function MusePotSpace({aboutTools}:{aboutTools?:ReactNode}) {
     const [link,setLink]=useState<LinkState>('ready');
     const mediaInterrupted=useInterruptedMedia();
     useEffect(()=>{
@@ -61,7 +62,9 @@ export async function createWorkspace(invoke: Invoke, encode: Encode, personal=f
           link==='denied'?t('请使用空间所有者账号重新打开。'):t('连接已中断，请保留当前页面。')}</span>
         {link!=='checking'&&<button data-host-wake="" onClick={()=>void transport.check()}>{t('检查连接')}</button>}
       </div>}
-      <MusePotProvider><Startup connected={link==='ready'}/></MusePotProvider>
+      <AboutTools.Provider value={aboutTools}>
+        <MusePotProvider><Startup connected={link==='ready'}/></MusePotProvider>
+      </AboutTools.Provider>
     </div>;
   };
 }

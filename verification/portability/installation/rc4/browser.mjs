@@ -346,7 +346,8 @@ for(const engine of [chromium,webkit]){
         assert.equal(await quick.count(),0);
         assert.equal(writes,count);
         if(scenario==='activation'){
-          await page.getByRole('button',{name:narrow?'Setup details':'安装详情'}).waitFor();
+          await page.locator('#mp-space').waitFor();
+          assert.equal(await page.locator('.mp-trial').count(),0);
           assert.equal(installations,1);
         }
         f.db.exec('ROLLBACK TO fault; RELEASE fault');
@@ -378,7 +379,7 @@ for(const engine of [chromium,webkit]){
         created=0;
         fault='';
         await page.reload();
-        await button('安装详情').waitFor();
+        await page.locator('#mp-space').waitFor();
         await button('我的项目').click();
         assert.equal(await page.getByText('首次断线').count(),0);
         await button('新项目').click();
@@ -398,7 +399,7 @@ for(const engine of [chromium,webkit]){
             await page.waitForTimeout(1700);
             assert(positionWrites.some(([method,status])=>method==='POST'&&status===200));
             await page.reload();
-            await button('安装详情').waitFor();
+            await page.locator('#mp-space').waitFor();
             await page.setViewportSize({width:1060,height:720});
             positionWrites.length=0;
             await page.locator('.resume-banner').click();
@@ -421,7 +422,7 @@ for(const engine of [chromium,webkit]){
             await page.waitForTimeout(1700);
             blocked='/api/t/projects';
             await page.reload();
-            await button('安装详情').waitFor();
+            await page.locator('#mp-space').waitFor();
             await button('重试').waitFor({timeout:5000});
             assert.equal(blockedCalls,2);
             blocked='';
@@ -439,10 +440,12 @@ for(const engine of [chromium,webkit]){
             assert.equal(blockedCalls,2,'failed first read must wait for manual retry');
             assert(!reads.some(p=>p.startsWith('/api/t/canvas_nodes')));
             assert.equal(await button('添加节点').count(),0);
+            await button('关于').click();
             await button('读取记录').click();
             await page.getByText(/canvas · 503/).first().waitFor();
             assert(!(await page.locator('body').innerText()).includes('secret-url'));
             await button('读取记录').click();
+            await page.getByRole('dialog',{name:'关于'}).getByRole('button',{name:'关闭'}).click();
             for(const width of [1280,375]){
               await page.setViewportSize({width,height:width===375?812:800});
               await page.screenshot({path:join(out,'restore-'+width+'.png')});
@@ -498,7 +501,7 @@ for(const engine of [chromium,webkit]){
             await issues.click();
             await page.getByText(/保存回执未确认.*已在本页暂存/).waitFor();
             await page.reload();
-            await button('安装详情').waitFor();
+            await page.locator('#mp-space').waitFor();
             await issues.click();
             await page.getByText(/已恢复未同步草稿/).waitFor();
             assert.match(await page.locator('textarea[readonly]').first().inputValue(),/雨后/);
@@ -540,7 +543,7 @@ for(const engine of [chromium,webkit]){
           }
           async function reopenBoard(){
             await page.reload();
-            await button('安装详情').waitFor();
+            await page.locator('#mp-space').waitFor();
             await button('我的项目').click();
             await page.getByText('离线复核',{exact:true}).first().click();
             await button('画布列表').click();
@@ -791,12 +794,14 @@ for(const engine of [chromium,webkit]){
                 }
                 await button('关闭').and(page.locator('.v-dialog button')).first().click();
                 if(streaming){
+                  await button('关于').click();
                   await button('读取记录').click();
                   const log=await page.locator('pre').innerText();
                   // A prolonged outage can evict the start record from the 32-entry log.
                   if(stall)assert.match(log,/media · verified · \d+ ms/);
                   if(!stall||log.trim().split('\n').length<32)assert.match(log,/media · playing · \d+ ms/);
                   await button('读取记录').click();
+                  await page.getByRole('dialog',{name:'关于'}).getByRole('button',{name:'关闭'}).click();
                 }
                 await open();
                 await decoded();
@@ -815,7 +820,8 @@ for(const engine of [chromium,webkit]){
         }
       }
       await page.reload();
-      await page.getByRole('button',{name:narrow?'Setup details':'安装详情'}).waitFor();
+      await page.locator('#mp-space').waitFor();
+      assert.equal(await page.locator('.mp-trial').count(),0);
       assert.equal(writes,3);
       assert.equal(installations,1);
       assert.equal(f.calls,0);

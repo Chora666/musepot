@@ -94,6 +94,13 @@ export function createMusePot(invoke: Invoke, encode: Encode, markup: string) {
     }, [ready,trial]);
     if (trial) {
       const Trial = trial;
+      if (session?.personal) {
+        const tools = <div className="mp-private-tools">
+          <button type="button" className="btn line" onClick={()=>setTrial(null)}>{back}</button>
+          <ReadLog/>
+        </div>;
+        return <Suspense fallback={null}><Trial aboutTools={tools}/></Suspense>;
+      }
       return <div key="trial" className="mp-trial">
         <aside><span>{banner}</span><ReadLog/><button type="button" onClick={()=>setTrial(null)}>{back}</button></aside>
         <Suspense fallback={null}><Trial /></Suspense>
