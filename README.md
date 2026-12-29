@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.30</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.31</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -24,7 +24,7 @@ Help me install this project
 
 Muse follows [INSTALL.md](INSTALL.md) to verify and install `MusePot-vX.Y.Z.zip` from the [latest stable release](https://github.com/Chora666/musepot/releases/latest). No upload is needed when Muse can reach GitHub. Review any platform warnings, then open **MusePot** in the Spaces section of the Muse sidebar. The first open completes private setup. Later visits go straight to the workspace. Setup needs no API key and starts no generation.
 
-**Already installed?** Send these two lines in your original Muse chat. Muse checks [compatibility](UPGRADE.md) first, then waits for your approval before backing up and upgrading the existing space.
+**Already installed?** Send these two lines in your original Muse chat. Muse checks [compatibility](UPGRADE.md) first, then waits for your approval before backing up and upgrading the existing space. Read-only verification must never start a builder or use edit. Missing evidence stays unverified.
 
 ```text
 https://github.com/Chora666/musepot

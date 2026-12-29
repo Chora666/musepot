@@ -135,6 +135,7 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     if(!fixture)original.tag='mp-'+sha(JSON.stringify({source:original.source,files:original.files}));
     const bytes=fixture?patch:makePatch(kit,[original]);
     const prompt=upgradePrompt('MusePot v'+next.revision+' · test\n',bytes,readFileSync(tool));
+    assert(prompt.includes('所有只读查询和验收禁止进入 edit')&&prompt.includes('compare-rollback'));
     assert(prompt.includes('仅适用于原版私人安装 '+bases.map(b=>'v'+b.revision).join('、')+'\n'));
     for(const [suffix,content] of [['.json.gz',bytes],['.mjs',readFileSync(tool)]])
       assert(prompt.includes('/v'+next.revision+'/MusePot-v'+next.revision+'-Upgrade'+suffix+'\n'+
@@ -226,6 +227,18 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     write(dir,'first.json',JSON.stringify(after));
     write(dir,'second.json',JSON.stringify(second));
     assert.equal(run('receipts',fresh,...['before','first','second'].map(name=>join(dir,name+'.json'))).snapshotMatched,true);
+    // No LIVE, STAGE, snapshot, space identifier or builder is available to this command.
+    const compare=(mode,...names)=>JSON.parse(execFileSync(process.execPath,[tool,mode,join(dir,'patch.gz'),
+      sha(bytes),...names.map(name=>join(dir,name+'.json'))],{cwd:dir,encoding:'utf8',stdio:'pipe'}));
+    const report=compare('compare','before','first','second');
+    assert.equal(report.privateSnapshotMatched,true);
+    assert.equal(report.snapshotMatched,null);
+    assert.equal(report.scope,'receipts-only');
+    assert.throws(()=>compare('compare','before','first','first'));
+    assert.throws(()=>compare('compare-rollback','before','first','second'));
+    assert.throws(()=>compare('compare','before','first'));
+    write(dir,'changed.json',JSON.stringify({...second,seq:second.seq+1}));
+    assert.throws(()=>compare('compare','before','first','changed'));
     assert.equal((await checkCopy('applied',bytes,sha(bytes),slug,live,copy,second)).files,1);
     for(const change of [{projects:0},{seq:0},{digest:'1'.repeat(64)},{ledgerHash:'2'.repeat(64)},
       {entryReady:true},{readId:after.readId},{build:original.tag},{version:original.revision}])
@@ -235,11 +248,18 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     assert.equal(saved.status,200);
     const pref=await again({...updated,mode:'updates-on'});
     assert.equal(pref.data.daily,true);
+    const prior=(await again({...updated,mode:'status'})).data;
     cpSync(previous,live,{recursive:true});
     apply('restored');
     assert.equal(run('restored').mode,'restored');
     const restored=await host(live,db);
-    assert.equal((await restored({...grant,mode:'status'})).data.projects,2);
+    const back=(await restored({...grant,mode:'status'})).data;
+    assert.equal(back.projects,2);
+    const cold=await host(live,db);
+    write(dir,'rollback-before.json',JSON.stringify(prior));
+    write(dir,'rollback-first.json',JSON.stringify((await restored({...grant,mode:'status'})).data));
+    write(dir,'rollback-reopen.json',JSON.stringify((await cold({...grant,mode:'status'})).data));
+    assert.equal(compare('compare-rollback','rollback-before','rollback-first','rollback-reopen').version,base.revision);
     const restoredFile=await restored({...grant,mode:'rpc',request:{op:'get',id,index:0,count:2}});
     assert.deepEqual(restoredFile.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
     assert.equal((await again({...updated,mode:'updates-read'})).data.daily,true);

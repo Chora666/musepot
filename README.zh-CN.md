@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.30</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.31</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -33,7 +33,7 @@ Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://git
 
 **[继续创作](screenshots/desktop/home.png)**　首页横幅只显示最后打开的项目。手机显示最新一张画面，平板和电脑按可用宽度拼图。点横幅回到上次编辑的位置。
 
-**已有工作台？** 在原 Muse 私聊发送下面两行即可，不用填写版本号。Muse 会先核对[原空间升级条件](UPGRADE.md)，等你确认后再备份和升级。原项目留在原空间，勿重装。
+**已有工作台？** 在原 Muse 私聊发送下面两行即可，不用填写版本号。Muse 会先核对[原空间升级条件](UPGRADE.md)，等你确认后再备份和升级。原项目留在原空间，勿重装。只读验收不启动构建器、不走 edit。缺少的证据标为未核实。
 
 ```text
 https://github.com/Chora666/musepot

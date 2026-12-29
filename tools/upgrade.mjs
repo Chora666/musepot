@@ -191,8 +191,27 @@ export function compareReceipts(plan,before,first,reopened){
   assert(ids.size===3 && before.at<=first.at && first.at<=reopened.at,'Expected three distinct ordered reads');
   return {version:plan.to,privateSnapshotMatched:true,attachmentsVerified:null,platformAttestation:null};
 }
-if(process.argv[1]&&process.argv[1]!=='-'&&realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
+// Parent chat can verify receipts without a space edit, live tree or database.
+function offlineComparison(mode,file,sha,...paths){
+  assert.equal(paths.length,3,'Expected BEFORE FIRST REOPENED');
+  const patch=readFileSync(file);
+  assert.equal(digest(patch),sha,'Wrong release digest');
+  const {format,bases,next}=JSON.parse(gunzipSync(patch,{maxOutputLength:16*1024*1024}));
+  assert.equal(format,1);
+  const rows=paths.map(path=>JSON.parse(readFileSync(path)));
+  const rollback=mode==='compare-rollback';
+  const original=rows[rollback?1:0];
+  const base=bases.find(b=>b.tag===original.build&&b.revision===original.version);
+  assert(base&&older(binding(base).revision,binding(next).revision),'Unknown upgrade path');
+  const [from,to]=rollback?[next,base]:[base,next];
+  const result=compareReceipts({mode:'applied',from:from.revision,to:to.revision,
+    previousBuild:from.tag,build:to.tag},...rows);
+  return {mode,scope:'receipts-only',...result,snapshotMatched:null};
+}
+
+async function main(){
   const [mode,file,sha,slug,live,stage]=process.argv.slice(2);
+  if(mode==='compare'||mode==='compare-rollback')return offlineComparison(...process.argv.slice(2));
   const receipts=process.argv.slice(8);
   assert(process.argv.length===8+({prepare:2,receipts:4}[mode]??0),
     'prepare|verify|applied|restored|receipts PATCH SHA256 SLUG LIVE STAGE [SNAPSHOT BEFORE [FIRST REOPENED]]');
@@ -202,5 +221,8 @@ if(process.argv[1]&&process.argv[1]!=='-'&&realpathSync(process.argv[1])===fileU
   const copy=receipts.length?await checkCopy(phase,patch,sha,slug,live,receipts[0],proof.at(-1)):null;
   const plan=upgrade(phase,patch,sha,slug,live,stage);
   if(mode==='receipts')compareReceipts(plan,...proof);
-  console.log(JSON.stringify({...plan,...copy,platformAttestation:null}));
+  return {...plan,...copy,platformAttestation:null};
+}
+if(process.argv[1]&&process.argv[1]!=='-'&&realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
+  console.log(JSON.stringify(await main()));
 }
