@@ -20,7 +20,9 @@ https://github.com/Chora666/musepot
 帮我安装这个项目
 ```
 
-Muse 按 [安装说明](INSTALL.md) 下载并校验[最新正式版](https://github.com/Chora666/musepot/releases/latest)的 `MusePot-vX.Y.Z.zip`。能直连 GitHub 时无需上传文件。按提示确认后，从 **Muse 侧栏 → 空间 → MusePot** 打开。首次打开自动完成私人安装，以后直达工作台。安装无需 API Key，不触发生成。
+Muse 会自动下载并核对[最新正式版](https://github.com/Chora666/musepot/releases/latest)。遇到平台风险提示时，请先阅读再决定是否继续。空间准备好后，从侧栏或「资源库 → 空间」打开 **MusePot**，首次打开自动完成私人安装。无需 API Key，不触发生成。
+
+**给 Muse 的说明**　按[安装说明](INSTALL.md)执行。回复和确认按钮用简短日常用语，只说需要决定的事、风险和下一步。选包和核对细节留在安装记录里，用户要求或决策需要时再提供。每次平台警告都要暂停。
 
 **[浏览产品画廊](docs/gallery/README.zh-CN.md)**　·　[看 22 秒演示](docs/showcase/zh-demo.mp4)　·　[交给 Muse 搭建](#交给-muse-搭建)　·　[查看已发布版本](https://github.com/Chora666/musepot/releases)
 
@@ -144,7 +146,7 @@ https://github.com/Chora666/musepot
 2. **看平台提示。** 读包和构建时可能分别出现[执行风险确认](docs/space-install.md#执行风险确认)。每次都先核对来源、版本和要做的操作，再决定是否继续。遇到中断，先查原任务。
 3. **打开 MusePot。** 首次打开时保持页面在前台，自检和两笔记录会自动完成，无需复制回执。侧栏找不到时，请从「资源库 → 空间」打开原空间。已经安装的旧版也可请 Muse 把原空间加入侧栏，不要重装。
 
-下载失败时，请用[同版完整 ZIP 或全部编号分卷](docs/private-install.md)。请勿使用 GitHub 自动生成的 Source code。私人安装完成后，该空间不能原地转为平台交付。需要手动安装、试用或平台验收，请在构建前说明，另看[正式验收说明](docs/space-install.md)与[测试提示词](docs/zero-history.txt)。
+下载失败时，请用[同版完整 ZIP 或全部编号分卷](docs/private-install.md)。私人安装完成后，该空间不能原地转为平台交付。需要手动安装、试用或平台验收，请在构建前说明，另看[正式验收说明](docs/space-install.md)与[测试提示词](docs/zero-history.txt)。
 
 ### 从画布生成和找回结果
 

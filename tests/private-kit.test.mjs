@@ -32,6 +32,20 @@ test('首页只需复制仓库地址和安装请求，入口指向正式 Release
     assert.match(read(path), /构建器不得自行从仓库、标签页或 Source code 链接取源码/, path);
 });
 
+test('首装对话与内部选包分开，保留风险确认和真实入口', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  for (const path of ['README.md', 'README.zh-CN.md', 'docs/private-install.md'])
+    assert.doesNotMatch(read(path), /Source code|源码包/i, path);
+  const guide = read('INSTALL.md');
+  const dialog = guide.split('## 首装对话')[1].split('## Muse 执行指南')[0];
+  assert.doesNotMatch(dialog, /Source code|SHA-256|\.zip|slug|字节|源码包/i);
+  for (const term of ['不额外要求确认', '逐次暂停', '停止并保留现状', '平台要求披露', '不可改为平台交付'])
+    assert.ok(dialog.includes(term), term);
+  assert.match(guide, /向安装助手回报实际文件名、字节数和 SHA-256，任一不符即停下/);
+  assert.match(guide, /侧栏位置尚未确认。请从资源库 → 空间 → MusePot/);
+  assert.match(guide, /仅在观察到工作台或收到用户确认后报告已安装/);
+});
+
 test('私人安装分卷按字节重组，提示词锁定同包并保留本人操作范围', async t => {
   const out = mkdtempSync(join(tmpdir(), 'mp-kit-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
@@ -52,6 +66,12 @@ test('私人安装分卷按字节重组，提示词锁定同包并保留本人�
   assert.deepEqual(Buffer.concat(blocks), input);
   assert.deepEqual(read('fixture.zip'), input);
   const text = read(prompt).toString();
+  const [request, checks] = text.split('安装文件核对资料（供安装助手和构建器使用）');
+  assert.match(request, /^请在当前账号首次安装 MusePot/);
+  assert.match(request, /技术明细留在安装记录/);
+  assert.match(request, /每次等我本人明确同意且平台允许/);
+  assert.doesNotMatch(request, /[a-f0-9]{64}/);
+  assert.ok(checks.includes(createHash('sha256').update(input).digest('hex')));
   for (const path of parts) {
     const sha = createHash('sha256').update(read(path)).digest('hex');
     assert.ok(text.split('\n').includes(sha + '  ' + basename(path)));

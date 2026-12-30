@@ -73,8 +73,8 @@ const repo = 'https://github.com/Chora666/musepot';
 const download = repo+'/releases/download/'+tag+'/';
 const source = 'MusePot '+tag+' · '+repo+'/releases/tag/'+tag+'\n标签提交 '+tagged+'\n';
 const published = [name+'-Install-Prompt.txt',name+'-Private-Install-Guide.md',name+'-Upgrade-Prompt.txt'];
-writeFileSync(join(out,published[0]), source+'首次安装请优先下载完整包 '+download+name+'.zip\n'+
-  '如已安装请停止，改用同版升级提示词。\n\n'+readFileSync(join(out,install),'utf8'));
+writeFileSync(join(out,published[0]), readFileSync(join(out,install),'utf8')+'\n'+source+
+  '首次安装请优先下载完整包 '+download+name+'.zip\n');
 copyFileSync(join(out,guide),join(out,published[1]));
 writeFileSync(join(out,published[2]),upgradePrompt(source,readFileSync(join(out,upgrades[0])),readFileSync(join(out,upgrades[1]))));
 const checksums = [name+'.zip',name+'.md',backend,prompt,...privateKit,...upgrades,...published].map(file => sha(join(out,file))+'  '+file).join('\n')+'\n';

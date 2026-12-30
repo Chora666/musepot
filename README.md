@@ -22,7 +22,9 @@ Help me install this project
 
 中文直接发仓库链接和「帮我安装这个项目」。[中文安装指南](docs/private-install.md)
 
-Muse follows [INSTALL.md](INSTALL.md) to verify and install `MusePot-vX.Y.Z.zip` from the [latest stable release](https://github.com/Chora666/musepot/releases/latest). No upload is needed when Muse can reach GitHub. Review any platform warnings, then open **MusePot** in the Spaces section of the Muse sidebar. The first open completes private setup. Later visits go straight to the workspace. Setup needs no API key and starts no generation.
+Muse checks the [latest stable release](https://github.com/Chora666/musepot/releases/latest) for you. Review any platform warnings. When Muse says the space is ready, open **MusePot** in the sidebar or Library → Spaces to finish private setup. No API key or media generation is needed.
+
+**For Muse** · Follow [INSTALL.md](INSTALL.md). Keep replies and confirmation buttons short. Explain the decision, any risks and the next step. Keep package selection and verification details in the install record unless requested or needed for a decision. Pause at each platform warning.
 
 **Already installed?** Send these two lines in your original Muse chat. Muse checks [compatibility](UPGRADE.md) first, then waits for your approval before backing up and upgrading the existing space. Read-only verification must never start a builder or use edit. Missing evidence stays unverified.
 
@@ -142,7 +144,7 @@ Open the same workspace to adjust a shot, revise the prompt or preview a take. C
 2. **Review prompts.** Muse and its builder may each show an [execution warning](docs/space-install.md#执行风险确认). Check the source, version and proposed action each time. If interrupted, check the existing task first.
 3. **Open MusePot.** Keep the page in front while the workspace checks ownership and saves both records. No receipts to copy. If the sidebar entry is missing, open the same space in Library → Spaces. For an older installation, ask Muse to move your existing space to the sidebar without reinstalling.
 
-If downloads are blocked, use the matching [full ZIP or all numbered parts](docs/private-install.md). Avoid GitHub’s automatic Source code archives. Private setup is permanent for this space. For manual setup, a trial or platform acceptance, tell Muse before the build. See the [verification guide](docs/space-install.md) and [test instructions](docs/zero-history.txt).
+If downloads are blocked, use the matching [full ZIP or all numbered parts](docs/private-install.md). Private setup is permanent for this space. For manual setup, a trial or platform acceptance, tell Muse before the build. See the [verification guide](docs/space-install.md) and [test instructions](docs/zero-history.txt).
 
 ### Generate and recover a take
 
