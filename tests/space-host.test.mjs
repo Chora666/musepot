@@ -148,12 +148,19 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       external.push(route.request().url());
       return route.abort();
     });
+    const prompts=[];
+    const inference={complete:async prompt=>{
+      prompts.push(JSON.parse(prompt));
+      return {text:'灯塔在海面亮起。'};
+    }};
+    let readCanvas;
     let viewer,loseReply=true;
     let auth;
     const rpc=async args=>{
       const q=JSON.parse(args.payload);
       if(q.mode==='install-private')auth=q;
-      const ctx={viewer,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
+      if(q.request?.path?.startsWith('/api/t/canvases/'))await readCanvas;
+      const ctx={viewer,inference,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
         if(!text.trimStart().startsWith('SELECT'))writes.push(q.mode??q.op);
         return db.prepare(text).all(...values);
       }})};
@@ -304,6 +311,39 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     assert.equal(row().service_receipt,'{}');
     assert.equal(writes.filter(w=>!w.startsWith('updates-')).length,4);
     assert.ok(writes.some(w=>w==='updates-on'));
+
+    db.prepare('UPDATE mp_installation SET service_receipt=NULL').run();
+    await p.reload();
+    await fullHeight();
+    const shot=async name=>{
+      if(process.env.MP_PRIVATE_SHOTS)await p.screenshot({animations:'disabled',path:join(process.env.MP_PRIVATE_SHOTS,name+'-'+width+'.png')});
+    };
+    let releaseCanvas;
+    readCanvas=new Promise(resolve=>{releaseCanvas=resolve;});
+    try{
+      await button('快速创作').click();
+      await p.getByText('打开画布 · 1 / 3',{exact:true}).waitFor();
+      await shot('opening');
+    }finally{releaseCanvas();}
+    await p.locator('.canvas-frame').waitFor();
+    await button('问 Muse').click();
+    const pane=p.locator('.muse-panel,.muse-sheet');
+    const question='写一句灯塔的场景描述';
+    await pane.getByRole('textbox',{name:'问 Muse'}).fill(question);
+    assert.equal(await pane.locator('.muse-voice,.muse-mode').count(),0);
+    assert.equal(prompts.length,0);
+    await pane.getByRole('button',{name:'发送'}).click();
+    await pane.getByText('灯塔在海面亮起。').waitFor();
+    assert.equal(prompts.length,1);
+    assert.equal(prompts[0].canvas.title,'画布1');
+    assert.equal(prompts[0].question,question);
+    await shot('chat');
+    await p.reload();
+    await button('问 Muse').click();
+    await pane.getByRole('button',{name:'对话列表'}).click();
+    await pane.locator('.mh-row').filter({hasText:question}).click();
+    await pane.getByText('灯塔在海面亮起。').waitFor();
+    assert.equal(prompts.length,1);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
   }
@@ -343,7 +383,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.31'};
+  const read={op:'installation',version:'1.0.32'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

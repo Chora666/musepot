@@ -75,7 +75,7 @@ export async function dispatch(scope,port,payload,ledger,delivery){
       return tx.put(kind,id,item);
     }
   }))}:store;
-  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline});
+  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline,chat:port.chat});
   const business=caller(scope,'business');
   const maxGroup=port.expandBatch&&port.maxGroup===8?8:4;
   if(q.op==='get'&&q.count!==undefined&&port.expandPart){

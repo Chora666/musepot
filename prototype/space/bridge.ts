@@ -294,7 +294,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     const reading=isRead(message);
     const started=performance.now();
     const part=personal&&(message.op==='get'||message.op==='put');
-    const timeout=AbortSignal.timeout(deadline??(message.path==='/api/takes/render'?180000:submitting||part||metadataRetry?60000:30000));
+    const timeout=AbortSignal.timeout(deadline??(message.path==='/api/takes/render'?180000:submitting||part||metadataRetry||message.path==='/api/chat/send'?60000:30000));
     const active=signal?AbortSignal.any([signal,timeout]):timeout;
     active.throwIfAborted();
     let abort: (()=>void)|undefined;
@@ -308,7 +308,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       const reply=JSON.parse(result);
       if(!Number.isInteger(reply?.status)||reply.status<200||reply.status>599||(reply.status>=300&&reply.status<400))throw Error('Invalid space reply');
       if(reading)recordRead(message.path,reply.status,started);
-      if(!reading&&!resumable&&(reply.status>=500||(reply.status<300&&!valid(reply.revision))))throw Error();
+      // An unsupported route is refused before anything is written, so it is not an unknown save.
+      const unsupported=reply.status===501&&/^Unsupported /.test(reply.error??'');
+      if(unsupported)reply.error='私人工作台暂不支持这项操作';
+      if(!reading&&!resumable&&!unsupported&&(reply.status>=500||(reply.status<300&&!valid(reply.revision))))throw Error();
       return reply;
     } catch(e) {
       if(reading){

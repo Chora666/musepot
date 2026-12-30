@@ -53,7 +53,7 @@ function Opening({enter,connected}: {enter:(ready:boolean)=>void;connected:boole
       {!reduced&&<MusePotPotSvg mood={failed?'idle':'cooking'} width={93}/>}
       <MusePotLogoSvg height={32}/>
       <div role={failed?'alert':'status'} aria-label={!failed&&!restoring?t('正在打开工作台…'):undefined}>
-        {failed?t('暂时无法打开工作台，请检查连接'):restoring?t('正在恢复画布…'):t('烹饪中…')}
+        {failed?t('暂时无法打开工作台，请检查连接'):restoring?t('正在打开画布…'):t('烹饪中…')}
       </div>
       {inSpace()&&!failed&&!page&&<span>{t('正在读取项目…')}</span>}
       {failed&&<button className="btn primary" onClick={()=>{setState('waiting');retry(n=>n+1);}}>{t('重试')}</button>}

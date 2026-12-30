@@ -31,6 +31,7 @@ export async function setup(t,createTransport){
   const run=q=>act(caller,q);
   const transport=()=>createTransport(async ({payload})=>({result:JSON.stringify(await run(JSON.parse(payload)))}),encode);
   return {act,run,store,transport,other:identity=>businessAction(identity,store),
+    chatting:chat=>{const act=businessAction(scope,store,{chat});return q=>act(caller,q);},
     reopen(){db.close();db=new DatabaseSync(path);},
     sql:sql=>db.exec(sql),count:()=>db.prepare('SELECT count(*) n FROM musepot_records').get().n};
 }

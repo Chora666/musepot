@@ -85,7 +85,7 @@ export function ReadStage({path,result,label,step,back}:{path:string;result:{err
   const code=result.status;
   const stop=code===403||code===401||code===404||code===409;
   return <section className="mp-restore">
-    {step&&<div className="mp-step">{t('恢复画布')} · {step} / 3</div>}
+    {step&&<div className="mp-step">{t('打开画布')} · {step} / 3</div>}
     <strong role={failed?'alert':'status'}>{failed?t('{label}读取失败',{label}):t('正在读取{label}…',{label})}</strong>
     {failed&&<div className="muted">{code===409?t('版本已变化，请先复制未同步内容，再重开核对。'):code===404?t('未找到记录，请返回核对。'):
       stop?t('请使用空间所有者账号重新打开。'):t('可在原页重读，现有内容会保留。')}</div>}

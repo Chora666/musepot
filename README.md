@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.31</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.32</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -61,6 +61,8 @@ These recordings use the local prototype with simulated Muse replies, video gene
 ![Generate Shot 02, jump to its canvas group and open the ticket shot’s references and prompt](docs/showcase/en-story.gif)
 
 ### Agent on the canvas
+
+In the private workspace installed from this link, the sidebar chat replies in text only for now. Creating cards, editing the canvas, generating media, uploads and voice are not connected there yet.
 
 Choose **＋ → Upload files** in the message box to attach images, video, music, code or other files. You can mix uploads with canvas and library references (12 total, up to 200 MiB per file). Uploads stay out of the library. You can download originals from the conversation. What Muse can read depends on the host.
 

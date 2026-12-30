@@ -110,11 +110,19 @@ for(const locale of ['zh-CN','en-US'])for(const [width,height,engine] of [[1440,
     await p.goto(root+'/#/canvas/'+canvas.id);
     await p.reload();
     try {
-      await launch.getByText(zh?'正在恢复画布…':'Restoring your canvas…',{exact:true}).waitFor();
+      await launch.getByText(zh?'正在打开画布…':'Opening your canvas…',{exact:true}).waitFor();
     } finally {release();}
     await p.locator('.app').waitFor();
   });
 }
+
+test('画布读取提示对新建和重开统一为打开画布',()=>{
+  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  assert.ok(read('src/pages/Canvas.tsx').includes("{t('打开画布')} · {step} / 3"));
+  assert.ok(read('shared/i18n-en.ts').includes('"打开画布": "Open canvas"'));
+  for(const path of ['src/pages/Canvas.tsx','src/Startup.tsx','shared/i18n-en.ts'])
+    assert.doesNotMatch(read(path),/恢复画布|Restor(e|ing) (your )?canvas/,path);
+});
 
 test('L3 首屏超时不死等，再试不派发写入',async t=>{
   const browser=await chromium.launch();t.after(()=>browser.close());
@@ -217,4 +225,14 @@ test('P7/P8 混合画布 50 与 100 节点不自动取原片，平移不逐像�
     assert.equal(originals,0);assert.equal(writes,0);assert.equal(list('canvas_nodes',{canvas_id}).length,count);
     await p.close();
   }
+});
+
+test('空间里隐藏语音、附件和模式切换，并说明只回文字',()=>{
+  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  const muse=read('src/Muse.tsx');
+  assert.match(muse,/\{!inSpace\(\)&&<span className="muse-voice">/);
+  assert.match(muse,/\{!inSpace\(\)&&<ModeChip/);
+  assert.match(muse,/if \(!at && !inSpace\(\)\) \{[\s\S]*?items\.unshift\(\{ label: t\('上传文件'\)/);
+  assert.match(muse,/目前只回复文字，每条消息调用一次 Muse 推理。/);
+  assert.match(read('src/pages/QuickCapture.tsx'),/!inSpace\(\) && \(!hasAudio[\s\S]*?<VoiceButton/);
 });

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.31</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.32</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -59,6 +59,8 @@ https://github.com/Chora666/musepot
 ![确认生成镜 02，定位到画布里的车票分镜组，展开参考和提示词](docs/showcase/zh-story.gif)
 
 ### Agent 辅助建图
+
+目前按链接安装的私人工作台，侧栏对话只回文字。建卡、改画布、生成图片或视频、附件和语音尚未接入私人工作台。
 
 点输入框里的 **＋ → 上传文件**，可以多选图片、视频、音乐、代码等任意格式的文件。单个文件最大 200 MiB，和画布、素材库引用合计最多 12 项。附件不自动入库，可从对话下载原件。Muse 能读取哪些内容取决于宿主支持。
 

@@ -16,6 +16,7 @@ export function stageAgentFile(body:string,build:string,args:{job:string;ticket:
   Promise<{body:string;key:string;bytes:Uint8Array;mime:string;expires:number;retry?:string}>;
 type Port={
   media?:PrivateMedia;
+  chat?:(prompt:string,system:string)=>Promise<unknown>;
   candidates?:()=>string[];
   load:()=>Promise<{seq:number;body:string}|null>;
   commit:(seq:number,body:string)=>Promise<number|null>;

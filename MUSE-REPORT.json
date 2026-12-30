@@ -1,12 +1,12 @@
 {
-  "version": "1.0.31",
+  "version": "1.0.32",
   "bootstrap": null,
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "3917d4908c00b3d6b0e29ce0921d92e09e7b117c4d1c24d0ea63c90485c01be9",
+    "digest": "59c83efb6125ca77cb9c04e99f31a8a3d440f1105223dbb7d3a711725ce6b4d1",
     "received": false,
     "verified": false,
     "ownerPage": null,

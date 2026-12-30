@@ -159,3 +159,13 @@ test('read recovery stops on a second failure, denied reads and malformed receip
     assert.equal(attempts,count);
   }
 });
+
+test('an unsupported route is reported as unsupported, not as an unknown save',async t=>{
+  const h=await setup(t);
+  const request=h.transport();
+  await request('/api/t/ideas');
+  const refused=await request('/api/chat/x/clear',{method:'POST',body:'{}'});
+  assert.equal(refused.status,501);
+  assert.equal((await refused.json()).error,'私人工作台暂不支持这项操作');
+  assert.equal(h.count(),0);
+});

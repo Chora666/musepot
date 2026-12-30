@@ -150,6 +150,8 @@ export function MusePanel() {
   const [, tick] = useState(0);
   const [tall, setTall] = useState(false);
   const sending = useRef(false);
+  // 私人工作台同步等回复，先把发出的那句留在对话里。
+  const [waiting, setWaiting] = useState<{ key: string; text: string }>();
   const ta = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -164,7 +166,7 @@ export function MusePanel() {
     if (convId && !convQuery.loading && convQuery.data && !convQuery.data.some(c => c.id === convId) && created?.id !== convId) setConv(() => null);
     if (created && convQuery.data?.some(c => c.id === created.id)) setCreated(undefined);
   }, [convId, convQuery.loading, convQuery.data, created]);
-  const mode: ChatMode = (conv ? conv.mode : newMode)==='director'?'director':'chat';
+  const mode: ChatMode = !inSpace()&&(conv ? conv.mode : newMode)==='director'?'director':'chat';
   const messagePath=conv?q('messages',{conversation_id:conv.id}):null;
   const messageQuery=useQuery<ChatMessage[]>(messagePath);
   const msgs=messageQuery.data??[];
@@ -290,6 +292,7 @@ export function MusePanel() {
 
   async function attach(files: File[]) {
     if (!files.length || uploading) return;
+    if (inSpace()) { toast('私人工作台暂不支持附件', 'err'); return; }
     setUploading(key);
     try {
       let slots = 12 - draftRefs.length;
@@ -314,6 +317,7 @@ export function MusePanel() {
 
   async function dispatch(item: Queued, conversation_id: string | null) {
     sending.current = true;
+    if (inSpace()) setWaiting({ key: conversation_id ?? NEW, text: item.text });
     try {
       const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : mode } });
       const reply=r.messages.find(m=>m.role==='muse');
@@ -337,7 +341,7 @@ export function MusePanel() {
         toast(t((e as Error).message), 'err');
         setDrafts(all => { const k = conversation_id ?? NEW; const d = all[k] ?? { text: '', refs: [] }; return { ...all, [k]: { ...d, text: d.text || item.text, refs: [...item.refs, ...d.refs] } }; });
       }
-    } finally { sending.current = false; tick(n => n + 1); }
+    } finally { sending.current = false; setWaiting(undefined); tick(n => n + 1); }
   }
 
   function send() {
@@ -466,10 +470,10 @@ export function MusePanel() {
       if (at) setDraft({ text: draft.text.replace(/@$/, '') });
       addRef({ kind: 'resource', id: a.id });
     } });
-    if (!at) {
+    if (!at && !inSpace()) {
       if (items.length) items.unshift('sep');
       items.unshift({ label: t('上传文件'), icon: 'share', fn: () => filePicker.current?.click() });
-    } else if (!items.length) items.push({ label: '打开画布或素材库后可添加', fn: () => {} });
+    } else if (!items.length) items.push({ label: t('打开画布或素材库后可添加'), fn: () => {} });
     showMenu({ clientX: anchor.left, clientY: anchor.top - 6, above: true }, items);
   }
 
@@ -572,13 +576,14 @@ export function MusePanel() {
         : <button className="muse-title" onClick={()=>{setSearch('');setBrowsing(true);}} aria-label={t('对话列表')}>
             <Pot size={18} cooking={running} /><span className="muse-title-t">{conv ? conv.title : t('新对话')}</span><Icon name="down" size={14} />
           </button>}
-      <ModeChip mode={mode} change={m => void changeMode(m)} />
+      {!inSpace()&&<ModeChip mode={mode} change={m => void changeMode(m)} />}
       <button className="icon-btn" onClick={newConversation} aria-label={t('新对话')} data-tip={t('新对话')}><Icon name="plus" size={16} /></button>
       <button className="icon-btn" onClick={() => setMuseOpen(false)} aria-label={t('收起')} data-tip={t('收起 · Esc')}><Icon name="close" size={16} /></button>
     </header>
-    {!msgs.length && !queue.length
+    {!msgs.length && !queue.length && waiting?.key !== key
       ? <div className="muse-empty">
           <div className="muse-empty-w"><MusePotMarkSvg height={39} />{t('想聊哪一段？')}</div>
+          {inSpace()&&<span className="sub">{t('目前只回复文字，每条消息调用一次 Muse 推理。')}</span>}
         </div>
       : <div className="muse-log" role="log" aria-live="polite" ref={log} onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
           {msgs.map(m => {
@@ -637,6 +642,10 @@ export function MusePanel() {
               <GenCards m={m} user={byId.get(m.reply_to!)} place={(x, i) => void place(x, i)} locateNode={id => void locateNode(id)} dropType={MUSE_DROP} />
             </div></div>;
           })}
+          {waiting?.key === key && <>
+            <div className="muse-u"><div className="muse-b">{waiting.text}</div></div>
+            <div className="muse-m"><Pot cooking /><div className="muse-wait" role="status">{t('已收到')}<span className="spinner" aria-hidden="true" /></div></div>
+          </>}
           {queue.map(item => <div key={item.id} className="muse-u queued">
             <button className="muse-wd" onClick={() => withdraw(item)} aria-label={t('撤回')} data-tip={t('撤回')}><Icon name="close" size={12} /></button>
             <div className="muse-b">{item.text || item.refs.map(r => r.title).filter(Boolean).join(', ')}</div>
@@ -707,7 +716,7 @@ export function MusePanel() {
             if(mobile)setMuseOpen(false);
           }}>{t('新建剪辑节点')}</button>}
         <span className="grow" />
-        <span className="muse-voice"><VoiceButton busy={voice === 'busy'} begin={() => { setVoice('rec'); return true; }} end={voiceEnd} part={(id, audio, silent) => void voicePart(id, audio, silent)} fallback={audio => void voiceFallback(audio)} /></span>
+        {!inSpace()&&<span className="muse-voice"><VoiceButton busy={voice === 'busy'} begin={() => { setVoice('rec'); return true; }} end={voiceEnd} part={(id, audio, silent) => void voicePart(id, audio, silent)} fallback={audio => void voiceFallback(audio)} /></span>}
         <button className={'muse-send' + (canSend ? '' : ' off')} disabled={!canSend} onClick={send} aria-label={t('发送')} data-tip={t('发送 ⏎ · 换行 ⇧⏎')}><Icon name="up" size={16} /></button>
       </div>
     </div>

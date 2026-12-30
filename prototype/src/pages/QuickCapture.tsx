@@ -1,5 +1,6 @@
 import { Picture, Sound } from '../Media';
 import { t, locale } from '../i18n';
+import { inSpace } from '../transport';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, db, fileUrl, invalidate, uploadFile } from '../api';
 import { AutoText, Icon } from '../ui';
@@ -219,12 +220,12 @@ export function QuickCapture({ autoFocus, onSaved, scopeProjectId }: { autoFocus
       )}
       {hasAudio && (!busy || saving) && <div className="row">
         <Sound controls src={draft.audio ? fileUrl(draft.audio) : preview || undefined} style={{ height: 32, flex: 1 }} />
-        {draft.audio && !busy && !draft.transcribed && !voice && <button className="btn" onClick={() => void transcribe(draft.audio!)}>{t('转文字')}</button>}
+        {!inSpace() && draft.audio && !busy && !draft.transcribed && !voice && <button className="btn" onClick={() => void transcribe(draft.audio!)}>{t('转文字')}</button>}
         <button className="icon-btn" disabled={busy || pending} onClick={() => void clearVoice()} title={t('移除录音')} aria-label={t('移除录音')}><Icon name="trash" size={16} /></button>
       </div>}
       <div className="capture-tools">
         <DraftAssistant text={draft.text} projectId={scopeProjectId} disabled={locked} update={text => up({text})} />
-        {(!hasAudio || (busy && !saving)) && <VoiceButton key={key} busy={busy} begin={() => {
+        {!inSpace() && (!hasAudio || (busy && !saving)) && <VoiceButton key={key} busy={busy} begin={() => {
           if (capture(key).busy) return false;
           setBusy(true); return true;
         }} end={() => setBusy(false)} part={addPart} fallback={wholeClip} />}
