@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.33</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.34</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -64,7 +64,7 @@ These recordings use the local prototype with simulated Muse replies, video gene
 
 In your private workspace, ask Muse to turn a note into a text card or select a card and ask for a rewrite. Review the proposed change before applying it. If you have no canvas open, the preview tells you whether a new project or canvas will be created.
 
-Choose **＋ → Upload files** to include up to 12 files and references combined. With split storage, JPEG, PNG, WebP, MP4 and WebM files can be up to 32 MiB each. Other files are limited to 192 KiB. Chat reads filenames and up to 2,000 characters per text attachment. You can download the originals. Voice is unavailable in private chat.
+Choose **＋ → Upload files** to include up to 12 files and references combined. With split storage, JPEG, PNG, WebP, MP4 and WebM files can be up to 32 MiB each. Other files are limited to 192 KiB. Chat sends previews of up to four selected images to Muse and reads up to 2,000 characters per text attachment. When chat creates a still, the linked script stays on the canvas without being appended to the prompt. Manually linked text still guides generation. Click once to download originals in a desktop browser. Voice is unavailable in private chat.
 
 Select a card or attach a JPEG, PNG or WebP and ask for an image or an eight-second video. Review the new card and its references before confirming generation. Depending on the host, MusePot submits the request directly or delegates it to Muse. This may use credits. Check the original task if the result is uncertain.
 

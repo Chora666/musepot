@@ -1,5 +1,5 @@
 import { Backdrop } from './Media';
-import { inPrivateSpace, inSpace } from './transport';
+import { inPrivateSpace, inSpace, request } from './transport';
 import { saveFrom } from './download';
 import { flushAll } from './drafts';
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
@@ -25,6 +25,40 @@ import { AgentActions, captureLocation } from './WorkspaceAgent';
 import './muse.css';
 
 type RefIn = { kind: ChatRef['kind']; id: string; title?: string; mime?: string };
+// Keep pixels out of drafts, message history and the textual prompt.
+async function chatPreviews(refs: RefIn[]){
+  const files=await api<{id:string;sha256:string;size:number}[]>('/api/chat/images?refs='+encodeURIComponent(JSON.stringify(refs)));
+  const images=[];
+  for(const {id,sha256,size} of files){
+    const response=await request(fileUrl(id));
+    if(!response.ok)throw Error('参考图读取失败');
+    const blob=await response.blob();
+    const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+    if(blob.size!==size||Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==sha256)
+      throw Error('引用图片已变化，请重新选择');
+    const bitmap=await createImageBitmap(blob).catch(()=>{throw Error('参考图读取失败');});
+    try{
+      const canvas=document.createElement('canvas');
+      const ctx=canvas.getContext('2d');
+      if(!ctx)throw Error('参考图读取失败');
+      let dataBase64='';
+      for(const edge of [1024,768,512,320]){
+        const ratio=Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+        canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+        canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+        ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--media-fg').trim();
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const jpeg=canvas.toDataURL('image/jpeg',0.84).split(',')[1];
+        if(jpeg&&jpeg.length*files.length<=360000){dataBase64=jpeg;break;}
+      }
+      if(!dataBase64)throw Error('参考图读取失败');
+      images.push({id,sha256,dataBase64});
+    }finally{bitmap.close();}
+  }
+  return images;
+}
+
 type Queued = { context?: ReturnType<typeof captureLocation>; id: string; text: string; refs: RefIn[]; request_id: string };
 type Draft = { text: string; refs: RefIn[]; noAuto?: boolean; choice?: {key:string; enabled:boolean} };
 type Selection = { canvasId: string | null; ids: string[] };
@@ -327,7 +361,9 @@ export function MusePanel() {
     if (inSpace()) setWaiting({ key: conversation_id ?? NEW, text: item.text });
     try {
       if(inPrivateSpace()&&!await flushAll())throw Error('请先处理未保存的内容');
-      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : mode } });
+      const refs=item.refs.map(({kind,id})=>({kind,id}));
+      const images=inPrivateSpace()&&refs.length?await chatPreviews(refs):undefined;
+      const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs, images, context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : mode } });
       const reply=r.messages.find(m=>m.role==='muse');
       if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
       if (r.conversation && !conversation_id) {
@@ -618,6 +654,7 @@ export function MusePanel() {
             if (m.role === 'user') return <div key={m.id} id={'chat-'+m.id} className="muse-u">
               {m.text && <div className="muse-b">{m.text}</div>}
               {m.context?.useDirection&&<span className="sub">{directionName(m.context.useDirection,getLang())}</span>}
+              {m.refs.some(r=>r.images?.length)&&<span className="sub">{tn('已随消息发送 {n} 张缩略图',new Set(m.refs.flatMap(r=>r.images??[])).size)}</span>}
               {!!m.refs.length && <div className="muse-refs">{m.refs.map(r => r.kind === 'upload' ? <UploadChip key={r.id} r={r} /> :
                 <HistoryChip key={r.kind + r.id} r={r} onLocate={() => locateRef(r)} onRefresh={() => addRef({ kind: r.kind, id: r.id })} />)}</div>}
             </div>;
@@ -709,7 +746,7 @@ export function MusePanel() {
           setDraft({choice:{key:choiceKey,enabled:false}}); ta.current?.focus();
         }}><Icon name="close" size={14}/></button>
       </div>}
-      {inPrivateSpace()&&draftRefs.some(r=>r.kind==='upload')&&<small className="sub">{t('对话读取文件名和文本前 2000 字。JPEG、PNG、WebP 可用于生成参考。')}</small>}
+      {inPrivateSpace()&&draftRefs.some(r=>r.kind==='upload'&&!r.mime?.startsWith('image/'))&&<small className="sub">{t('读取文件名和文本前 2000 字，不解读视频或声音。')}</small>}
       {!!draftRefs.length && <div className="muse-chips">
         {autoIds.length > 1
           ? <span className="muse-chip selref"><span className="muse-chip-main"><span className="muse-th md"><Icon name="select" size={12} /></span>{tn('{n} 张', autoIds.length)}</span>
@@ -717,6 +754,8 @@ export function MusePanel() {
           : autoIds.map(id => chipFor({ kind: 'node', id }, true))}
         {draft.refs.filter(r => !(r.kind === 'node' && autoIds.includes(r.id))).map(r => chipFor(r, false))}
       </div>}
+      {inPrivateSpace()&&draftRefs.some(r=>r.kind==='node'?!['text','video'].includes(nodeById.get(r.id)?.type??''):r.kind==='resource'||r.mime?.startsWith('image/'))&&
+        <div className="sub">{t('发送时将所选图片的缩略图交给 Muse，最多 4 张。')}</div>}
       {voice === 'busy'
         ? <MusePotLoader label="转写中" />
         : <textarea ref={ta} className="muse-ta" rows={1} value={draft.text} placeholder={t('问 Muse…')} aria-label={t('问 Muse')}

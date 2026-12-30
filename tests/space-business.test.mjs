@@ -236,7 +236,18 @@ test('private chat proposals are bound to user references, reviewed once and sur
   const call=h.chatting(async prompt=>{selected=JSON.parse(prompt).selected;return {text:'待确认',...reply};});
   const send=async(action,refs=[],context={},extra={})=>{
     reply={action,title:'海边',content:'白塔',aspect:'9:16',seconds:12,...extra};
-    const r=await call(post('/api/chat/send',{text:'画面',request_id:'req'+revision,refs,context},revision));
+    const files=await call(get('/api/chat/images?refs='+encodeURIComponent(JSON.stringify(refs))));
+    assert.equal(files.status,200,files.error);
+    assert.equal(files.revision,revision);
+    const images=files.data.map(f=>({...f,dataBase64:'/9j/2Q=='}));
+    const input={text:'画面',request_id:'req'+revision,refs,context};
+    if(images.length){
+      assert.equal((await call(post('/api/chat/send',input,revision))).status,409);
+      assert.equal((await call(post('/api/chat/send',{...input,images:[{...images[0],sha256:'other'}]},revision))).status,409);
+      assert.equal((await call(post('/api/chat/send',{...input,images:[{...images[0],dataBase64:'bad'}]},revision))).status,422);
+    }
+    const r=await call(post('/api/chat/send',{...input,images},revision));
+    assert(!JSON.stringify(r).includes('dataBase64'));
     assert.equal(r.status,200,r.error);
     revision=r.revision;
     return r.data.messages[1];
@@ -278,10 +289,17 @@ test('private chat proposals are bound to user references, reviewed once and sur
   const proposal=await send('image',[...refs,doc,pic],context,{refs:['other']});
   assert.equal(selected[1].text.length,2000);
   assert.equal(selected[2].text,undefined);
+  assert.deepEqual(selected[2].images,[1]);
   const image=(await apply(proposal)).node;
   assert.equal(image.data.refs.length,1);
   assert.equal(image.data.refs[0].file,pic.id);
   assert.equal((await list('canvas_edges'))[0].from_id,node.id);
+  assert.equal((await list('canvas_edges'))[0].reference.contextOnly,true);
+  const five=[pic];
+  for(let i=1;i<5;i++)five.push(await file(i+'.png','image/png',Buffer.from('test '+i)));
+  const resolve=items=>call(get('/api/chat/images?refs='+encodeURIComponent(JSON.stringify(items))));
+  assert.equal((await resolve(five)).status,422);
+  assert.deepEqual((await resolve([pic,...five.slice(0,4)])).data.map(f=>f.id),five.slice(0,4).map(r=>r.id));
   const video=(await apply(await send('video',[pic],context))).node;
   assert.deepEqual(video.data.params,{aspect:'9:16',duration:12});
   h.reopen();

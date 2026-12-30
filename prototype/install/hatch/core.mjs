@@ -1,3 +1,4 @@
+import {canvasMedia} from './client/src/musepot/shared/canvasInputs.ts';
 export {stageAgentFile,readReference} from './generation.mjs';
 import {generationRoutes} from './generation.mjs';
 import {canvasSources} from './sources.ts';
@@ -75,7 +76,7 @@ export async function dispatch(scope,port,payload,ledger,delivery){
       return tx.put(kind,id,item);
     }
   }))}:store;
-  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline,chat:port.chat});
+  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline,chat:port.chat,canvasMedia});
   const business=caller(scope,'business');
   const maxGroup=port.expandBatch&&port.maxGroup===8?8:4;
   if(q.op==='get'&&q.count!==undefined&&port.expandPart){

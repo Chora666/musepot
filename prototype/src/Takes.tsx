@@ -404,10 +404,11 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
       {chooseBoard&&!unknown&&<Select label={t('分镜画布')} value={destination!} options={boards.map(b=>[b.id,tParts(b.title)] as [string,string])} onChange={selectBoard}/>}
       {spec.whitebox&&<div className="v-line">{spec.whitebox.points.map(p=>
         <span key={p.id} title={Math.round(p.x*100)+'%, '+Math.round(p.y*100)+'%'}>{p.label} · {p.angle}°</span>)}</div>}
+      {space&&!spec.video&&spec.userPrompt?.trim()&&spec.refs.some(r=>r.contextOnly)&&<div className="sub">{t('标为「剧本来源」的文字不发给本帧生成。')}</div>}
       {!!spec.refs.length && <div><ReferenceCounts refs={spec.refs}/>
         {spec.refs.map((r,i)=><RefRow key={i} item={r} remove={space||unknown||sending||retryOf?undefined:()=>removeRef(r)}/>)}</div>}
       {!edit&&!unknown&&!warning&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
-      {space&&!unknown&&!warning&&usage.data&&<div className="sub">{t(agent?'将提示词及以上参考交给 Muse 智能体。参考图提供原件，智能体可在 20 分钟内按任务读取。无法核对原件时停止。它可能读取账号上下文并消耗额度。画布会自动核对并保存候选。模型和费用未知。':'确认后将发送提示词和所列参考。宿主未说明模型版本、额度归属与费用。')}</div>}
+      {space&&!unknown&&!warning&&usage.data&&<div className="sub">{t(agent?'将本次生成所需的提示词和参考交给 Muse 智能体。参考图提供原件，智能体可在 20 分钟内按任务读取。无法核对原件时停止。它可能读取账号上下文并消耗额度。画布会自动核对并保存候选。模型和费用未知。':'确认后将发送本次生成所需的提示词与参考。宿主未说明模型版本、额度归属与费用。')}</div>}
       {space&&unknown&&<div className="sub">{t('已有生成任务，只核对并保存结果，不会再次调用生成。')}</div>}
       {(warning||error||volatile)&&<div role="alert">{t(error||warning||'草稿仅在当前页面')}</div>}
       {staged&&unknown&&<button className="btn line" disabled={sending} onClick={()=>submit(staged)}>{t('核对并导回暂存文件')}</button>}

@@ -52,10 +52,15 @@ export function usePrefetched(url: string | null, name: string) {
 type W = Window & { showSaveFilePicker?: (o: { suggestedName: string }) => Promise<{ createWritable: () => Promise<FileSystemWritableFileStream> }> };
 
 /** 必须在点击回调里直接调用（不要先 await 别的东西） */
+const preparing=new Set<string>();
 export function saveFrom(url: string, name: string, prefetched: File | null, prepare?: () => Promise<File>) {
   if (inSpace()) {
     if (prefetched) offerFile(prefetched);
-    else void (prepare ? prepare() : readFile(url, name)).then(offerFile).catch(e => toast(e.message, 'err'));
+    else if(!preparing.has(url)){
+      preparing.add(url);
+      toast('正在准备…');
+      void (prepare ? prepare() : readFile(url, name)).then(offerFile).catch(e => toast(e.message, 'err')).finally(()=>preparing.delete(url));
+    }
     return;
   }
   if (isPhoneLike() && canShareFiles()) {
@@ -96,6 +101,7 @@ const mac = () => (location.protocol==='hatch-spaces:' || location.href.startsWi
   && /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints<=1;
 
 function offerFile(file: File) {
+  if(!mac()&&!isPhoneLike()){browserDownload(file.name,file);return;}
   document.querySelector('.space-save')?.remove();
   const data = {files:[file]};
   let share = false;

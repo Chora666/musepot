@@ -50,10 +50,13 @@ export async function readReference(body,build,{job,ticket,order,index},expand){
   return {status:200,parts,count,index:index??0,sha256:f.sha256,bytes:f.size};
 }
 
+// A still prompt describes one frame. Keep the upstream script as provenance only.
+const sentRefs=spec=>!spec.video&&spec.userPrompt?.trim()?spec.refs.filter(r=>!r.contextOnly||r.file):spec.refs;
+
 async function agentRequest(tx,scope,job){
   const spec=job.input,refs=[],sources=[];
   const max=Math.floor(12288/Math.max(1,spec.refs.filter(r=>r.file).length));
-  for(const ref of spec.refs){
+  for(const ref of sentRefs(spec)){
     const part={order:refs.length+1,use:ref.use,text:ref.text};
     if(ref.file){
       const f=await live(tx,'files',ref.file);
@@ -316,7 +319,7 @@ export function generationRoutes(scope,store,port){
           });
           return {...claim,data:{id:b.id,node:b.node,stage:'waiting'}};
         }
-        const prompt=modelPrompt([spec.prompt,...spec.refs.filter(r=>r.text).map(r=>r.text)].join('\n'),spec.aspect);
+        const prompt=modelPrompt([spec.prompt,...sentRefs(spec).filter(r=>r.text).map(r=>r.text)].join('\n'),spec.aspect);
         const result=await port.media[key]({requestId:b.id,project,prompt,ratio:spec.aspect,seconds:spec.seconds,outputKey,
           references:spec.refs.filter(r=>r.file).map(r=>({file:r.file,use:r.use,media:r.media}))});
         stage='invalid';

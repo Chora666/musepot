@@ -97,6 +97,12 @@ export function useCanvasVideos() {
 
 export function CardDownload({id}:{id:string}) {
   return <a className="card-download" href={fileUrl(id)+'?download=1'} download draggable={false}
+    onClick={e=>{
+      if(!inSpace())return;
+      // Handle this before the host can intercept the link. The document fallback skips prevented events.
+      e.preventDefault();
+      saveFrom(fileUrl(id),'',null);
+    }}
     aria-label={t('下载')} title={t('下载')} onPointerDown={e=>e.stopPropagation()}><Icon name="download" size={19}/></a>;
 }
 

@@ -171,8 +171,9 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       external.push(route.request().url());
       return route.abort();
     });
-    const prompts=[],plans=[];
-    const inference={complete:async prompt=>{
+    const prompts=[],plans=[],previews=[];
+    const inference={complete:async(prompt,options)=>{
+      previews.push(options.images);
       prompts.push(JSON.parse(prompt));
       return plans.shift()??{text:'灯塔在海面亮起。'};
     }};
@@ -373,6 +374,10 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       plans.push({text:'请核对方案。',action,title,content,aspect:'16:9',seconds:8});
       await pane.getByRole('textbox',{name:'问 Muse'}).fill(label+' · '+title);
       await pane.getByRole('button',{name:'发送'}).click();
+      if(action==='video'){
+        await pane.getByText('已随消息发送 1 张缩略图').scrollIntoViewIfNeeded();
+        await shot('vision');
+      }
       const apply=pane.getByRole('button',{name:label});
       await apply.waitFor();
       if(action==='text')await shot('plan');
@@ -385,6 +390,11 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.getByText('上传文件',{exact:true}).click()]);
     await chooser.setFiles(note);
     await pane.getByText('lighthouse.txt').waitFor();
+    if(width===1280){
+      const [download]=await Promise.all([p.waitForEvent('download'),pane.getByRole('link',{name:'下载 lighthouse.txt'}).click()]);
+      assert.deepEqual(readFileSync(await download.path()),readFileSync(note));
+      assert.equal(await p.locator('.space-save').count(),0);
+    }
     await propose('text','黄昏','灯塔在远方闪烁。','创建文本卡');
     assert.equal(prompts.at(-1).selected[0].text,'一座孤岛上的灯塔');
     await p.locator('.canvas-frame').getByText('灯塔在远方闪烁。',{exact:true}).first().waitFor();
@@ -392,14 +402,23 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await p.locator('.canvas-frame').getByText('白浪漫过长堤。',{exact:true}).first().waitFor();
     await propose('image','海岸','远景，白浪拍岸。','建图片卡并预览');
     await p.getByText('确认生成 · 海岸',{exact:true}).waitFor();
+    await p.getByText('标为「剧本来源」的文字不发给本帧生成。').waitFor();
     assert.equal(sent.length,0);
     await button('确认生成').click();
     await button('取消').waitFor({state:'hidden'});
     assert.equal(sent.length,1);
+    assert.match(sent[0],/远景，白浪拍岸/);
+    assert.doesNotMatch(sent[0],/白浪漫过长堤/);
     const takes=()=>JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body).filter(r=>r.kind==='takes');
     for(let i=0;i<50&&!takes().length;i++)await p.waitForTimeout(100);
     assert.equal(takes().length,1,(await p.locator('body').innerText()).slice(-400));
     await propose('video','潮汐','镜头慢慢推近灯塔。','建视频卡并预览');
+    assert.equal(previews.filter(Boolean).length,1);
+    assert.deepEqual(prompts.at(-1).selected[0].images,[1]);
+    assert.equal(prompts.at(-1).selected[0].text,undefined);
+    assert.equal(previews.at(-1)[0].mimeType,'image/jpeg');
+    assert(previews.at(-1)[0].dataBase64.startsWith('/9j/'));
+    assert(!db.prepare('SELECT body FROM mp_installation').get().body.includes('dataBase64'));
     await p.getByText('确认生成 · 潮汐',{exact:true}).waitFor();
     assert.equal(sent.length,1);
     await button('确认委托 Muse').click();
@@ -417,6 +436,20 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
     for(let i=0;i<80&&takes().length!==2;i++)await p.waitForTimeout(100);
     assert.equal(takes().length,2);
+    if(width===1280){
+      await pane.getByRole('button',{name:'收起'}).click();
+      // A host can intercept links before the workspace document listener.
+      await p.evaluate(()=>document.body.addEventListener('click',event=>{
+        if(event.target.closest('a[download][href^="/api/files/"]')){
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }));
+      const card=p.getByRole('group',{name:'潮汐',exact:true});
+      const [download]=await Promise.all([p.waitForEvent('download'),card.getByRole('link',{name:'下载',exact:true}).click()]);
+      assert.deepEqual(readFileSync(await download.path()),readFileSync(movie));
+      assert.equal(await p.locator('.space-save').count(),0);
+    }
     await p.reload();
     await button('问 Muse').click();
     await pane.getByRole('button',{name:'对话列表'}).click();
@@ -465,7 +498,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.33'};
+  const read={op:'installation',version:'1.0.34'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

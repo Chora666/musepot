@@ -11,7 +11,7 @@ export type Settings = {
   autoLongVideo?: boolean; video?: boolean; aspect?: string; target?: string; materials?: {file:string; name:string}[];
 };
 export type Ref = {
-  name:string; use:string; reason?:string; text?:string; file?:string; poster?:string; shot?:string; take?:string; missing?:boolean; slot?:number;
+  name:string; use:string; contextOnly?:boolean; reason?:string; text?:string; file?:string; poster?:string; shot?:string; take?:string; missing?:boolean; slot?:number;
   media?:'video'|'image'; mention?:string; sourceId?:string; role?:'ref'|'first'|'last';
 };
 export type Spec = {
