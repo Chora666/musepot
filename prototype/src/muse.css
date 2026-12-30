@@ -78,6 +78,10 @@ html[data-musepot="darkroom"] :is(.muse-panel,.muse-sheet) {
 .muse-refs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .muse-m { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 10px; align-self: stretch; }
 .muse-m > .muse-pot { padding-top: 3px; align-self: start; }
+.muse-plan { display: grid; gap: 10px; padding: 12px; background: var(--m-card); border: 1px solid var(--m-card-border); border-radius: var(--r); overflow-wrap: anywhere; }
+.muse-plan small, .muse-plan del { color: var(--fg2); font-size: 12px; }
+.muse-plan .muse-tx, .muse-plan del { max-height: 28vh; overflow: auto; }
+.muse-plan .btn { justify-content: center; min-height: 38px; white-space: normal; }
 .muse-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .muse-tx { font: 400 14.5px/1.66 var(--font-sans, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
 .muse-lk { border-bottom: 1px solid var(--ps-select, currentColor); font: inherit; color: inherit; padding: 0 1px; }

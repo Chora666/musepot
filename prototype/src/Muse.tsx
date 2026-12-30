@@ -1,5 +1,7 @@
 import { Backdrop } from './Media';
-import { inSpace } from './transport';
+import { inPrivateSpace, inSpace } from './transport';
+import { saveFrom } from './download';
+import { flushAll } from './drafts';
 // 侧栏 Muse 对话：外壳、多对话、异步消息、卡与素材引用、写回画布、语音输入（第 1 期），
 // 模式芯片、生成确认卡、进度与成片卡（第 2 期，见 MuseGen.tsx）。规则见 HANDOFF「侧栏 Muse 对话」。
 import { getLang, t, tn, tParts } from './i18n';
@@ -86,7 +88,8 @@ function UploadChip({ r, remove }: { r: RefIn & Partial<ChatRef>; remove?: () =>
   const image = /^image\/(jpeg|png|gif|webp|avif)$/i.test(r.mime ?? '');
   const label = t('下载 {name}', { name });
   return <span className="muse-chip upload">
-    <a className="muse-chip-main" href={fileUrl(encodeURIComponent(r.id)) + '?download=1'} download={name} title={label} aria-label={label}>
+    <a className="muse-chip-main" href={fileUrl(encodeURIComponent(r.id)) + '?download=1'} download={name}
+      onClick={e=>{if(inSpace()){e.preventDefault();saveFrom(fileUrl(r.id),name,null);}}} title={label} aria-label={label}>
       <Thumb kind={r.type ?? r.mime?.split('/')[0] ?? 'file'} file={image ? r.id : undefined} frames={r.frames} />
       <span className="muse-chip-name">{name}</span>{!remove && <Icon name="download" size={12} />}
     </a>
@@ -292,12 +295,16 @@ export function MusePanel() {
 
   async function attach(files: File[]) {
     if (!files.length || uploading) return;
-    if (inSpace()) { toast('私人工作台暂不支持附件', 'err'); return; }
+    if (inSpace() && !inPrivateSpace()) return;
     setUploading(key);
     try {
       let slots = 12 - draftRefs.length;
       for (const file of files) {
         if (slots <= 0) { toast('每条消息最多添加 12 项参考', 'err'); break; }
+        if (inPrivateSpace() && file.size > (/^(image\/(jpeg|png|webp)|video\/(mp4|webm))$/.test(file.type)?32*1024*1024:192*1024)) {
+          toast(t('JPEG、PNG、WebP、MP4、WebM 最大 32 MiB，其他附件最大 192 KiB。'),'err');
+          continue;
+        }
         if (!file.size || file.size > 200 * 1024 * 1024) {
           toast(file.name + ' · ' + t(file.size ? '单个文件不能超过 200 MiB' : '空文件'), 'err');
           continue;
@@ -319,6 +326,7 @@ export function MusePanel() {
     sending.current = true;
     if (inSpace()) setWaiting({ key: conversation_id ?? NEW, text: item.text });
     try {
+      if(inPrivateSpace()&&!await flushAll())throw Error('请先处理未保存的内容');
       const r = await api<{ conversation: Conversation; messages: ChatMessage[] }>('/api/chat/send', { body: { conversation_id, text: item.text, refs: item.refs.map(({kind,id})=>({kind,id})), context:item.context, request_id: item.request_id, mode: conversation_id ? undefined : mode } });
       const reply=r.messages.find(m=>m.role==='muse');
       if(reply)lastSent.current={owner:r.conversation.id,id:reply.id};
@@ -345,7 +353,7 @@ export function MusePanel() {
   }
 
   function send() {
-    const text = draft.text.trim();
+    const text = draft.text.trim() || (inPrivateSpace()?t('请根据附件提供创作建议。'):'');
     if (!canSend) return;
     if (draftRefs.length > 12) { toast('每条消息最多添加 12 项参考', 'err'); return; }
     const context=captureLocation(path,query,autoIds);
@@ -372,6 +380,26 @@ export function MusePanel() {
     const n = await api<CanvasNode>('/api/t/canvas_nodes/' + id).catch(() => undefined);
     if (!n || n.deleted_at) { toast('这张卡已经不在画布上了'); return; }
     locate(n.canvas_id, n.id);
+  }
+  const [applying,setApplying]=useState<string>();
+  async function applyPlan(m:ChatMessage) {
+    if(applying)return;
+    if(m.applied.plan){
+      if(mobile)setMuseOpen(false);
+      return locateNode(m.applied.plan);
+    }
+    setApplying(m.id);
+    try {
+      if(!await flushAll())return;
+      const {node,already}=await api<{node:CanvasNode;already:boolean}>('/api/chat/'+m.id+'/apply-plan',{body:{}});
+      invalidate('/api/t/messages','/api/t/canvas_nodes','/api/t/canvas_edges','/api/t/projects','/api/t/canvases');
+      const review=!already&&(m.reply?.plan?.kind==='image'||m.reply?.plan?.kind==='video');
+      if(mobile)setMuseOpen(false);
+      nav('/canvas/'+node.canvas_id+'?focus='+node.id+(review?'&review='+node.id:''));
+    } catch(e) {
+      invalidate('/api/t/messages');
+      toast(t((e as Error).message),'err');
+    } finally {setApplying(undefined);}
   }
   function locateRef(r: ChatRef) {
     if (r.kind === 'node') locate(r.canvas_id, r.id);
@@ -470,7 +498,7 @@ export function MusePanel() {
       if (at) setDraft({ text: draft.text.replace(/@$/, '') });
       addRef({ kind: 'resource', id: a.id });
     } });
-    if (!at && !inSpace()) {
+    if (!at && (!inSpace() || inPrivateSpace())) {
       if (items.length) items.unshift('sep');
       items.unshift({ label: t('上传文件'), icon: 'share', fn: () => filePicker.current?.click() });
     } else if (!items.length) items.push({ label: t('打开画布或素材库后可添加'), fn: () => {} });
@@ -583,7 +611,7 @@ export function MusePanel() {
     {!msgs.length && !queue.length && waiting?.key !== key
       ? <div className="muse-empty">
           <div className="muse-empty-w"><MusePotMarkSvg height={39} />{t('想聊哪一段？')}</div>
-          {inSpace()&&<span className="sub">{t('目前只回复文字，每条消息调用一次 Muse 推理。')}</span>}
+          {inPrivateSpace()&&<span className="sub">{t('试试建卡、改写选中卡或准备图片和视频。每条消息调用一次推理，生成需另行确认。')}</span>}
         </div>
       : <div className="muse-log" role="log" aria-live="polite" ref={log} onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
           {msgs.map(m => {
@@ -595,6 +623,7 @@ export function MusePanel() {
             </div>;
             const user = byId.get(m.reply_to!);
             const refs = user?.refs ?? [];
+            const plan=inPrivateSpace()?m.reply?.plan:undefined;
             if (m.status === 'running' || m.status === 'pending') return <div key={m.id} className="muse-m" title={m.task_id ?? undefined}>
               <Pot cooking /><div className="muse-wait" role="status">{t(m.stage ?? '已收到')}<span className="spinner" aria-hidden="true" /><span className="muse-t">{clock(m.created_at)}</span></div>
             </div>;
@@ -605,6 +634,20 @@ export function MusePanel() {
             </div>;
             return <div key={m.id} id={'chat-'+m.id} className="muse-m"><Pot /><div className="muse-col">
               {m.text && <div className="muse-tx">{linkNames(m.text, refs, locateRef)}</div>}
+              {plan&&<div className="muse-plan">
+                <strong>{plan.title}</strong>
+                {!m.applied.plan&&<>
+                  {plan.kind==='replace'&&<del>{refs.find(r=>r.kind==='node')?.text}</del>}
+                  <div className="muse-tx">{plan.content}</div>
+                  {!plan.canvasId&&<small>{t(plan.projectId?'在此项目中新建画布':'新建项目和画布')}</small>}
+                  {plan.aspect&&<small>{plan.aspect}{plan.seconds?' · '+plan.seconds+' s':''} · {t('预览后再确认生成')}</small>}
+                </>}
+                <button className={m.applied.plan?'btn line':'btn primary'} disabled={!!applying} onClick={()=>void applyPlan(m)}>
+                  {applying===m.id&&<span className="spinner"/>}
+                  {t(m.applied.plan?'定位卡片':plan.kind==='replace'?'确认修改':plan.kind==='text'?'创建文本卡':
+                    plan.kind==='image'?'建图片卡并预览':'建视频卡并预览')}
+                </button>
+              </div>}
               {user?.context&&<AgentActions message={m} context={user.context} locate={locate} close={()=>{if(mobile)setMuseOpen(false);}}/>}
               {m.reply?.edit && <button className="btn" disabled={waitingForCanvas} onClick={()=>{
                 const edit=m.reply!.edit!;
@@ -652,9 +695,11 @@ export function MusePanel() {
           </div>)}
         </div>}
     <div className={'muse-box' + (voice === 'rec' ? ' rec' : '')} ref={box}
-      onDragOver={e => { if (e.dataTransfer.types.includes('application/x-musepot-node')) { e.preventDefault(); e.currentTarget.classList.add('dropping'); } }}
+      onDragOver={e => { if (e.dataTransfer.types.includes('application/x-musepot-node') || (inPrivateSpace()&&e.dataTransfer.types.includes('Files'))) { e.preventDefault(); e.currentTarget.classList.add('dropping'); } }}
       onDragLeave={e => e.currentTarget.classList.remove('dropping')}
-      onDrop={e => { e.currentTarget.classList.remove('dropping'); const id = e.dataTransfer.getData('application/x-musepot-node'); if (id) { e.preventDefault(); addRef({ kind: 'node', id }); } }}>
+      onDrop={e => { e.currentTarget.classList.remove('dropping');
+        if(inPrivateSpace()&&e.dataTransfer.files.length){e.preventDefault();e.stopPropagation();void attach(Array.from(e.dataTransfer.files));return;}
+        const id = e.dataTransfer.getData('application/x-musepot-node'); if (id) { e.preventDefault(); addRef({ kind: 'node', id }); } }}>
       {suggestion&&choice?.enabled!==false&&<div className={'muse-direction'+(enabled?' active':'')}>
         <span aria-live="polite">{directionName(suggestion,getLang())}</span>
         <button aria-pressed={enabled} onClick={()=>{
@@ -664,6 +709,7 @@ export function MusePanel() {
           setDraft({choice:{key:choiceKey,enabled:false}}); ta.current?.focus();
         }}><Icon name="close" size={14}/></button>
       </div>}
+      {inPrivateSpace()&&draftRefs.some(r=>r.kind==='upload')&&<small className="sub">{t('对话读取文件名和文本前 2000 字。JPEG、PNG、WebP 可用于生成参考。')}</small>}
       {!!draftRefs.length && <div className="muse-chips">
         {autoIds.length > 1
           ? <span className="muse-chip selref"><span className="muse-chip-main"><span className="muse-th md"><Icon name="select" size={12} /></span>{tn('{n} 张', autoIds.length)}</span>
@@ -702,7 +748,7 @@ export function MusePanel() {
           assetIds={draftRefs.filter(r=>r.kind==='resource').map(r=>r.id)}
           scene={path[0] === 'projects' && query.get('mode') === 'shots' ? query.get('scene') || undefined : undefined}
           draft={draft.text} onApply={() => { if (mobile) setMuseOpen(false); }} />
-        <input ref={filePicker} type="file" hidden multiple onChange={e => {
+        <input ref={filePicker} aria-label={t('上传文件')} type="file" hidden multiple onChange={e => {
           void attach(Array.from(e.target.files ?? []));
           e.target.value = '';
         }} />

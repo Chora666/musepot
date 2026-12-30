@@ -137,21 +137,44 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     p.setDefaultTimeout(9000);
     lookups.length=0;
     available=newer(1);
-    const writes=[],errors=[],external=[];
+    const writes=[],errors=[],external=[],sent=[];
+    const still=readFileSync('prototype/tests/media/1.jpg');
+    const movie=join(dir,'fixture-'+width+'.mp4');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=160x90:r=24:d=8','-pix_fmt','yuv420p',movie]);
+    const files=new Map();
+    const blobs={
+      head:async key=>files.get(key)?.meta??null,
+      getUrl:async key=>'./blobs/'+key,
+      put:async(key,data,{contentType})=>files.set(key,{data:Buffer.from(data),
+        meta:{key,sizeBytes:data.length,contentType,visibility:'private'}})
+    };
+    let complete=false,ownerCtx;
+    const tool={generate_media:async(prompt,{key})=>{
+      sent.push(prompt);
+      await blobs.put(key,still,{contentType:'image/jpeg'});
+      return {blobKey:key,contentType:'image/jpeg',bytes:still.length};
+    }};
+    const agent={
+      spawnTask:async message=>{sent.push(message);return {ok:true,taskId:'fixture'};},
+      status:async taskId=>({taskId,status:complete?'completed':'running',returnContractStatus:'satisfied',completedAction:'returnmedia'})
+    };
     await p.addInitScript(()=>{
       Object.defineProperty(navigator,'locks',{get(){throw Error('locks unavailable');}});
       Object.defineProperty(window,'localStorage',{get(){throw Error('storage unavailable');}});
     });
     p.on('pageerror',err=>errors.push(err.message));
-    await p.route('**/*',route=>{
+    // WebKit's catch-all interception also blocks local video object URLs.
+    await p.route(/^https?:\/\//,route=>{
       if(route.request().url()==='https://localhost/')return route.fulfill({contentType:'text/html',body:html});
+      const blob=files.get(route.request().url().split('/blobs/')[1]);
+      if(blob)return route.fulfill({contentType:blob.meta.contentType,body:blob.data});
       external.push(route.request().url());
       return route.abort();
     });
-    const prompts=[];
+    const prompts=[],plans=[];
     const inference={complete:async prompt=>{
       prompts.push(JSON.parse(prompt));
-      return {text:'灯塔在海面亮起。'};
+      return plans.shift()??{text:'灯塔在海面亮起。'};
     }};
     let readCanvas;
     let viewer,loseReply=true;
@@ -160,10 +183,11 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       const q=JSON.parse(args.payload);
       if(q.mode==='install-private')auth=q;
       if(q.request?.path?.startsWith('/api/t/canvases/'))await readCanvas;
-      const ctx={viewer,inference,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
+      const ctx={viewer,inference,tool,agent,blobs,slug:'offline',invocationId:crypto.randomUUID(),db:()=>({all:async({text,values})=>{
         if(!text.trimStart().startsWith('SELECT'))writes.push(q.mode??q.op);
         return db.prepare(text).all(...values);
       }})};
+      ownerCtx=ctx;
       const response=await actions.musepot.handler(ctx,args);
       if(q.op==='ownerCheck'&&loseReply){loseReply=false;throw Error('Lost check response');}
       return response;
@@ -344,6 +368,64 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
     await pane.locator('.mh-row').filter({hasText:question}).click();
     await pane.getByText('灯塔在海面亮起。').waitFor();
     assert.equal(prompts.length,1);
+    const propose=async(action,title,content,label)=>{
+      if(!await pane.isVisible())await button('问 Muse').click();
+      plans.push({text:'请核对方案。',action,title,content,aspect:'16:9',seconds:8});
+      await pane.getByRole('textbox',{name:'问 Muse'}).fill(label+' · '+title);
+      await pane.getByRole('button',{name:'发送'}).click();
+      const apply=pane.getByRole('button',{name:label});
+      await apply.waitFor();
+      if(action==='text')await shot('plan');
+      await apply.click();
+      if(width===390)await pane.waitFor({state:'hidden'});
+    };
+    const note=join(dir,'lighthouse.txt');
+    writeFileSync(note,'一座孤岛上的灯塔');
+    await pane.getByRole('button',{name:'添加参考'}).click();
+    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.getByText('上传文件',{exact:true}).click()]);
+    await chooser.setFiles(note);
+    await pane.getByText('lighthouse.txt').waitFor();
+    await propose('text','黄昏','灯塔在远方闪烁。','创建文本卡');
+    assert.equal(prompts.at(-1).selected[0].text,'一座孤岛上的灯塔');
+    await p.locator('.canvas-frame').getByText('灯塔在远方闪烁。',{exact:true}).first().waitFor();
+    await propose('replace','黄昏','白浪漫过长堤。','确认修改');
+    await p.locator('.canvas-frame').getByText('白浪漫过长堤。',{exact:true}).first().waitFor();
+    await propose('image','海岸','远景，白浪拍岸。','建图片卡并预览');
+    await p.getByText('确认生成 · 海岸',{exact:true}).waitFor();
+    assert.equal(sent.length,0);
+    await button('确认生成').click();
+    await button('取消').waitFor({state:'hidden'});
+    assert.equal(sent.length,1);
+    const takes=()=>JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body).filter(r=>r.kind==='takes');
+    for(let i=0;i<50&&!takes().length;i++)await p.waitForTimeout(100);
+    assert.equal(takes().length,1,(await p.locator('body').innerText()).slice(-400));
+    await propose('video','潮汐','镜头慢慢推近灯塔。','建视频卡并预览');
+    await p.getByText('确认生成 · 潮汐',{exact:true}).waitFor();
+    assert.equal(sent.length,1);
+    await button('确认委托 Muse').click();
+    await button('取消').waitFor({state:'hidden'});
+    assert.equal(sent.length,2);
+    const lines=sent[1].split('\n');
+    const ref=JSON.parse(lines.at(-1)).references[0];
+    const callback={...ownerCtx,viewer:undefined};
+    const original=JSON.parse((await actions.readreference.handler(callback,ref.read.args)).result);
+    assert.deepEqual(Buffer.from(original.parts.join(''),'base64'),still);
+    const returned=await actions.returnmedia.handler(callback,{...JSON.parse(lines.at(-3)).args,
+      base64:readFileSync(movie).toString('base64'),sourceSha:original.sha256});
+    assert.equal(JSON.parse(returned.result).status,201);
+    complete=true;
+    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    for(let i=0;i<80&&takes().length!==2;i++)await p.waitForTimeout(100);
+    assert.equal(takes().length,2);
+    await p.reload();
+    await button('问 Muse').click();
+    await pane.getByRole('button',{name:'对话列表'}).click();
+    await pane.locator('.mh-row').filter({hasText:question}).click();
+    await pane.getByRole('button',{name:'定位卡片'}).last().click();
+    await p.locator('.canvas-frame').waitFor();
+    assert.deepEqual(takes().map(r=>r.value.status),['done','done']);
+    assert.equal(sent.length,2);
+    assert.equal(prompts.length,5);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
   }
@@ -383,7 +465,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.32'};
+  const read={op:'installation',version:'1.0.33'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])

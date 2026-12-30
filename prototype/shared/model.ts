@@ -80,7 +80,9 @@ export interface ChatMessage extends Base {
   context?: import('./workspaceAgent').Context | null;
   conversation_id: string; role: 'user' | 'muse'; text: string; refs: ChatRef[];
   status: 'pending' | 'running' | 'done' | 'failed'; stage: string | null; task_id: string | null;
-  request_id: string | null; reply_to: string | null; reply: { target?:import('./workspaceAgent').Target; preview?:import('./workspaceAgent').Preview; candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
+  request_id: string | null; reply_to: string | null; reply: {
+    plan?: {kind:'text'|'replace'|'image'|'video'; title:string; content:string; canvasId:string|null; projectId:string|null; aspect?:string; seconds?:number};
+    target?:import('./workspaceAgent').Target; preview?:import('./workspaceAgent').Preview; candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
   /** 候选序号 → 上画布后新建的节点 id（appliedNodeId），防止重复采用 */
   applied: Record<string, string>; error: string | null;
 }

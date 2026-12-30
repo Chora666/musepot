@@ -329,9 +329,16 @@ function CanvasEditor({ id }: { id: string }) {
     setReady(true);
   }, [rawNodes, edges, edgeError, canvas, ready, source, sourceError, from]);
   // 等选中态提交后再消费定位参数，避免路由刷新时重放旧会话。
+  // 只有私人空间使用内存路由。在浏览器中提前消费同画布的深链接会丢失刷新目标。
+  const privateFocus=inPrivateSpace()?query.get('focus'):null;
   useEffect(()=>{
-    if(ready&&query.has('focus'))nav('/canvas/'+id+(back?'?back='+encodeURIComponent(back):''),true);
-  },[ready,id,back]);
+    if(!ready||!query.has('focus'))return;
+    nav('/canvas/'+id+(back?'?back='+encodeURIComponent(back):''),true);
+    if(privateFocus&&/^[a-f0-9]{16}$/.test(privateFocus)){
+      focusOn([privateFocus]);
+      if(query.get('review')===privateFocus)void runGen(privateFocus).catch(e=>toast(e.message,'err'));
+    }
+  },[ready,id,back,privateFocus]);
   useEffect(() => { if (!inSpace() && canvasError && from) nav('/projects/' + from, true); }, [canvasError, from]);
 
   // 生成中：轮询节点状态

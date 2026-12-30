@@ -213,7 +213,7 @@ test('private chat answers in text once, reads the open project and saves nothin
   const prompt=JSON.parse(calls[0].prompt);
   assert.equal(prompt.canvas.cards[0].text,'末班灯亮起');
   assert.equal(prompt.project.title,'项目1');
-  assert.match(calls[0].system,/只能回复文字/);
+  assert.match(calls[0].system,/用户还需确认生成/);
   assert.equal((await run(get('/api/t/messages?conversation_id='+sent.data.conversation.id))).data.length,2);
   assert.equal((await run(post('/api/chat/send',body,3))).status,409);
   assert.equal(calls.length,1);
@@ -228,4 +228,63 @@ test('private chat answers in text once, reads the open project and saves nothin
   assert.equal((await changed(post('/api/chat/send',{...body,request_id:'r4'},4))).status,409);
   assert.equal(h.count(),before+1);
   assert.equal((await h.run(post('/api/chat/send',{...body,request_id:'r5'},5))).status,501);
+});
+
+test('private chat proposals are bound to user references, reviewed once and survive reopening',async t=>{
+  const h=await setup(t);
+  let revision=0,reply,selected;
+  const call=h.chatting(async prompt=>{selected=JSON.parse(prompt).selected;return {text:'待确认',...reply};});
+  const send=async(action,refs=[],context={},extra={})=>{
+    reply={action,title:'海边',content:'白塔',aspect:'9:16',seconds:12,...extra};
+    const r=await call(post('/api/chat/send',{text:'画面',request_id:'req'+revision,refs,context},revision));
+    assert.equal(r.status,200,r.error);
+    revision=r.revision;
+    return r.data.messages[1];
+  };
+  const apply=async(m,status=200,body={})=>{
+    const r=await call(post('/api/chat/'+m.id+'/apply-plan',body,revision));
+    assert.equal(r.status,status,r.error);
+    if(status===200)revision=r.revision;
+    return r.data;
+  };
+  const list=async table=>(await h.run(get('/api/t/'+table))).data;
+  const first=await send('text');
+  assert.equal((await list('projects')).length,0);
+  await apply(first,400,{content:'覆盖'});
+  const {node}=await apply(first);
+  h.reopen();
+  assert.equal((await apply(first)).node.id,node.id);
+  assert.equal((await list('canvas_nodes')).length,1);
+  const context={canvasId:node.canvas_id},refs=[{kind:'node',id:node.id}];
+  const edit=await send('replace',refs,context,{content:'红塔',id:'other'});
+  const old=await send('replace',refs,context);
+  assert.equal((await list('canvas_nodes'))[0].data.text,'白塔');
+  assert.equal((await apply(edit)).node.data.text,'红塔');
+  await apply(old,409);
+  assert.equal((await send('replace',[],context)).reply.plan,undefined);
+  assert.equal((await send('delete',refs,context)).reply.plan,undefined);
+  assert.equal((await send('video',refs,context,{seconds:60})).reply.plan,undefined);
+  async function file(name,mime,bytes){
+    const meta={path:'/api/files?name='+name,mime,size:bytes.length,sha:hash(bytes)};
+    const {id}=(await call({op:'begin',...meta})).data;
+    assert.equal((await call({op:'put',id,index:0,sha:meta.sha,base64:encode(bytes)})).status,200);
+    const r=await call({op:'commit',method:'POST',...meta,id,expected:revision});
+    assert.equal(r.status,200);
+    revision=r.revision;
+    return {kind:'upload',id};
+  }
+  const doc=await file('notes.md','text/markdown',Buffer.from('蓝天'.repeat(1200)));
+  const pic=await file('sky.webp','image/webp',Buffer.from('synthetic image'));
+  const proposal=await send('image',[...refs,doc,pic],context,{refs:['other']});
+  assert.equal(selected[1].text.length,2000);
+  assert.equal(selected[2].text,undefined);
+  const image=(await apply(proposal)).node;
+  assert.equal(image.data.refs.length,1);
+  assert.equal(image.data.refs[0].file,pic.id);
+  assert.equal((await list('canvas_edges'))[0].from_id,node.id);
+  const video=(await apply(await send('video',[pic],context))).node;
+  assert.deepEqual(video.data.params,{aspect:'9:16',duration:12});
+  h.reopen();
+  assert.equal((await list('canvas_nodes')).length,3);
+  assert.equal((await list('gen_tasks')).length,0);
 });

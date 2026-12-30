@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.32</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.33</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -62,9 +62,13 @@ These recordings use the local prototype with simulated Muse replies, video gene
 
 ### Agent on the canvas
 
-In the private workspace installed from this link, the sidebar chat replies in text only for now. Creating cards, editing the canvas, generating media, uploads and voice are not connected there yet.
+In your private workspace, ask Muse to turn a note into a text card or select a card and ask for a rewrite. Review the proposed change before applying it. If you have no canvas open, the preview tells you whether a new project or canvas will be created.
 
-Choose **＋ → Upload files** in the message box to attach images, video, music, code or other files. You can mix uploads with canvas and library references (12 total, up to 200 MiB per file). Uploads stay out of the library. You can download originals from the conversation. What Muse can read depends on the host.
+Choose **＋ → Upload files** to include up to 12 files and references combined. With split storage, JPEG, PNG, WebP, MP4 and WebM files can be up to 32 MiB each. Other files are limited to 192 KiB. Chat reads filenames and up to 2,000 characters per text attachment. You can download the originals. Voice is unavailable in private chat.
+
+Select a card or attach a JPEG, PNG or WebP and ask for an image or an eight-second video. Review the new card and its references before confirming generation. Depending on the host, MusePot submits the request directly or delegates it to Muse. This may use credits. Check the original task if the result is uncertain.
+
+**Other deployments** may support additional agent actions depending on the host.
 
 Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
 

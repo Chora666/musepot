@@ -227,12 +227,12 @@ test('P7/P8 混合画布 50 与 100 节点不自动取原片，平移不逐像�
   }
 });
 
-test('空间里隐藏语音、附件和模式切换，并说明只回文字',()=>{
+test('空间里隐藏语音和模式切换，私人安装支持附件和方案预览',()=>{
   const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
   const muse=read('src/Muse.tsx');
   assert.match(muse,/\{!inSpace\(\)&&<span className="muse-voice">/);
   assert.match(muse,/\{!inSpace\(\)&&<ModeChip/);
-  assert.match(muse,/if \(!at && !inSpace\(\)\) \{[\s\S]*?items\.unshift\(\{ label: t\('上传文件'\)/);
-  assert.match(muse,/目前只回复文字，每条消息调用一次 Muse 推理。/);
+  assert.match(muse,/if \(!at && \(!inSpace\(\) \|\| inPrivateSpace\(\)\)\) \{[\s\S]*?items\.unshift\(\{ label: t\('上传文件'\)/);
+  assert.match(muse,/每条消息调用一次推理，生成需另行确认。/);
   assert.match(read('src/pages/QuickCapture.tsx'),/!inSpace\(\) && \(!hasAudio[\s\S]*?<VoiceButton/);
 });
