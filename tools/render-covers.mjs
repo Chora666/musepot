@@ -14,7 +14,8 @@ function banner(lang, skin) {
   const request = zh?'帮我安装这个项目':'Help me install this project';
   if(!readFileSync(zh?'README.zh-CN.md':'README.md','utf8').split(/\r?\n/).includes(request))
     throw Error('Cover and README installation messages differ: '+lang);
-  const still = n => src('prototype/tests/media/'+n+'.jpg','jpeg');
+  const still = name => src('docs/showcase/spring/'+name+'.webp','webp');
+  const beats = zh ? ['窗台','起飞','逆风','花开','归来'] : ['Window','Takeoff','Gust','Bloom','Return'];
   const port = '<i>'+icon('plus')+'</i>';
   return `<!doctype html><html lang="${lang}" data-musepot="${skin}"><style>
     ${tokens}
@@ -42,18 +43,16 @@ function banner(lang, skin) {
     .reference {top:594px;height:244px}
     figure {top:290px;left:1660px;width:800px;height:486px;padding:12px;border:6px solid var(--ps-select)}
     figure header {color:var(--ps-select)}
-    i,b {display:grid;place-items:center;position:absolute;top:50%;transform:translate(50%,-50%);right:0;
+    i {display:grid;place-items:center;position:absolute;top:50%;transform:translate(50%,-50%);right:0;
       width:52px;height:52px;background:var(--ps-select);color:var(--media-fg)}
     i svg {width:34px}
-    b {left:32px;bottom:32px;top:auto;transform:none;background:var(--media-scrim);width:80px;height:80px;border:2px solid var(--media-line)}
-    b svg {width:48px}
     figure:before {content:'';position:absolute;left:-32px;top:calc(50% - 26px);border:16px solid var(--ps-select);
       background:var(--ps-card);width:20px;height:20px;border-radius:50%}
     .links {position:absolute;inset:0;fill:none;stroke:var(--ps-select);stroke-width:6}
-    aside {left:1130px;top:1000px;width:1330px;height:116px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-    aside img {min-width:0;min-height:0}
-    aside:after {content:'';position:absolute;left:45%;top:-22px;height:152px;width:6px;background:var(--accent)}
-    aside:before {content:'';position:absolute;left:calc(45% - 13px);top:-24px;width:32px;height:22px;background:var(--accent)}
+    aside {left:1130px;top:1000px;width:1330px;height:128px;display:flex;align-items:center}
+    aside div {flex:1;text-align:center;font-size:36px;border-left:3px solid var(--line)}
+    aside div:first-of-type {border:none}
+    time {display:block;font:500 30px/1.5 var(--font-mono,monospace);color:var(--ps-select)}
     </style>
     <main></main>
     <section>
@@ -70,21 +69,21 @@ function banner(lang, skin) {
     </svg>
     <article class="script">
       <header>${icon('text')}${zh?'剧本':'Script'}</header>
-      ${zh?'雨夜，站台。<br>小雨接起电话。':'In the rain, she<br>takes the call.'}
+      ${zh?'纸燕衔着种子，<br>飞过雪城。':'A swallow flies<br>over the snow.'}
       ${port}
     </article>
     <article class="reference">
-      <header>${icon('image')}${zh?'AI 参考图':'AI image'}</header>
-      <img src="${still(0)}">${port}
+      <header>${icon('image')}${zh?'参考图 01':'Reference 01'}</header>
+      <img src="${still('snow')}">${port}
     </article>
     <figure>
-      <header>${icon('video')}${zh?'AI 视频 · 镜头 03':'AI video · Shot 03'}</header>
-      <img src="${still(2)}">
-      <b>${icon('play')}</b>${port}
+      <header>${icon('image')}${zh?'参考图 02 · 第一朵花':'Reference 02 · First bloom'}</header>
+      <img src="${still('bloom')}">
+      ${port}
     </figure>
     <aside>
-      <header>${icon('cut')}${zh?'成片剪辑':'Final cut'}</header>
-      ${[0,1,2,3,4,5].map(n=>`<img src="${still(n)}">`).join('')}
+      <header>${icon('cut')}${zh?'30 秒剧本':'30s script'}</header>
+      ${beats.map((beat,i)=>`<div><time>00:${['00','05','11','17','24'][i]}</time>${beat}</div>`).join('')}
     </aside></html>`;
 }
 

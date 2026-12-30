@@ -14,7 +14,7 @@ MP-071、073、096（I4、U1、U2）新装仍按 MP-084 执行。升级使用独
 
 MP-090、084、095（F1、T15、I1、L2）私人工作台使用完整视口，首开、重开、返回和画布均不显示试用顶栏或预留高度。打开「关于」查看本页「读取记录」或进入「安装详情」。手机从工作台页尾进入，电脑从侧栏底部进入。试用保留期限与退出入口。见 prototype/space/entry.tsx、prototype/space/workspace.tsx、prototype/src/ui.tsx 与 tests/space-host.test.mjs。
 
-MP-084、090（I1、F1）中英文仓库首页用《晚班列车》示例展示剧本、参考图、视频节点和剪辑顺序。封面中的安装用语与下方可复制的消息一致。双主题原图由 [render-covers.mjs](../tools/render-covers.mjs) 生成，见[示例说明](simulation.md)。不改变工作台内的项目封面。
+MP-084、090（I1、F1）中英文仓库首页用《寄给冬天的春天》展示画布创作。封面中的安装用语与下方可复制的消息一致。双主题封面由 [render-covers.mjs](../tools/render-covers.mjs) 生成。原型继续使用[《晚班列车》模拟样本](simulation.md)。不改变工作台内的项目封面。
 
 MP-001、084（I1、I2、L1）从 [INSTALL.md](../INSTALL.md) 锁定一个正式版。安装者先核对完整 ZIP 再交给构建器，构建器不得自行取源码包。普通首装默认请求加入 Muse 侧栏的空间区，按同一空间核实位置，无法确认时给出资源库入口。只在已授权的全新私人安装配置 privateOnOpen。实际所有者首次打开时自动自检、写入并分别读回两笔记录，固定私人模式。重开已核实的私人工作台直接进入，安装详情收纳回执和平台验收。试用、验收、未配置及中断恢复不自动写。见 tools/space-host.mjs、prototype/install/hatch/adapter.ts、prototype/install/view.mjs、prototype/space/entry.tsx。
 

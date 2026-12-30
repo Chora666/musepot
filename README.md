@@ -1,17 +1,19 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/covers/musepot-cover-en-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/covers/musepot-cover-en-light.png" />
-  <img width="100%" alt="MusePot · From script to screen. A script and an AI image of a rainy platform feed a video node above a six-shot timeline. Send Muse the link and “Help me install this project”." src="docs/covers/musepot-cover-en-light.png" />
+  <img width="100%" alt="MusePot · Two paper swallow references and five story beats. Send Muse the link and “Help me install this project”." src="docs/covers/musepot-cover-en-light.png" />
 </picture>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
   &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.35</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
 
 A private filmmaking workspace for Muse. Connect scripts, storyboards and references on an infinite canvas, then generate shots, compare takes and cut a short film.
+
+**[Explore the gallery](docs/gallery/README.md)** · [Setup guide](#set-up-musepot-in-muse) · [Releases](https://github.com/Chora666/musepot/releases)
 
 **Install in Muse** · Send these two lines together in a private Muse chat.
 
@@ -26,7 +28,10 @@ Muse checks the [latest stable release](https://github.com/Chora666/musepot/rele
 
 **For Muse** · Follow [INSTALL.md](INSTALL.md). Keep replies and confirmation buttons short. Explain the decision, any risks and the next step. Keep package selection and verification details in the install record unless requested or needed for a decision. Pause at each platform warning.
 
-**Already installed?** Send these two lines in your original Muse chat. Muse checks [compatibility](UPGRADE.md) first, then waits for your approval before backing up and upgrading the existing space. Read-only verification must never start a builder or use edit. Missing evidence stays unverified.
+<details>
+<summary>Already installed? Upgrade in place and keep your projects</summary>
+
+Send these two lines in your original Muse chat. Muse checks [compatibility](UPGRADE.md) first, then waits for your approval before backing up and upgrading the existing space. Read-only verification must never start a builder or use edit. Missing evidence stays unverified.
 
 ```text
 https://github.com/Chora666/musepot
@@ -35,32 +40,40 @@ Upgrade my existing workspace to the latest stable release
 
 You can also open About → Check for updates. Daily checks are opt-in. The setting is saved in your private space. Checks run only while the workspace is visible. If the host cannot reach GitHub, open the release link in About.
 
-**[Browse the product gallery](docs/gallery/README.md)** · [Watch the 24s demo](docs/showcase/en-demo.mp4) · [Set up MusePot in Muse](#set-up-musepot-in-muse) · [Browse release downloads](https://github.com/Chora666/musepot/releases)
+Open **About** at the bottom of the sidebar or the mobile Home page for the version, setup details and read log.
 
-- [Storyboard and canvas](#storyboard-and-canvas) · Carry the raincoat and lighting from one shot to the next.
-- [Agent on the canvas](#agent-on-the-canvas) · Pick a suggestion and Muse connects it to the source.
-- [Video generation and extension](#video-generation-and-extension) · Generate one shot or extend a clip you want to keep.
-- [Smart editing](#smart-editing) · Describe a cut in plain language and keep every version.
+</details>
 
-**[Project home](docs/gallery/en/project-home.png)** puts Canvas and Shots on the first row, with Writing and Materials below. The project tabs follow the same order.
+## Spring, by Post
 
-**[Keep creating](screenshots/en/desktop/home.png)** shows only the last project you opened. Phones show the latest still. Tablets and computers fit more stills as space allows. Select the banner to pick up where you left off.
+A red paper swallow carries a golden seed across a snowbound town. Its destination is the bare tree beside the clock tower.
 
-Select [About](screenshots/en/desktop/about.png) at the bottom of the sidebar to see the version, creator, MIT license and GitHub link. When the sidebar is collapsed, select ⓘ. On phones, find [About](screenshots/en/mobile/about.png) at the bottom of Home. In a private workspace, [About](docs/installation/about-390.png) also contains Setup details and the read log.
+| 01 · Snow at dawn | 02 · First bloom |
+|:---:|:---:|
+| [![Snow at dawn](docs/showcase/spring/snow.webp)](docs/showcase/spring/snow.webp) | [![First bloom](docs/showcase/spring/bloom.webp)](docs/showcase/spring/bloom.webp) |
 
-## Making The Late Train
+Both reference images were generated in the MusePot v1.0.35 web workspace. A text prompt established the snowbound town. Using that image as a reference kept the red wings and clock tower in the second view.
 
-Xiaoyu has missed the last train. She unfolds a ticket with no date. Her phone rings. Across the tracks, she sees the caller.
+We connected the images and a five-beat script to a video card and requested a 30-second, 16:9 clip. The video service was busy on both attempts. No clip was returned. The canvas below and the gallery storyboard were recreated in the local prototype.
 
-These recordings use the local prototype with simulated Muse replies, video generation and edits. Live production depends on the models, tools and credits available to your Muse account.
+[![Canvas walkthrough with two linked images and a script feeding one video card](docs/showcase/spring/en-canvas.png)](docs/gallery/README.md)
 
-### Storyboard and canvas
+[**Explore the gallery →**](docs/gallery/README.md)
 
-[Six shots](docs/showcase/en-shots.png) tell the story. Shot 01 establishes the rain-soaked platform. Shot 02 cuts to the ticket in Xiaoyu’s hands. Open **Smart links** to see suggested references and what each contributes. You can also pin a specific take or work in isolation.
+### Make a shot with Muse chat
 
-[Confirm video generation](docs/showcase/en-confirm.png) to create a shot group on the canvas. Jump to the group from the shot card to refine its prompt and references. To start on the canvas, select two or more ungrouped nodes and choose **Group as shot**.
+Open the shot’s **More → Manual handoff**. Choose an image, a video or a continuation. Describe each reference and save the files in order. In a Space, confirm each download in the dialog. Copy the instructions and attach the files yourself in Muse chat. If copying is blocked, press ⌘C or Ctrl+C on the selected text, or touch and hold it on mobile. For a continuation, include the previous clip and request only the next segment.
 
-![Generate Shot 02, jump to its canvas group and open the ticket shot’s references and prompt](docs/showcase/en-story.gif)
+Return to the same shot, preview the result and save it as a candidate. Review it before adopting it. The original stays available. This workflow sends nothing automatically. Check the [Space file limits](docs/space-install.md#手动导回的文件限制) before making a clip.
+
+<details>
+<summary>More ways to create</summary>
+
+### From idea to storyboard
+
+Save “How far can one seed carry spring?” on the idea board and turn it into a scene. Use a creative template to break the script into shots and append the ones you want. Record the swallow’s folds, tail and color in the series bible and save its reference image to the library.
+
+Use **Smart links** in the storyboard to find reusable references. On the canvas, select two or more ungrouped nodes to turn them into a storyboard shot.
 
 ### Agent on the canvas
 
@@ -72,63 +85,13 @@ Select a card or attach a JPEG, PNG or WebP and ask for an image or an eight-sec
 
 **Other deployments** may support additional agent actions depending on the host.
 
-Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
+Click the chat title to switch conversations or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
 
-The card animates while Muse works. It shows confirmed chunks as the file is saved. Duplicate a failed card to keep the inputs without starting another job. Select its status to check progress. If Muse reports a failed generation, the card shows the reason. If the result is unclear, check the original task before taking further action. If the task expires without a file, ask Muse for the original and choose **Recover existing output**. Do not generate it again.
+### Editing and extension
 
-Ask Muse why a control is disabled on your current page, or ask it to arrange selected storyboard images and videos in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
+Connect images or clips to an Edit node. Choose **Still rough cut** to check pacing with stills. If your host supports **Extend**, open a video version and review the extra duration before confirming. The original stays available.
 
-> Suggest two camera angles.
-
-Select the platform still and press `M` to ask Muse. Like the idea of filming a reflection from ground level? Click **+** or drag the suggestion onto the [canvas](docs/showcase/en-canvas.png). Muse creates a text card and connects it to the still. The other idea stays in the conversation. One undo removes the card and its connection.
-
-![Choose the low-angle suggestion from two options and watch the new text card connect to the platform still](docs/showcase/en-agent.gif)
-
-Use the [canvas navigator](docs/showcase/en-navigator.png) at the top right to see your current view. Click the map or drag the frame to move. Tap the percentage to reset zoom to 100%. On phones the map starts [collapsed](docs/showcase/en-m-navigator.png) and closes after you move.
-
-### Video generation and extension
-
-> Make this a 20-second shot.
-
-With a compatible provider, make a 20-second clip in one request. Use a prompt for an uninterrupted tracking shot. Choose **AI director** in chat to plan individual shots and generate only the one you need.
-
-Open a video version and choose **Extend** to add footage. Confirm the extra seconds, preview the join and choose which version to use. Availability depends on your workspace. The separate Meta Model API stays off by default.
-
-### Smart editing
-
-> Cut from the ticket to her face.
-
-Connect images and videos to an **Edit node**. A linked note can supply the brief. Open **Creative templates → Editing & previsualization** in the canvas Agent or choose a single template on the node. Choose a narrative edit, trailer, rhythmic edit, mood montage or tight edit. Choose **Still rough cut** to preview pacing with images in order, hard cuts and no audio. Set a duration or leave it to Muse. Once you confirm, Muse reviews the footage, selects the moments and sets the cut points. Turn on **Auto review & repair** for another pass. The new cut appears on the same card alongside earlier versions. Your originals stay intact.
-
-![Connect two clips, confirm the editing brief and play back the cut from the ticket to Xiaoyu looking up](docs/showcase/en-edit.gif)
-
-## From a first idea to the next scene
-
-- **[AI assistant](screenshots/en/desktop/writing.png)** · Tap the sparkles in a quick note or chat to browse all 16 actions. Try “Polish text”. The result stays in your draft until you save or send it.
-- **[Creative templates](screenshots/en/desktop/template.png)** · Choose from 12 templates in the script, storyboard or Agent. Load a script and append the shots you want. Confirm video generation to put them on the canvas.
-- **[Genre and direction](screenshots/en/mobile/direction.png)** · Set a project’s genre and camera style from the storyboard or canvas. To try a handheld look for one message, accept the Agent’s suggestion for that message alone.
-- **Ideas** · Save “a ticket with no date” once. Turn it into a scene from the project board or ask Muse to draft a six-part shot prompt.
-- **Outline and script** · Link the station scene in the outline to its screenplay heading. Jump to the dialogue “Will you come back?” and filter the storyboard by scene.
-- **Characters and series bible** · Record Xiaoyu’s short hair and yellow raincoat in the series bible. Each episode inherits those details and keeps its own additions separate.
-- **Library** · Organize character stills, locations, props and sounds by use. Collect a favorite take from the storyboard or canvas to use in the next shot.
-
-![Xiaoyu’s character entry and yellow raincoat stills alongside locations, props and sounds in the library](docs/showcase/en-library.png)
-
-### Make a shot with Muse chat
-
-Open the shot’s **More → Manual handoff**. Choose an image, a video or a continuation. Describe each reference and save the files in order. In a Space, confirm each download in the dialog. Copy the instructions and attach the files yourself in Muse chat. If copying is blocked, press ⌘C or Ctrl+C on the selected text, or touch and hold it on mobile. For a continuation, include the previous clip and request only the next segment.
-
-Return to the same shot, preview the result and save it as a candidate. Review it before adopting it. The original stays available. This workflow sends nothing automatically. Check the [Space file limits](docs/space-install.md#手动导回的文件限制) before making a clip.
-
-## Continue on your phone
-
-Open the same workspace to adjust a shot, revise the prompt or preview a take. Choose **Collect** to reuse it in the library or **Download** to save a copy.
-
-<p align="center">
-  <a href="docs/showcase/en-m-shots.png"><img width="31%" src="docs/showcase/en-m-shots.png" alt="Adjust a shot" /></a>
-  <a href="docs/showcase/en-m-composer.png"><img width="31%" src="docs/showcase/en-m-composer.png" alt="Write a prompt under the video card" /></a>
-  <a href="docs/showcase/en-preview.png"><img width="31%" src="docs/showcase/en-preview.png" alt="Preview and save the clip" /></a>
-</p>
+</details>
 
 <details>
 <summary>Save a video or hand off a project</summary>
