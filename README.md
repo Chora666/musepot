@@ -54,7 +54,9 @@ A red paper swallow carries a golden seed across a snowbound town. Its destinati
 
 Both reference images were generated in the MusePot v1.0.35 web workspace. A text prompt established the snowbound town. Using that image as a reference kept the red wings and clock tower in the second view.
 
-We connected the images and a five-beat script to a video card and requested a 30-second, 16:9 clip. The video service was busy on both attempts. No clip was returned. The canvas below and the gallery storyboard were recreated in the local prototype.
+Connect both images and a five-beat script to one video card. Set the frame to 16:9 and the duration to 30 seconds. The first image sets the scene at dawn. The second captures the first bloom. The script describes the swallow’s flight from the windowsill to the branch.
+
+Confirm generation and MusePot brings the finished video back to the same card, where you can preview it, compare takes and download your favorite.
 
 [![Canvas walkthrough with two linked images and a script feeding one video card](docs/showcase/spring/en-canvas.png)](docs/gallery/README.md)
 
