@@ -83,16 +83,16 @@ test('installation reads propagate the same cancellation through the single safe
   const caller=new AbortController();
   const signals=[];
   const invoke=async ({payload},signal)=>{
-    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.34'});
+    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.35'});
     signals.push(signal);
     if(signals.length===1)throw Error('offline');
     return new Promise((_,fail)=>signal.addEventListener('abort',()=>fail(signal.reason),{once:true}));
   };
-  const pending=readInstallation(invoke,'1.0.34',caller.signal);
+  const pending=readInstallation(invoke,'1.0.35',caller.signal);
   await new Promise(setImmediate);
   caller.abort();
   await assert.rejects(pending,{name:'AbortError'});
-  await assert.rejects(readInstallation(invoke,'1.0.34',caller.signal),{name:'AbortError'});
+  await assert.rejects(readInstallation(invoke,'1.0.35',caller.signal),{name:'AbortError'});
   assert.equal(signals.length,2);
   assert.notEqual(signals[0],signals[1]);
   assert.ok(signals.every(signal=>signal.aborted&&signal.reason===caller.signal.reason));
@@ -104,12 +104,12 @@ test('only installation and private status get one fresh read deadline, with no 
   for(const receipt of [undefined,{build:'mp-'+'1'.repeat(64),hash:'2'.repeat(64)}]){
     const late=Promise.withResolvers(),signals=[];
     const read=async({payload},signal)=>{
-      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.34',...receipt}:
-        {op:'installation',version:'1.0.34'});
+      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.35',...receipt}:
+        {op:'installation',version:'1.0.35'});
       signals.push(signal);
       return late.promise;
     };
-    await assert.rejects(readInstallation(read,'1.0.34',new AbortController().signal,receipt),{name:'TimeoutError'});
+    await assert.rejects(readInstallation(read,'1.0.35',new AbortController().signal,receipt),{name:'TimeoutError'});
     assert.deepEqual(timers.splice(0),receipt?[8000,16000]:[3000,5000]);
     assert.equal(signals.length,2);
     assert.ok(signals.every(s=>s.aborted));
@@ -125,7 +125,7 @@ test('installation and receipt recovery distinguish transient errors from denial
       if(sdk)throw Object.assign(Error(),{status:String(status)});
       return answer(1,status);
     };
-    const pending=readInstallation(read,'1.0.34',new AbortController().signal);
+    const pending=readInstallation(read,'1.0.35',new AbortController().signal);
     if(status>=500)assert.deepEqual(await pending,answer(2));
     else if(sdk)await assert.rejects(pending);
     else assert.deepEqual(await pending,answer(1,status));
@@ -133,7 +133,7 @@ test('installation and receipt recovery distinguish transient errors from denial
   }
   for(const result of ['{"status":503,"data":{"phase":"awaitingSync"}}','{']){
     let calls=0;
-    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.34',new AbortController().signal);
+    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.35',new AbortController().signal);
     if(result==='{')await assert.rejects(pending,SyntaxError);
     else assert.deepEqual(await pending,{result});
     assert.equal(calls,1);
@@ -246,6 +246,16 @@ test('eight-part preview requires the explicit private bulk capability and verif
     assert.equal(updates.length,reads.length-1);
     assert(calls.every(q=>q.method==='GET'||q.op==='get'));
   }
+});
+
+test('a verified private preview above 16 MiB reopens with a fresh owner check and no fragment replay',async()=>{
+  let denied=false;
+  const {request,calls,url,bytes}=privateVideo(q=>denied&&q.path===url?answer(1,403):undefined,244,true,8);
+  for(let i=0;i<2;i++)assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
+  denied=true;
+  assert.equal((await request(url)).status,403);
+  assert.equal(calls.filter(q=>q.op==='get').length,31);
+  assert.equal(calls.filter(q=>q.path===url).length,3);
 });
 
 test('oversized private replies split only the failed range and keep later groups small',async()=>{
@@ -788,6 +798,31 @@ test('only an old task snapshot overtaken by our own save gets a fresh read',asy
   }
 });
 
+test('private paired puts verify both digests, recover lost responses and downshift on 413',async t=>{
+  for(const fault of ['none','lost','too-large','bad-ack']){
+    const {request,messages}=await fixture(t,async(q,send)=>{
+      if(q.op==='put'&&q.next&&fault==='too-large')return {status:413};
+      const response=await send();
+      if(q.op==='begin')response.data.pair=true;
+      if(q.op==='put'&&q.next){
+        if(fault==='bad-ack')response.data.next.sha='0'.repeat(64);
+        if(fault==='lost')return {status:503};
+      }
+      return response;
+    },true);
+    const progress=[];
+    const send=request('/api/files?name=test.png',{method:'POST',body:new Uint8Array(262145).fill(10),
+      headers:{'content-type':'image/png'},onProgress:(done,total)=>progress.push([done,total])});
+    if(fault==='bad-ack')await assert.rejects(send,/Invalid chunk receipt/);
+    else assert.equal((await send).status,200);
+    const puts=messages.filter(q=>q.op==='put');
+    assert.equal(puts[0].next.index,1);
+    assert.deepEqual(puts.map(p=>p.index),fault==='too-large'?[0,0,1,2]:fault==='bad-ack'?[0]:[0,2]);
+    assert.deepEqual(progress.map(p=>p[0]),fault==='too-large'?[0,1,2,3]:fault==='bad-ack'?[0]:[0,2,3]);
+    assert.equal(messages.filter(q=>q.op==='commit').length,fault==='bad-ack'?0:1);
+  }
+});
+
 test('lost begin and late put replies resume the same upload without resending received chunks',async t=>{
   let deadline,late,dropped=false;
   t.mock.method(AbortSignal,'timeout',()=>{
@@ -1007,4 +1042,70 @@ test('private grouped reads verify order, share validated bytes and reauthorize 
   assert.equal(reads-before,4);
   mode='deny';
   assert.equal((await request(url)).status,403);
+});
+
+test('private upload waits for the same workspace and reconciles a persisted pair after a long outage',{timeout:10000},async t=>{
+  const win=new EventTarget();
+  for(const [key,value] of Object.entries({window:win,document:new EventTarget(),navigator:{onLine:true}})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
+  }
+  for(const outcome of ['resume','changed','denied','abort','unmount','timeout']){
+    const caller=new AbortController(),paused=Promise.withResolvers();
+    let dropped=false,expire;
+    const {request,messages}=await fixture(t,async(q,send)=>{
+      if(q.path==='/api/status'&&outcome==='denied')return {status:403};
+      if(q.path==='/api/status')return {status:200,revision:outcome==='changed'?99:0};
+      const response=await send();
+      if(q.op==='begin')response.data.pair=true;
+      if(q.op==='put'&&!dropped){
+        dropped=true;
+        win.dispatchEvent(new Event('offline'));
+        throw Error('reply lost');
+      }
+      return response;
+    },true);
+    const stop=request.watch(state=>{if(state==='offline')paused.resolve();});
+    const original=globalThis.setTimeout;
+    const timer=t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+      if(ms===300000){expire=fn;return;}
+      return original(fn,ms,...args);
+    });
+    try{
+      const upload=request('/api/files?name=test.png',{method:'POST',body:new Uint8Array(262145).fill(10),
+        signal:caller.signal,headers:{'content-type':'image/png'}}).then(r=>r.status,e=>e.name);
+      await paused.promise;
+      await new Promise(setImmediate);
+      assert.equal(messages.filter(q=>q.op==='put').length,1);
+      if(outcome==='abort')caller.abort();
+      else if(outcome==='unmount')stop();
+      else if(outcome==='timeout')expire();
+      else win.dispatchEvent(new Event('online'));
+      const ok=outcome==='resume';
+      assert.equal(await upload,ok?200:outcome==='abort'?'AbortError':'ConnectionInterrupted',outcome);
+      assert.deepEqual(messages.filter(q=>q.op==='put').map(q=>q.index),ok?[0,2]:[0]);
+      const begins=messages.filter(q=>q.op==='begin');
+      assert.deepEqual(begins,ok?[begins[0],begins[0]]:[begins[0]]);
+      assert.equal(messages.filter(q=>q.op==='commit').length,ok?1:0);
+    }finally{stop();timer.mock.restore();}
+  }
+});
+
+test('manual video poster stays bound to its file and older copies may reuse an exact digest only',async()=>{
+  const {canvasMedia}=await tsImport('../prototype/shared/canvasInputs.ts',import.meta.url);
+  const card={id:'copy',type:'video',fileHash:'a'.repeat(64),data:{file:'video',refs:[
+    {file:'other',media:'video',poster:'wrong'},{file:'video',media:'video',poster:'frame'}]}};
+  const source={id:'done',status:'done',spec:{video:true},file:'other',fileHash:card.fileHash,poster:'saved'};
+  const read=()=>canvasMedia([card],[],[source],[]).available.get(card.id);
+  assert.equal(read().poster,'frame');
+  card.data.refs.pop();
+  assert.equal(read().poster,'saved');
+  assert.equal(read().file,'video');
+  assert.equal(read().take,undefined);
+  source.fileMissing=true;
+  assert.equal(read().poster,undefined);
+  source.fileMissing=false;
+  source.fileHash='b'.repeat(64);
+  assert.equal(read().poster,undefined);
 });

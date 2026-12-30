@@ -41,7 +41,7 @@ async function host(dir,db){
     (a=>a,z,sql,...Object.values(core));
   return async(q,userId='test')=>{
     const viewer={source:'local',authenticated:true,isOwner:true,userId,ownerUserId:userId,spaceSlug:slug};
-    const ctx={viewer,slug,invocationId:crypto.randomUUID(),db:()=>({
+    const ctx={viewer,slug,invocationId:crypto.randomUUID(),blobs:{getUrl:()=>assert.fail('No receipt')},db:()=>({
       all:async({text,values})=>db.prepare(text).all(...values)
     })};
     return JSON.parse((await actions.musepot.handler(ctx,{payload:JSON.stringify(q)})).result);
@@ -198,6 +198,17 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
       await assert.rejects(inspectBackup(db,origin,slug,{...before,digest:sha(body)}),/Unfinished|Unresolved/);
       db.exec('ROLLBACK TO pending; RELEASE pending');
     }
+    for(const override of [{},{parts:[{}]},{receipt:{}},{expires:Date.now()+100000}]){
+      db.exec('SAVEPOINT expired');
+      const body=JSON.stringify([...JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body),
+        {id:'old',kind:'gen_tasks',value:{id:'old',agent:true,status:'running'}},
+        {id:'old',kind:'_agent',value:{taskId:'old',expires:Date.now()-5000,...override}}]);
+      db.prepare('UPDATE mp_installation SET body=?').run(body);
+      const check=inspectBackup(db,origin,slug,{...before,digest:sha(body)});
+      if(Object.keys(override).length)await assert.rejects(check,/Unresolved/);
+      else assert.equal((await check).snapshotMatched,true);
+      db.exec('ROLLBACK TO expired; RELEASE expired');
+    }
     const n=db.prepare('SELECT total_changes() n').get().n;
     if(fixture&&base!==bases.at(-1)){
       await replayChain({inputs,bases,patch,live,stage,db,copy,grant,id,pieces,next});
@@ -215,6 +226,27 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     const download=await upgraded({...updated,mode:'rpc',request:{op:'get',id,index:0,count:2}});
     assert.deepEqual(download.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
     assert.equal(db.prepare('SELECT total_changes() n').get().n,n);
+    // An expired inbox remains sealed across the build boundary. Only its original owner
+    // can pin an existing file for the unchanged video node.
+    db.exec('SAVEPOINT recovery');
+    const task=crypto.randomUUID(),board='c'.repeat(16),node='d'.repeat(16);
+    const input={prompt:'雨后',userPrompt:'雨后',video:true,refs:[],aspect:'16:9',seconds:30,mode:'文生视频',label:'视频',frame:0};
+    const stored=JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body);
+    const migrated=[...stored,
+      {kind:'canvases',id:board,value:{id:board,deleted_at:null}},
+      {kind:'canvas_nodes',id:node,value:{id:node,canvas_id:board,type:'video',title:'视频',deleted_at:null,data:{prompt:'雨后',params:{aspect:'16:9',duration:30}}}},
+      {kind:'gen_tasks',id:task,value:{id:task,canvas_id:board,node_id:node,deleted_at:null,agent:true,status:'running',input,provider:'video',outputKey:'old-key'}},
+      {kind:'_agent',id:task,value:{taskId:'sealed',expires:Date.now()-1,build:original.tag}}];
+    db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(migrated));
+    const query=request=>upgraded({...updated,mode:'rpc',request:{op:'request',...request}});
+    const blocked=await query({method:'GET',path:'/api/gen/result/'+task});
+    assert.equal(blocked.data?.canRecover,true,JSON.stringify(blocked));
+    const permit={method:'POST',path:'/api/takes/recover',expected:blocked.revision,
+      body:{node,id:task,confirm:'owner-file',size:1200,sha:'a'.repeat(64),hashes:['a'.repeat(64)]}};
+    assert.equal((await query(permit)).status,200);
+    assert.equal((await query(permit)).status,409);
+    assert.equal((await query({method:'GET',path:'/api/gen/result/'+task})).data.phase,'returning');
+    db.exec('ROLLBACK TO recovery; RELEASE recovery');
     cpSync(candidate,live,{recursive:true});
     const plan=apply('applied');
     assert.throws(()=>apply('verify'));

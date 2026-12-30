@@ -1,5 +1,9 @@
 # MusePot 后台验证 · 从这里开始
 
+MP-040、052、095。下述 MP_AGENT_BUSY 测试可另设 MP_CARD_VIDEO 指向超过 256 KiB 的本地合成 MP4。首对分片落库后模拟断线，超过 26 片时改在第 26 片后连续三次探测失败。再发 online 事件，校验原件摘要、分片序号、提交次数、重开封面及下载字节。仅 Chromium 验证画布。
+
+MP-094 本地隔离复测。在下述浏览器核验中设置 MP_CANVAS_TEST=1、MP_AGENT_TEST=1 和 MP_AGENT_BUSY=1，不指定媒体样本。再关闭 MP_AGENT_BUSY，改用 MP_AGENT_VIDEO 指定大于 4 MiB 的本地视频，设置 MP_RESUME_TEST=1 和 MP_AGENT_RACE=1。检查卡片两段动画、服务繁忙回执、错误可见性及重开，不能据此认定真实智能体已回报失败。
+
 收到独立后台包时直接从[第 1 步](#1-新-muse-的离线检查)开始。以下开发回归需要完整开发仓库及本地依赖。安装 ZIP 和后台包不含 verification/portability，无需补装或部署测试工具。
 
 ### 开发仓库的本地回归
@@ -16,9 +20,9 @@ MP-095 全量回归通过后，用 `node verification/private-candidate.mjs --st
 
 MP-095 在下述隔离浏览器流程中同时设置 MP_CANVAS_TEST=1、MP_RESTORE_TEST=1、MP_AGENT_TEST=1、MP_AGENT_RACE=1、MP_AGENT_PREVIEW=1、MP_RESUME_TEST=1、MP_CONNECTION_TEST=1，分别以 MP_STORED_WEBP、MP_AGENT_VIDEO 指定本地测试图和视频。模拟断线、丢失草稿回执和分片回执、首个状态探测失败，核对生成入口未重放、分片无重复及重开预览。截图与日志输出到仓库外。
 
-MP-094 画布委托在全量回归通过后用 `node verification/private-candidate.mjs --agent` 生成 AgentTest.zip。仅用于经授权的新私有测试空间。宿主签收应核对三个动作 `musepot`、`returnmedia`、`readreference`，不得在构建器内派发任务。 同空间保留数据更新候选本轮用 --originals 生成 AgentOriginals.zip，保留原 target.ts。加入 MP_AGENT_RECOVER=1 及 MP_AGENT_RACE=1 模拟失去任务状态的显式恢复。MP_AGENT_TRANSIENT=1 单独模拟状态查询故障，MP_AGENT_PREVIEW=1 复查加载提示和再次打开的分片请求数。
+MP-094 画布委托在全量回归通过后用 `node verification/private-candidate.mjs --agent` 生成 AgentTest.zip。仅用于经授权的新私有测试空间。宿主签收应核对四个动作 `musepot`、`returnpart`、`returnmedia`、`readreference`，不得在构建器内派发任务。 同空间保留数据更新候选本轮用 --originals 生成 AgentOriginals.zip，保留原 target.ts。加入 MP_AGENT_RECOVER=1 及 MP_AGENT_RACE=1 模拟失去任务状态的显式恢复。MP_AGENT_TRANSIENT=1 单独模拟状态查询故障，MP_AGENT_PREVIEW=1 复查加载提示和再次打开的分片请求数。
 
-本地模拟使用 `verification/portability/installation/rc4/browser.mjs` 的 `--product --one-click` 流程。准备同级的 hatch 和 acceptance/mock.mjs，后者取自 verification/portability/workbench。设置 MP_CANVAS_TEST=1 和 MP_AGENT_TEST=1，分别以 MP_AGENT_IMAGE 指定测试图片、以 MP_AGENT_VIDEO 指定合成短片，两次使用独立输出目录。加 MP_AGENT_RACE=1 模拟首次轮询期间文件刚写入且平台已报告完成。Chromium 断言目标节点、任务、文件摘要与候选数量。WebKit 仅覆盖私人安装。
+本地模拟使用 `verification/portability/installation/rc4/browser.mjs` 的 `--product --one-click` 流程。准备同级的 hatch 和 acceptance/mock.mjs，后者取自 verification/portability/workbench。设置 MP_CANVAS_TEST=1 和 MP_AGENT_TEST=1，分别以 MP_AGENT_IMAGE 指定测试图片、以 MP_AGENT_VIDEO 指定合成短片，两次使用独立输出目录。加 MP_AGENT_RACE=1 模拟首次轮询期间文件刚写入且平台已报告完成。Chromium 断言目标节点、任务、文件摘要与候选数量。WebKit 仅覆盖私人安装。设置 MP_OWNER_RETURN=1 及 MP_AGENT_VIDEO，可在原任务过期后核验清单补回、分片和候选来源。两条路径均检查整件摘要。
 
 加 `MP_AGENT_PREVIEW=1` 复测弱网重开。用 `MP_STORED_WEBP` 指定本地模拟的上游原图，输出图片和短片都选大于 384 KiB 的可解码样本。首次读取画布详情和结果文件的首个四片组分别模拟一次 503。检查恢复范围为 `[[0,2],[2,2]]`、预览能读出画面尺寸、再开额外取片为零，且候选数与委托次数不变。素材、截图与测试库仅私存。
 
@@ -105,7 +109,7 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
 
-### v1.0.34 候选联验
+### v1.0.35 候选联验
 
 第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。
 

@@ -248,3 +248,5 @@
 .manual-ref {display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .manual-ref img {width:42px;height:42px;object-fit:cover}
 .manual-ref .input {min-width:0;width:100%}
+
+.v-dialog .return-state {padding:12px 22px;background:var(--bg2);font-size:14px;max-height:28dvh;overflow:auto;flex:none}

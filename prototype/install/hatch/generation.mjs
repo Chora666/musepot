@@ -82,7 +82,10 @@ async function agentRequest(tx,scope,job){
     'readreference 的 result 为 JSON。count≤8 可整取，更多则 args 追加 index=0 到 count-1 逐片读。优先从工具提供的完整输出文件读取，按序将 parts 数组每项分别 base64 解码后拼接，保存在临时目录。逐图实算字节数和 SHA-256，必须与创作数据一致。无法取得完整文件就停止，不要猜测、抄写或降质。回传时如有 read 参考，另在 args.sourceSha 填所有 read 原件实测小写 SHA-256 按顺序用英文逗号拼接。',
     spec.video?'只调用一次内置视频生成，按所选整秒和比例输出 MP4 或 WebM。':'只调用一次内置参考图生成，输出 PNG、JPEG 或 WebP。',
     '只使用已有额度，遇到额外付费或能力不足即停止并说明失败。不要重试生成，不要另行渲染替代品。',
+    '仅当生成工具明确失败且无任何产物，使用下方同一 returnmedia、job、ticket 和宿主指定的 invocation_id 回报一次，args.base64 填空字符串，另加 args.failure。工具明确报 model_overloaded 时填 model_overloaded，其他确定无产物的生成失败填 generation_failed。有 read 参考时仍按前述传 sourceSha。不得根据创作数据填写错误。状态未知、超时、超限、切片或回传失败都禁止报生成失败。不要重试。',
     '生成成功后只向本次请求空间调用 artifact.invoke_action。使用下列参数，将占位符替换为本次生成结果的本地路径。不得回传输入文件。保留宿主指定的 invocation_id（如有）。只有 returnmedia 的 result 明确返回 JSON status 503，才可用完全相同的参数和文件再回传一次。超时、无响应或其他情况均不得重传。绝不重新生成。',
+    '回传前只解析一次下方回传模板。每片按模板复制 args，不能手抄、拼接、截断或替换 ticket。每次调用前逐字比对 args.ticket 与模板原值，必须相同且为 64 位小写十六进制。sha 必须另取整件的 64 位小写十六进制摘要，不能混入票据。校验不符时不要调用，回到原模板核对，无法确认则保留原件并停止。',
+    '先量输出原件。≤4194304 字节按下方参数整件回传。超过 33554432 字节保留原片并报告超限。中间大小必须在本地按原始字节每 4194304 字节切成连续文件，末片可短。逐片沿用下方 slug、job、ticket、sourceSha（如有），args 另加 index（数字，从0递增）、size（整件字节数）、sha（整件小写 SHA-256），base64.$file 指向当前片。非末片 action_name 改为 returnpart，不附 invocation_id，须每次取得 result.status 201 后才继续。仅末片用 returnmedia 和宿主指定的 invocation_id。无法切片或失败则保留原件并说明，不再生成。',
     JSON.stringify({slug:scope.target,action_name:'returnmedia',args:{job:job.id,ticket,base64:{$file:'<output>'}}}),
     '创作数据',JSON.stringify(brief)
   ].join('\n');
@@ -92,30 +95,69 @@ async function agentRequest(tx,scope,job){
 }
 
 // A one-use upload only stages bytes. The authenticated owner must still verify the host task.
-export async function stageAgentFile(body,build,{job,ticket,base64,sourceSha}){
+const piece=4194304;
+const failureCode=code=>code==='model_overloaded'||code==='generation_failed';
+const hashPattern=/^[a-f0-9]{64}$/;
+function validPlan(size,sha){
+  return Number.isSafeInteger(size)&&size>0&&size<=8*piece&&typeof sha==='string'&&hashPattern.test(sha);
+}
+
+export async function stageAgentFile(body,build,{job,ticket,base64,sourceSha,index,size,sha,failure},partial=false){
   const rows=JSON.parse(body);
   const get=kind=>rows.find(r=>r.kind===kind&&r.id===job)?.value;
   const slot=get('_agent'),task=get('gen_tasks');
-  check(task?.agent&&task.status==='running'&&!task.deleted_at&&slot?.build===build&&slot.expires>Date.now()&&
-    /^[a-f0-9]{64}$/.test(ticket),403,'Invalid return');
+  check(task?.agent&&task.status==='running'&&!task.deleted_at&&slot?.build===build&&slot.expires>Date.now(),403,'Invalid return');
+  check(typeof ticket==='string'&&(ticket==='owner-file'||hashPattern.test(ticket)),403,'Invalid ticket');
   const retry=await tokenHash(JSON.stringify([ticket,sourceSha]));
   const resuming=!!slot.receipt;
-  check(resuming?slot.retry===retry:slot.ticket===await tokenHash(ticket),403,'Invalid return');
-  if(slot.sources?.length)check(sourceSha===slot.sources.map(x=>x.sha).join(','),403,'Invalid reference receipt');
-  check(typeof base64==='string'&&base64.length<=44739244&&base64.length%4===0&&/^[a-zA-Z0-9+/]+={0,2}$/.test(base64),422,'Invalid file');
+  const plan=slot.recovery;
+  if(plan){
+    check(ticket==='owner-file'&&plan.size===size&&plan.sha===sha&&(!resuming||slot.retry===retry),403,'Invalid recovery');
+  }else{
+    check(ticket!=='owner-file'&&(resuming?slot.retry===retry:slot.ticket===await tokenHash(ticket)),403,'Invalid return');
+    if(slot.sources?.length)check(sourceSha===slot.sources.map(x=>x.sha).join(','),403,'Invalid reference receipt');
+  }
+  const parts=slot.parts??[];
+  const split=index!==undefined||size!==undefined||sha!==undefined;
+  if(failure!==undefined){
+    check(!partial&&!split&&!plan&&!resuming&&!parts.length&&base64===''&&
+      failureCode(failure),422,'Invalid failure');
+    Object.assign(task,{status:'failed',error:failure,updated_at:Date.now(),input:null,outputKey:null});
+    const next=JSON.stringify(rows.filter(r=>r.kind!=='_agent'||r.id!==job));
+    return {body:next,expires:slot.expires,failure:true};
+  }
+  if(split){
+    check(validPlan(size,sha)&&index===parts.length&&index*piece<size&&partial===((index+1)*piece<size)&&
+      (!parts.length||slot.size===size&&slot.sha===sha),422,'Invalid sequence');
+  }else check(!partial&&!parts.length,422,'Missing sequence');
+  check(typeof base64==='string'&&base64.length<=5592408&&base64.length%4===0&&/^[a-zA-Z0-9+/]+={0,2}$/.test(base64),422,'Invalid file');
   const raw=atob(base64);
-  const mime=raw.startsWith('\x89PNG\r\n\x1a\n')?'image/png':raw.startsWith('\xff\xd8\xff')?'image/jpeg':
+  check(raw.length>0&&raw.length<=piece&&
+    (!split||raw.length===Math.min(piece,size-index*piece)),422,'Invalid size');
+  const mime=parts[0]?.contentType??(raw.startsWith('\x89PNG\r\n\x1a\n')?'image/png':raw.startsWith('\xff\xd8\xff')?'image/jpeg':
     raw.startsWith('RIFF')&&raw.slice(8,12)==='WEBP'?'image/webp':raw.slice(4,8)==='ftyp'?'video/mp4':
-    raw.startsWith('\x1a\x45\xdf\xa3')?'video/webm':'';
+    raw.startsWith('\x1a\x45\xdf\xa3')?'video/webm':'');
   const receipt={blobKey:task.outputKey,bytes:raw.length,contentType:mime};
   check(validReceipt(receipt,task.input.video),422,'Invalid file');
   const bytes=new Uint8Array(raw.length);
   for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
-  const sha256=await digest(bytes);
+  const partSha=await digest(bytes);
+  if(plan)check(plan.hashes[index]===partSha,403,'Wrong original');
+  const sha256=split?sha:partSha;
+  if(!partial&&!parts.length)check(sha256===partSha,422,'Invalid digest');
+  if(partial){
+    const key='mp-part-'+hex(crypto.getRandomValues(new Uint8Array(16)));
+    slot.parts=[...parts,{...receipt,blobKey:key,sha256:partSha}];
+    slot.size=size;
+    slot.sha=sha;
+    const next=JSON.stringify(rows);
+    check(new TextEncoder().encode(next).length<=512*1024,413,'Snapshot too large');
+    return {body:next,key,bytes,mime,expires:slot.expires};
+  }
   const inputs=new Set(task.input.refs.map(ref=>ref.file).filter(Boolean));
   check(!slot.sources?.some(ref=>ref.sha===sha256)&&
     !rows.some(r=>r.kind==='files'&&inputs.has(r.id)&&r.value.sha256===sha256),422,'Returned reference');
-  const returned={...receipt,sha256};
+  const returned={...receipt,sha256,...(parts.length?{bytes:size,last:{...receipt,sha256:partSha}}:{})};
   if(resuming)check(same(slot.receipt,returned),403,'Invalid return');
   slot.receipt=returned;
   delete slot.retry;
@@ -130,28 +172,43 @@ export async function stageAgentFile(body,build,{job,ticket,base64,sourceSha}){
 
 async function agentResult(tx,task,media,build){
   const slot=await tx.get('_agent',task.id);
-  if(!slot||slot.build!==build)return {stage:'unknown'};
-  if(!slot.receipt&&Date.now()>=slot.expires)return {stage:'blocked'};
+  // A replaced build cannot receive on an old grant. Only an empty, expired
+  // owner manifest can be confirmed again for the exact same original.
+  if(slot?.recovery&&!slot.receipt&&!slot.parts&&slot.taskId&&Date.now()>=slot.expires)
+    return {stage:'blocked',canRecover:true};
+  if(!slot||slot.build!==build&&!media?.previous?.includes(slot.build))return {stage:'unknown'};
+  if(!slot.receipt&&Date.now()>=slot.expires)return {stage:'blocked',canRecover:!!slot.taskId};
+  if(slot.build!==build)return {stage:'unknown'};
+  const progress=slot.parts||slot.recovery?{phase:'returning',received:slot.parts?.length??0,count:Math.ceil((slot.size??slot.recovery.size)/piece)}:{};
+  if(slot.recovery&&!slot.receipt)return {stage:'waiting',...progress};
   let status;
-  if(slot.taskId){
+  if(slot.taskId&&!slot.recovery){
     if(!media?.status)return {stage:'unknown'};
     try{status=await media.status(slot.taskId);}catch{return {stage:'unavailable'};}
     if(status?.taskId!==slot.taskId)return {stage:'invalid'};
-    if(['queued','running'].includes(status.status))return {stage:Date.now()<slot.expires?'waiting':'blocked'};
+    if(['queued','running'].includes(status.status))return {stage:Date.now()<slot.expires?'waiting':'blocked',phase:slot.receipt?'confirming':status.status,...progress};
     // The host may have accepted the inbox while this poll was in flight.
-    if(status.status==='completed'&&!slot.receipt&&status.returnContractStatus==='satisfied')return {stage:'waiting'};
+    if(status.status==='completed'&&!slot.receipt&&status.returnContractStatus==='satisfied')return {stage:'waiting',phase:'confirming'};
     if(status.completedAction!=null&&String(status.completedAction).toLowerCase()!=='returnmedia')return {stage:'wrongAction'};
   }
   if(!slot.receipt)return {stage:slot.taskId?'blocked':'unknown'};
   const verified=status?.status==='completed'&&status.returnContractStatus==='satisfied';
   const r=slot.receipt;
   if(r.blobKey!==task.outputKey||!/^[a-f0-9]{64}$/.test(r.sha256))return {stage:'invalid'};
-  let meta;
-  try{meta=await media.head(task.outputKey);}catch{return {stage:'unavailable'};}
-  if(!meta)return {stage:'missingBlob'};
-  if(meta.key!==task.outputKey||meta.sizeBytes!==r.bytes||meta.contentType!==r.contentType||
-    meta.visibility!=='private'||!validReceipt(r,task.input.video))return {stage:'invalid'};
-  return verified?{receipt:r}:{receipt:r,stage:!slot.taskId||status.status==='not_found'?'lostTask':'unconfirmed'};
+  const segments=r.last?[...slot.parts,r.last]:[r];
+  if(!validReceipt(r,task.input.video)||r.last&&segments.length!==Math.ceil(r.bytes/piece))return {stage:'invalid'};
+  for(const [i,part] of segments.entries()){
+    if(r.last&&(part.bytes!==Math.min(piece,r.bytes-i*piece)||part.contentType!==r.contentType||
+      !hashPattern.test(part.sha256)||(i===segments.length-1?part.blobKey!==task.outputKey:!/^mp-part-[a-f0-9]{32}$/.test(part.blobKey))))return {stage:'invalid'};
+    let meta;
+    try{meta=await media.head(part.blobKey);}catch{return {stage:'unavailable'};}
+    if(!meta)return {stage:'missingBlob'};
+    if(meta.key!==part.blobKey||meta.sizeBytes!==part.bytes||meta.contentType!==part.contentType||
+      meta.visibility!=='private')return {stage:'invalid'};
+  }
+  const result={receipt:r,segments:r.last?segments:undefined};
+  if(slot.recovery)return {...result,ownerFile:true};
+  return verified?result:{...result,stage:!slot.taskId||status.status==='not_found'?'lostTask':'unconfirmed'};
 }
 
 // Older tasks have no reserved key. Never search the bucket or guess by time or size.
@@ -170,17 +227,21 @@ async function resultFor(job,media){
   return {receipt};
 }
 
-async function preview(tx,id){
-  const node=await live(tx,'canvas_nodes',id);
-  check(isMediaCard(node)&&!node.data.sourceTaskId,422,'请选择图片或视频节点');
-  const board=await live(tx,'canvases',node.canvas_id);
-  if(board.project_id)await live(tx,'projects',board.project_id);
+export async function nodeInputs(tx,node){
   const local={canvas_id:node.canvas_id,deleted_at:null};
   const cards=(await tx.list('canvas_nodes',local)).filter(n=>n.type!=='whitebox');
   const edges=await tx.list('canvas_edges',local);
   const files=new Map((await tx.list('files',{deleted_at:null})).map(f=>[f.id,f]));
   const media=canvasMedia(cards,edges,await tx.list('takes',{deleted_at:null}),await tx.list('shots',{deleted_at:null}),key=>files.has(key));
-  const {mode,activeRefs:refs,refs:all,muted}=canvasInputs(node,edges,new Map(cards.map(n=>[n.id,n])),media);
+  return {files,...canvasInputs(node,edges,new Map(cards.map(n=>[n.id,n])),media)};
+}
+
+async function preview(tx,id){
+  const node=await live(tx,'canvas_nodes',id);
+  check(isMediaCard(node)&&!node.data.sourceTaskId,422,'请选择图片或视频节点');
+  const board=await live(tx,'canvases',node.canvas_id);
+  if(board.project_id)await live(tx,'projects',board.project_id);
+  const {files,mode,activeRefs:refs,refs:all,muted}=await nodeInputs(tx,node);
   const kind=GEN_MODES.find(([m])=>m===mode);
   check(kind&&!mode.startsWith('whitebox'),422,'生成模式不可用');
   const error=invalidInputs(mode,refs);
@@ -227,8 +288,16 @@ export function generationRoutes(scope,store,port){
         if(pending)return await transaction(q,false,async tx=>{
           const board=await live(tx,'canvases',pending[1]);
           const jobs=await tx.list('gen_tasks',{canvas_id:board.id,deleted_at:null});
-          return jobs.filter(j=>j.status==='running'&&(j.agent||j.provider==='image'&&(j.receipt||j.outputKey)))
-            .map(j=>({id:j.id,node:j.node_id,...(j.agent?{agent:true,video:j.input.video}:{})}));
+          const latest=new Map();
+          for(const j of jobs)if(!latest.has(j.node_id)||j.created_at>latest.get(j.node_id).created_at)latest.set(j.node_id,j);
+          return jobs.flatMap(j=>{
+            if(j.status==='running'&&(j.agent||j.provider==='image'&&(j.receipt||j.outputKey)))
+              return [{id:j.id,node:j.node_id,...(j.agent?{agent:true,video:j.input.video}:{})}];
+            // Let the active page and a reopened canvas see the same terminal notice.
+            if(j===latest.get(j.node_id)&&j.agent&&j.status==='failed'&&failureCode(j.error))
+              return [{id:j.id,node:j.node_id,video:j.provider==='video',failure:j.error}];
+            return [];
+          });
         });
         if(match)return await transaction(q,false,async tx=>(await preview(tx,match[1])).input);
         if(usage)return await transaction(q,false,()=>quote(usage[1]));
@@ -236,6 +305,7 @@ export function generationRoutes(scope,store,port){
           const task=await live(tx,'gen_tasks',poll[1]);
           await live(tx,'canvas_nodes',task.node_id);
           const base={id:task.id,node:task.node_id};
+          if(task.agent&&task.status==='failed'&&failureCode(task.error))return {...base,stage:task.error};
           if(task.status==='succeeded'){
             const take=await live(tx,'takes',task.id);
             check(take.node_id===task.node_id&&take.status==='done',409,'候选与任务不一致');
@@ -244,27 +314,40 @@ export function generationRoutes(scope,store,port){
           check(task.status==='running',409,'任务已结束');
           const {node,spec}=await preview(tx,task.node_id);
           check(task.canvas_id===node.canvas_id&&same(task.input,spec),409,'节点或参考已改变，请保留原结果');
-          const {receipt,stage}=task.agent?await agentResult(tx,task,port.media,scope.build):await resultFor(task,port.media);
-          if(!receipt)return {...base,stage};
-          let url;
-          try{url=await port.media.url(receipt.blobKey);}catch{return {...base,stage:'address'};}
+          const {receipt,stage,segments,...progress}=task.agent?await agentResult(tx,task,port.media,scope.build):await resultFor(task,port.media);
+          if(!receipt)return {...base,stage,...progress};
+          let url,parts;
+          try{
+            if(segments)parts=await Promise.all(segments.map(async p=>({url:await port.media.url(p.blobKey),bytes:p.bytes,sha:p.sha256})));
+            else url=await port.media.url(receipt.blobKey);
+          }catch{return {...base,stage:'address'};}
           const files=await tx.list('files',{deleted_at:null});
           const previous=files.find(f=>f.name?.startsWith('MusePot-'+task.id+'.')&&f.size===receipt.bytes&&f.mime===receipt.contentType);
-          return {...base,stage:stage??'ready',url,bytes:receipt.bytes,mime:receipt.contentType,sha:receipt.sha256,
+          return {...base,stage:stage??'ready',url,parts,bytes:receipt.bytes,mime:receipt.contentType,sha:receipt.sha256,
             previous:previous&&{id:previous.id,sha:previous.sha256}};
         });
         return;
       }
-      if(q.method!=='POST'||!['/api/takes/render','/api/takes/attach'].includes(q.path))return;
+      if(q.method!=='POST'||!['/api/takes/render','/api/takes/attach','/api/takes/recover'].includes(q.path))return;
       const b=q.body;
       check(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(b?.id)&&typeof b.node==='string',422,'仅支持画布节点');
-      if(q.path==='/api/takes/attach')return await transaction(q,true,async tx=>{
+      if(q.path!=='/api/takes/render')return await transaction(q,true,async tx=>{
         const job=await live(tx,'gen_tasks',b.id);
         check(job.status==='running'&&job.node_id===b.node&&!await tx.get('takes',b.id),409,'任务不匹配或已结束');
         const {node,spec}=await preview(tx,b.node);
         check(same(job.input,spec)&&job.canvas_id===node.canvas_id,409,'节点或参考已改变，请保留原结果');
+        if(q.path==='/api/takes/recover'){
+          check(job.agent&&b.confirm==='owner-file'&&(await agentResult(tx,job,port.media,scope.build)).canRecover,403,'仅可补回已过期且无回执的任务');
+          const {size,sha,hashes}=b;
+          check(validPlan(size,sha)&&Array.isArray(hashes)&&hashes.length===Math.ceil(size/piece)&&
+            hashes.every(h=>typeof h==='string'&&hashPattern.test(h))&&(hashes.length>1||hashes[0]===sha),422,'原件清单不完整');
+          const {taskId,recovery}=await tx.get('_agent',b.id);
+          check(!recovery||same(recovery,{size,sha,hashes}),403,'请保持已确认的原件清单不变');
+          await tx.put('_agent',b.id,{build:scope.build,taskId,expires:Date.now()+lifetime,recovery:{size,sha,hashes}});
+          return {id:b.id};
+        }
         const file=await live(tx,'files',b.file);
-        const {receipt,stage}=job.agent?await agentResult(tx,job,port.media,scope.build):await resultFor(job,port.media);
+        const {receipt,stage,ownerFile}=job.agent?await agentResult(tx,job,port.media,scope.build):await resultFor(job,port.media);
         const recovered=job.agent&&!!receipt&&(stage==='lostTask'||stage==='unconfirmed');
         if(recovered)check(b.recover===receipt.sha256,403,'请先确认导回暂存文件');
         check(receipt&&file.size===receipt.bytes&&file.mime===receipt.contentType&&(!b.sha||file.sha256===b.sha)&&
@@ -273,7 +356,7 @@ export function generationRoutes(scope,store,port){
           Number.isFinite(b.seconds)&&b.seconds>0,422,'请核对视频和封面');
         const now=Date.now();
         const take={id:b.id,canvas_id:node.canvas_id,node_id:b.node,shot_id:null,file:file.id,poster:spec.video?b.poster:file.id,
-          spec,status:'done',stage:recovered?'暂存导回 · 平台未确认':'空间生成导回',actual_seconds:spec.video?b.seconds:null,created_at:now,updated_at:now,deleted_at:null};
+          spec,status:'done',stage:ownerFile?'原片补回 · 所有者确认':recovered?'暂存导回 · 平台未确认':'空间生成导回',actual_seconds:spec.video?b.seconds:null,created_at:now,updated_at:now,deleted_at:null};
         await tx.put('takes',b.id,take);
         if(job.agent)await tx.remove('_agent',b.id);
         await tx.put('gen_tasks',b.id,{...job,status:'succeeded',result_node_ids:job.result_node_ids??[],
@@ -314,6 +397,7 @@ export function generationRoutes(scope,store,port){
           stage='unsaved';
           await store.transaction(scope,async tx=>{
             const slot=await tx.get('_agent',b.id);
+            if(!slot&&(await live(tx,'gen_tasks',b.id)).status==='failed')return;
             check(slot&&!slot.taskId&&slot.build===scope.build,409,'委托已改变');
             await tx.put('_agent',b.id,{...slot,taskId:sent.taskId});
           });

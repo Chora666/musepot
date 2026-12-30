@@ -1,11 +1,11 @@
 import { Picture, useMedia, useMediaProgress, useInterruptedMedia, retryInterruptedMedia } from './Media';
-import { ManualTake, cover } from './ManualTake';
+import { ManualTake, readVideoCover } from './ManualTake';
 import { t, tn, tParts, tMention, displayPrompt, storedPrompt } from './i18n';
 import { usageLabel } from './LongVideo';
 import { GenerationChoice } from './ui';
 import { VideoDuration } from './DurationInput';
 import { videoWarning, type Features, type Quote } from '../shared/longVideo';
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useSyncExternalStore, useState, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, db, ApiError, fileUrl, invalidate, q, uploadFile, useQuery } from './api';
 import { nav } from './router';
@@ -82,10 +82,13 @@ export function ShotRename({shot,label,close}:{shot:Shot;label:string;close:()=>
 }
 
 type SpaceQuote=Quote&{native?:boolean;reference?:boolean;agent?:boolean};
-type SpaceResult={id:string;node:string;stage:string;url?:string;mime:string;bytes:number;take?:Take;sha?:string;previous?:{id:string;sha:string}};
+type Segment={url:string;bytes:number;sha:string};
+type SpaceResult={parts?:Segment[];phase?:string;received?:number;count?:number;canRecover?:boolean;id:string;node:string;stage:string;url?:string;mime:string;bytes:number;take?:Take;sha?:string;previous?:{id:string;sha:string}};
 const resultIssue={
   waiting:'智能体处理中。画布会自动核对原任务，关闭后可重开继续。',
-  blocked:'智能体未能交回可验证的文件。请查看任务状态，勿重复生成。',
+  blocked:'尚未收到可验证的文件，生成结果和原因未确认。请先核对原任务，勿重复生成。',
+  model_overloaded:'Muse 生成服务繁忙，本次生成失败。',
+  generation_failed:'Muse 本次生成失败，没有生成文件。',
   wrongAction:'回调动作与本任务不符，未导入。',
   missingBlob:'已收到回执，但未找到对应的私有文件。请稍后核对。',
   lostTask:'宿主已找不到原任务。可核对并导回暂存文件，保留平台未确认标记。',
@@ -103,6 +106,30 @@ const resultIssue={
 };
 type ResultIssue=keyof typeof resultIssue;
 
+type Notice={label:string;detail?:string;canRecover?:boolean;count?:string;failed?:boolean};
+export function generationFailure(code:string|null,video:boolean):Notice|undefined{
+  if(code==='model_overloaded')return {failed:true,label:video?'视频生成服务繁忙':'图片生成服务繁忙',
+    detail:video?'Muse 视频生成服务繁忙，本次生成失败。':'Muse 图片生成服务繁忙，本次生成失败。'};
+  if(code==='generation_failed')return {failed:true,label:'生成失败',detail:resultIssue.generation_failed};
+}
+const notices=new Map<string,Notice>();
+const updates=new Set<()=>void>();
+function subscribe(notify:()=>void){updates.add(notify);return ()=>{updates.delete(notify);};}
+function report(id:string,notice:Notice){
+  notices.set(id,notice);
+  if(notices.size>100)notices.delete(notices.keys().next().value!);
+  for(const notify of updates)notify();
+}
+export function useReturnState(id?:string){
+  return useSyncExternalStore(subscribe,()=>id?notices.get(id):undefined);
+}
+function reportWait(id:string,r:SpaceResult){
+  const count=r.count?String(r.received)+' / '+r.count:undefined;
+  const label=r.phase==='queued'?'排队中':r.phase==='running'?'智能体执行中':r.phase==='returning'?'原片回传中':
+    r.phase==='confirming'?'等待宿主确认':'已委托，等待状态';
+  report(id,{label,count});
+}
+
 type Progress=(s:ResultIssue,sha?:string)=>void;
 const collecting=new Map<string,{operation:Promise<Take>;listen:(step:Progress)=>void}>();
 function collectSpaceResult(id:string,node:string,video:boolean,step:Progress,recover?:string){
@@ -114,8 +141,17 @@ function collectSpaceResult(id:string,node:string,video:boolean,step:Progress,re
   let latest:Parameters<Progress>|undefined;
   const operation=readSpaceResult(id,node,video,(...args)=>{
     latest=args;
+    if(['address','read','mismatch','decode','upload','attach'].includes(args[0]))
+      report(id,{label:args[0]==='attach'?'正在写回画布':args[0]==='upload'?'正在保存候选':'正在核验原件'});
     for(const notify of listeners)notify(...args);
-  },recover).finally(()=>collecting.delete(key));
+  },recover).then(take=>{
+    report(id,{label:'已写回画布'});
+    return take;
+  }).catch(e=>{
+    const code=latest?.[0];
+    if(code!=='waiting'&&code!=='blocked'&&!generationFailure(code??null,video))report(id,{label:'需核对原任务',failed:true,detail:resultIssue[code??'unavailable']});
+    throw e;
+  }).finally(()=>collecting.delete(key));
   collecting.set(key,{operation,listen(notify){
     listeners.push(notify);
     if(latest)notify(...latest);
@@ -123,7 +159,13 @@ function collectSpaceResult(id:string,node:string,video:boolean,step:Progress,re
   return operation;
 }
 
+function clearPending(node:string,id:string){
+  const key='musepot:studio:pending:node:'+node;
+  try{if(localStorage.getItem(key)===id)localStorage.removeItem(key);}catch{}
+}
+type CanvasJob={id:string;node:string;agent?:boolean;video?:boolean;failure?:string};
 export function useRecoverImages(canvas:string){
+  const [jobs,setJobs]=useState<Map<string,string>>(()=>new Map());
   useEffect(()=>{
     if(!inSpace())return;
     let closed=false;
@@ -132,19 +174,31 @@ export function useRecoverImages(canvas:string){
     const failures=new Map<string,number>();
     const stopped=new Set<string>();
     async function recover(){
-      const tasks=await api<{id:string;node:string;agent?:boolean;video?:boolean}[]>('/api/gen/pending/'+canvas);
+      const tasks=await api<CanvasJob[]>('/api/gen/pending/'+canvas);
+      if(closed)return false;
+      const next=new Map(tasks.filter(task=>task.agent||task.failure).map(task=>[task.node,task.id]));
+      setJobs(prev=>prev.size===next.size&&[...next].every(([node,id])=>prev.get(node)===id)?prev:next);
       errors=0;
       let more=false;
-      for(const {id,node,video} of tasks){
+      for(const {id,node,video,failure} of tasks){
         if(closed)return;
+        if(failure){
+          clearPending(node,id);
+          const notice=generationFailure(failure,!!video);
+          if(notice&&notices.get(id)?.label!==notice.label){
+            report(id,notice);
+            invalidate('/api/t/gen_tasks');
+            stopped.add(id);
+          }
+          continue;
+        }
         if(stopped.has(id)||(failures.get(id)??0)>3)continue;
         let issue:ResultIssue|undefined;
         try{
           await collectSpaceResult(id,node,!!video,s=>{issue=s;});
           failures.delete(id);
           invalidate('/api/t/takes','/api/t/gen_tasks','/api/t/canvas_nodes','/api/t/canvas_edges');
-          const key='musepot:studio:pending:node:'+node;
-          try{if(localStorage.getItem(key)===id)localStorage.removeItem(key);}catch{}
+          clearPending(node,id);
         }catch(e){
           if(issue==='waiting'){
             failures.delete(id);
@@ -175,10 +229,11 @@ export function useRecoverImages(canvas:string){
       if(again){again=false;void start();}
       else if(more)timer=window.setTimeout(start,8000);
     }
-    function wake(){
+    function wake(event?:Event){
       window.clearTimeout(timer);
       errors=0;
       failures.clear();
+      if(event instanceof CustomEvent&&event.type==='musepot-agent')stopped.delete(event.detail);
       void start();
     }
     function visible(){if(document.visibilityState==='visible')wake();}
@@ -193,6 +248,12 @@ export function useRecoverImages(canvas:string){
       document.removeEventListener('visibilitychange',visible);
     };
   },[canvas]);
+  return jobs;
+}
+
+async function blobHash(blob:Blob){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),
+    b=>b.toString(16).padStart(2,'0')).join('');
 }
 
 async function readSpaceResult(id:string,node:string,video:boolean,step:Progress,recover?:string){
@@ -202,26 +263,43 @@ async function readSpaceResult(id:string,node:string,video:boolean,step:Progress
   if(result.stage==='lostTask'||result.stage==='unconfirmed'){
     if(!recover||recover!==result.sha){step(result.stage,result.sha);throw Error();}
   }else if(result.stage!=='ready'){
+    const failure=generationFailure(result.stage,video);
+    if(failure){
+      clearPending(node,id);
+      report(id,failure);
+      invalidate('/api/t/gen_tasks');
+    }
+    if(result.stage==='waiting')reportWait(id,result);
+    if(result.stage==='blocked')report(id,{label:'结果待核对',failed:true,detail:resultIssue.blocked,canRecover:result.canRecover});
     step(Object.hasOwn(resultIssue,result.stage)?result.stage as ResultIssue:'unavailable');
     throw Error();
   }
   step('address');
-  // The host intercepts a literal relative path even in an opaque sandbox.
-  if(!result.url||/[\s\\?#]/.test(result.url)||result.bytes>32*1024*1024)throw Error();
-  if(!/^\.\/blobs\/[A-Za-z0-9_-][A-Za-z0-9._~=-]*$/.test(result.url)){
-    const url=new URL(result.url);
-    if(url.origin!==location.origin||url.protocol!=='https:'||url.username||url.password||
-       !url.pathname.includes('/blobs/'))throw Error();
+  if(!Number.isSafeInteger(result.bytes)||result.bytes<=0||result.bytes>32*1024*1024||!result.mime.startsWith(video?'video/':'image/'))throw Error();
+  const segments=result.parts??[{url:result.url,bytes:result.bytes,sha:result.sha}];
+  if(result.parts&&(!result.sha||segments.length!==Math.ceil(result.bytes/4194304)))throw Error();
+  const files:Blob[]=[];
+  for(const [i,part] of segments.entries()){
+    step('address');
+    const url=part.url;
+    if(!url||/[\s\\?#]/.test(url))throw Error();
+    if(!/^\.\/blobs\/[A-Za-z0-9_-][A-Za-z0-9._~=-]*$/.test(url)){
+      const parsed=new URL(url);
+      if(parsed.origin!==location.origin||parsed.protocol!=='https:'||parsed.username||parsed.password||
+         !parsed.pathname.includes('/blobs/'))throw Error();
+    }
+    step('read');
+    if(result.parts)report(id,{label:'正在核验原件',count:(i+1)+' / '+segments.length});
+    const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
+    if(!response.ok)throw Error('暂时无法读取生成文件');
+    const raw=await response.blob();
+    step('mismatch');
+    if(raw.size!==part.bytes||raw.type!==result.mime&&(video||raw.type&&raw.type!=='application/octet-stream')||
+       result.parts&&await blobHash(raw)!==part.sha)throw Error('生成文件与回执不一致');
+    files.push(raw);
   }
-  step('read');
-  const response=await fetch(result.url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
-  if(!response.ok)throw Error('暂时无法读取生成文件');
-  const raw=await response.blob();
-  step('mismatch');
-  if(raw.size!==result.bytes||!result.mime.startsWith(video?'video/':'image/')||
-     (raw.type!==result.mime&&(video||raw.type&&raw.type!=='application/octet-stream')))
-    throw Error('生成文件与回执不一致');
-  const blob=raw.type===result.mime?raw:raw.slice(0,raw.size,result.mime);
+  const blob=new Blob(files,{type:result.mime});
+  if(blob.size!==result.bytes)throw Error();
   if(!video){
     const h=new Uint8Array(await blob.slice(0,12).arrayBuffer());
     const header=Array.from(h,b=>String.fromCharCode(b)).join('');
@@ -229,31 +307,20 @@ async function readSpaceResult(id:string,node:string,video:boolean,step:Progress
       header.startsWith('\x89PNG\r\n\x1a\n')?'image/png':header.startsWith('\xff\xd8\xff')?'image/jpeg':'';
     if(type!==result.mime)throw Error();
   }
-  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),
-    b=>b.toString(16).padStart(2,'0')).join('');
+  const sha=await blobHash(blob);
   if(result.sha&&result.sha!==sha)throw Error();
   step('decode');
   let frame:Blob|undefined,seconds:number|undefined;
   if(video){
-    const player=document.createElement('video');
-    player.muted=true;
-    const src=URL.createObjectURL(blob);
-    try{
-      await new Promise<void>((ok,fail)=>{
-        const timer=setTimeout(()=>fail(Error('视频读取超时')),20000);
-        player.onloadeddata=()=>{clearTimeout(timer);ok();};
-        player.onerror=()=>{clearTimeout(timer);fail(Error('视频解码失败'));};
-        player.src=src;
-      });
-      seconds=player.duration;
-      frame=await cover(player);
-    }finally{URL.revokeObjectURL(src);}
+    ({seconds,frame}=await readVideoCover(blob));
   }else{
     const decoded=await createImageBitmap(blob);
     decoded.close();
   }
   step('upload');
-  const file=result.previous?.sha===sha?result.previous:await uploadFile(blob,'MusePot-'+id+(EXT[blob.type]??''));
+  const file=result.previous?.sha===sha?result.previous:await uploadFile(blob,'MusePot-'+id+(EXT[blob.type]??''),(done,total)=>
+    report(id,done===total?{label:'正在校验文件'}:{label:'正在保存候选',count:done+' / '+total}));
+  if(frame)report(id,{label:'正在上传封面'});
   const poster=frame?(await uploadFile(frame,'poster.jpg')).id:undefined;
   step('attach');
   return api<Take>('/api/takes/attach',{body:{id,node,file:file.id,poster,seconds,sha,recover}});
@@ -289,6 +356,23 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
   const [key,setKey]=useState<string>(()=>pending || crypto.randomUUID());
   const [sending,busy]=useState(false);
   const [unknown,check]=useState(!!pending);
+  const notice=useReturnState(key);
+  const [manifest,setManifest]=useState('');
+  async function allowOriginal(){
+    if(!node||!notice?.canRecover||submitting.current)return;
+    const [size,sha,...hashes]=manifest.trim().split(/\s+/);
+    submitting.current=true;
+    busy(true);
+    try{
+      if(!await flushAll())throw Error();
+      const reply=await api<{id:string}>('/api/takes/recover',{body:{id:key,node,size:Number(size),sha,hashes,confirm:'owner-file'}});
+      if(reply.id!==key)throw Error();
+      fail('');
+      report(key,{label:'原片回传中',count:'0 / '+hashes.length});
+      window.dispatchEvent(new CustomEvent('musepot-agent',{detail:key}));
+    }catch{fail('未确认接收，请核对清单和原任务。');}
+    finally{busy(false);submitting.current=false;}
+  }
   const [staged,setStaged]=useState<string>();
   function forget(){
     try { if(localStorage.getItem(receipt)===key) localStorage.removeItem(receipt); } catch {}
@@ -312,6 +396,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
   async function submit(recover?:string) {
     if (submitting.current || (!unknown && (!usage.data || warning))) return;
     submitting.current=true;
+    fail('');
     setStaged(undefined);
     busy(true);
     let dispatched=false;
@@ -327,6 +412,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
           check(true);
           if(accepted.id!==key||accepted.node!==node)throw Error();
           if(accepted.stage==='waiting'){
+            reportWait(key,accepted);
             forget();
             window.dispatchEvent(new Event('musepot-agent'));
             close();
@@ -334,6 +420,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
           }
           if(accepted.stage!=='ready'){
             issue=accepted.stage==='invalid'||accepted.stage==='unsaved'?accepted.stage:'unknown';
+            report(key,{label:'需核对原任务',failed:true,detail:resultIssue[issue]});
             throw Error();
           }
           issue='unavailable';
@@ -356,7 +443,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
     } catch (e) {
       if(space&&(unknown||issue||dispatched&&(!(e instanceof ApiError)||e.status>=500))){
         check(true);
-        fail(issue?resultIssue[issue]:'暂未确认结果。请重新打开工作台核对原任务，不要重复生成。');
+        fail(issue?'':'暂未确认结果。请重新打开工作台核对原任务，不要重复生成。');
       }
       else if(unknown&&e instanceof ApiError&&e.status===404){forget();check(false);fail('未找到任务，可重新确认');}
       else if(unknown || (dispatched&&(!(e instanceof ApiError)||e.status>=500))){check(true);fail('提交状态未知');}
@@ -371,7 +458,18 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
   const caption=version?spec.label.match(/^(镜|Shot) \d+/)?.[0]??spec.label.replace(/( · (再创作|Remix))+$/,''):spec.label;
   const title = t(space&&unknown?'核对生成结果':spec.previous?'续写':edit ? (remix?'再创作':'本次生成') : '确认生成')+' · '+tParts(caption);
   return <Dialog title={title+(version?' · '+t('基于 V{n}', { n: version }):'')} close={()=>{if(!sending)close();}}>
+    {space&&unknown&&<div className="return-state" role={notice?.failed||error?'alert':'status'}>
+      <b>{t(notice?.label??'结果待核对')} {notice?.count}</b>
+      {notice?.label!=='已写回画布'&&<div>{t(error||notice?.detail||'已有生成任务，只核对并保存结果，不会再次调用生成。')}</div>}
+    </div>}
     <section className="v-stack">
+      {space&&unknown&&notice?.canRecover&&<details><summary>{t('补回已有原件')}</summary>
+        <p>{t('请让 Muse 提供原件字节数、整件 SHA-256 和按 4 MiB 切分的各片 SHA-256，以空格分隔。确认后仅接收该文件，20 分钟内有效。')}</p>
+        <textarea className="textarea" aria-label={t('原件清单')} value={manifest} onChange={e=>setManifest(e.target.value)} maxLength={700}/>
+        <button className="btn line" disabled={sending||!manifest.trim()} onClick={allowOriginal}>{t('确认接收原件')}</button>
+      </details>}
+      {space&&unknown&&notice?.label==='原片回传中'&&<small style={{overflowWrap:'anywhere'}}>{t('任务编号')} {key}</small>}
+      {staged&&unknown&&notice?.failed&&<button className="btn line" disabled={sending} onClick={()=>submit(staged)}>{t('核对并导回暂存文件')}</button>}
       {suggest&&<span className="sub">{t('自动建议 10 秒，可返回修改')}</span>}
       {spec.previous&&<><b>{t('续写 · 仅生成新增片段')}</b>
         <div className="v-screen"><ClipPlayer src={fileUrl(spec.previous.file)} onLoadedMetadata={e=>{const el=e.currentTarget;el.currentTime=Math.max(0,el.duration-3);}}/></div>
@@ -399,7 +497,8 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
           <b>{[t(spec.video?'视频':'图片'),spec.aspect,spec.video && (spec.seconds==null?t('自动时长'):tn(spec.previous?'新增 {n} 秒':'{n} 秒',spec.seconds)),t('1 份')].filter(Boolean).join('　')}</b>
           <span className="sub">{t(spec.mode)}</span>
         </div>
-        <div className="v-copy">{displayPrompt(spec.prompt,spec.refs)}</div>
+        {space&&unknown?<details><summary>{t('查看生成提示词')}</summary><div className="v-copy">{displayPrompt(spec.prompt,spec.refs)}</div></details>:
+          <div className="v-copy">{displayPrompt(spec.prompt,spec.refs)}</div>}
       </>}
       {chooseBoard&&!unknown&&<Select label={t('分镜画布')} value={destination!} options={boards.map(b=>[b.id,tParts(b.title)] as [string,string])} onChange={selectBoard}/>}
       {spec.whitebox&&<div className="v-line">{spec.whitebox.points.map(p=>
@@ -409,9 +508,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
         {spec.refs.map((r,i)=><RefRow key={i} item={r} remove={space||unknown||sending||retryOf?undefined:()=>removeRef(r)}/>)}</div>}
       {!edit&&!unknown&&!warning&&<div className="sub" role="status">{usage.data?usageLabel(usage.data):t(usage.error?'无法核对用量，请刷新':'正在核对用量')}</div>}
       {space&&!unknown&&!warning&&usage.data&&<div className="sub">{t(agent?'将本次生成所需的提示词和参考交给 Muse 智能体。参考图提供原件，智能体可在 20 分钟内按任务读取。无法核对原件时停止。它可能读取账号上下文并消耗额度。画布会自动核对并保存候选。模型和费用未知。':'确认后将发送本次生成所需的提示词与参考。宿主未说明模型版本、额度归属与费用。')}</div>}
-      {space&&unknown&&<div className="sub">{t('已有生成任务，只核对并保存结果，不会再次调用生成。')}</div>}
-      {(warning||error||volatile)&&<div role="alert">{t(error||warning||'草稿仅在当前页面')}</div>}
-      {staged&&unknown&&<button className="btn line" disabled={sending} onClick={()=>submit(staged)}>{t('核对并导回暂存文件')}</button>}
+      {!(space&&unknown)&&(warning||error||volatile)&&<div role="alert">{t(error||warning||'草稿仅在当前页面')}</div>}
     </section>
     <footer><button className="btn line" disabled={sending} onClick={()=>canEdit&&!edit&&!unknown?editing(true):close()}>{t(unknown?'关闭':canEdit&&!edit?'返回修改':'取消')}</button>
       <button className="btn primary" disabled={sending||(!unknown&&(!!warning||(!edit&&(!usage.data))))} onClick={()=>edit?editing(false):submit()}>{t(sending?'处理中…':unknown?'核对状态':edit?'核对参数':agent?'确认委托 Muse':'确认生成')}</button></footer>

@@ -16,16 +16,19 @@ export function text(x:unknown){if(typeof x!=="string")throw Error();return x;}
 const upgrades=(target as {upgrades?:{version:string;build:string}[]}).upgrades;
 const originBuild=upgrades?.[0];
 export async function owner(ctx:Ctx){
+  return localIdentity(ctx,false);
+}
+async function localIdentity(ctx:Ctx,ownerReturn:boolean){
   if(upgrades!==undefined&&(!Array.isArray(upgrades)||!originBuild||!/^mp-[a-f0-9]{64}$/.test(originBuild.build)||
     !/^\d+\.\d+\.\d+$/.test(originBuild.version)||"privateOnOpen" in target))return null;
   const v=ctx.viewer;
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
-    v.source!=="local"||v.authenticated!==true||v.delegate||v.onBehalfOf||v.isOwner!==true||
+    v.source!=="local"||v.authenticated!==true||(ownerReturn?v.delegate!=="agent":!!v.delegate)||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,originBuild?.build??target.build,v.userId,originBuild?.version??"1.0.34"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,originBuild?.build??target.build,v.userId,originBuild?.version??"1.0.35"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.34",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.35",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
@@ -50,21 +53,31 @@ export const mediaReference=defineAction({
 });
 
 // A helper may have no viewer. This inbox can only fill a previously reserved output.
-export const mediaInbox=defineAction({
-  description:"Return one requested media file to this workspace. Use the job and ticket from the request and a base64 file argument.",
-  request:z.object({job:z.string().max(36),ticket:z.string().max(64),base64:z.string().max(44739244),sourceSha:z.string().max(4096).optional()}),
+export const mediaInbox=(partial:boolean)=>defineAction({
+  description:partial?"Stage the next non-final 4 MiB part of a requested file. Use returnmedia for the last part.":"Return one requested media file to this workspace. Use job, ticket and base64 file. Only for explicit generation failure without output, set failure to the error code and base64 to an empty string.",
+  request:z.object({job:z.string().max(36),ticket:z.string().max(64),base64:z.string().max(5592408),failure:z.enum(["model_overloaded","generation_failed"]).optional(),
+    index:z.number().int().optional(),size:z.number().int().optional(),sha:z.string().max(64).optional(),sourceSha:z.string().max(4096).optional()}),
   response,
   async handler(ctx,args){
     try{
-      if(!target.slug||ctx.slug!==target.slug||!target.build||ctx.viewer&&!await owner(ctx))return fail(403);
+      // Owner chat can deposit only an original explicitly pinned in the private UI.
+      const pinned=args.ticket==="owner-file";
+      const identity=ctx.viewer?await localIdentity(ctx,pinned):null;
+      if(!target.slug||ctx.slug!==target.slug||!target.build||((pinned||ctx.viewer)&&!identity))return fail(403);
       const db=ctx.db<typeof schema>();
       const [row]=await db.all<Row>(sql`SELECT scope,seq,body FROM mp_installation WHERE id=1 AND state='private' AND delivery IS NULL`);
       if(!row)return fail(403);
       const scope=text(row.scope);
+      if(identity&&identity.user!==scope)return fail(403);
       const claim=(seq:number,body:string,expires:number)=>db.all<Row>(sql`UPDATE mp_installation SET seq=seq+1,body=${body}
         WHERE id=1 AND state='private' AND delivery IS NULL AND scope=${scope} AND seq=${seq}
         AND ${now()}*1000<${expires} RETURNING seq`);
-      const staged=await stageAgentFile(text(row.body),target.build,args);
+      const staged=await stageAgentFile(text(row.body),target.build,args,partial);
+      if("failure" in staged){
+        const seq=n(row.seq);
+        const [updated]=await claim(seq,staged.body,staged.expires);
+        return updated&&n(updated.seq)===seq+1?{result:'{"status":201}'}:fail(409);
+      }
       const inbox=(r:Row)=>r.id===args.job&&r.kind==="_agent";
       const jobState=(rows:Row[])=>JSON.stringify(rows.filter(r=>inbox(r)||r.id===args.job&&r.kind==="gen_tasks"));
       const verified:Row[]=JSON.parse(staged.body);
@@ -83,6 +96,8 @@ export const mediaInbox=defineAction({
         // mistake another invocation's successful CAS for this one.
         return fresh&&jobState(fresh.rows)===jobState(verified)?fresh:undefined;
       };
+      // Each intermediate part has a fresh private key. Never advertise a missing part.
+      if(partial)await ctx.blobs.put(staged.key,staged.bytes,{public:false,contentType:staged.mime});
       let seq=n(row.seq);
       try{
         let claimed=await claim(seq,staged.body,staged.expires);
@@ -104,6 +119,7 @@ export const mediaInbox=defineAction({
         if(!confirmed||confirmed.seq<=seq)return fail(409);
       }
       const saved={result:'{"status":201}'};
+      if(partial)return saved;
       for(let attempt=0;attempt<2;attempt++){
         try{
           await ctx.blobs.put(staged.key,staged.bytes,{public:false,contentType:staged.mime});
@@ -363,6 +379,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
           :active(key);
         const media:PrivateMedia|undefined=privateBody?{}:undefined;
         if(media&&typeof ctx.blobs?.getUrl==="function"){
+          media.previous=upgrades?.map(u=>u.build);
           media.url=blobKey=>ctx.blobs.getUrl(blobKey);
           if(typeof ctx.blobs.head==="function")media.head=key=>ctx.blobs.head(key);
           if(typeof ctx.tool?.generate_media==="function")

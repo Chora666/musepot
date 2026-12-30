@@ -128,7 +128,15 @@ for(const width of [1280,390,320]){
       const preview=await api('gen/preview/'+id);
       assert.equal(preview.mode,kind==='video'?'omni_ref':'ref2i');
       assert.equal(preview.references[0].ref.file,saved.data.file);
-      if(kind==='video')await p.waitForFunction(()=>document.querySelector('.node.sel .clip-view video')?.readyState>=2);
+      if(kind==='video'){
+        const poster=saved.data.refs.find(r=>r.file===saved.data.file)?.poster;
+        assert.ok(poster&&poster!==saved.data.file);
+        const image=card.locator('.clip-view .clip-poster img');
+        await image.waitFor();
+        assert.equal(await image.getAttribute('src'),'/api/files/'+poster);
+        assert.ok(await image.evaluate(el=>el.naturalWidth>0));
+        assert.equal(await card.locator('.clip-view video').count(),0);
+      }
       await check(p,'I1-upload-'+kind,width);
       if(kind==='video'){
         await checkCover(p,card,width);

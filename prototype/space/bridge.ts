@@ -437,22 +437,25 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     }
     recent.set(key,data);
   }
-  // Keep the existing decoder and the verified parts alive across a host outage.
-  // Only watch() probes while offline. A dismissed preview must not leave a waiter.
-  async function resumeLink(signal:AbortSignal){
-    signal.throwIfAborted();
-    if(state==='ready'&&!checking)void check();
+  // A paused upload holds the serial write queue. Only the workspace watcher
+  // probes while offline, and a detached watcher must release the queue.
+  async function resumeLink(signal?:AbortSignal|null,upload=false){
+    signal?.throwIfAborted();
+    if(!upload&&state==='ready'&&!checking)void check();
     if(checking)await checking;
     if(state==='offline'&&notify){
-      await new Promise<void>(resolve=>{
-        signal.throwIfAborted();
+      await new Promise<void>((resolve,reject)=>{
+        signal?.throwIfAborted();
         const finish=()=>{
+          clearTimeout(timer);
           waitingForLink.delete(finish);
-          signal.removeEventListener('abort',finish);
-          resolve();
+          signal?.removeEventListener('abort',finish);
+          if(!notify||state!=='ready')reject(signal?.reason??interrupted());
+          else resolve();
         };
+        const timer=upload?setTimeout(finish,300000):undefined;
         waitingForLink.add(finish);
-        signal.addEventListener('abort',finish,{once:true});
+        signal?.addEventListener('abort',finish,{once:true});
       });
     }
     await connected(signal);
@@ -507,10 +510,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     loading.set(key,pending);
     try{
       const blob=await pending;
-      if(file.size<=16*1024*1024)remember(key,blob);
+      if(file.size<=(personal?32:16)*1024*1024)remember(key,blob);
       return blob;
     }catch(error){
-      if(personal&&file.size<=16*1024*1024&&parts.length&&state!=='changed'&&state!=='denied'&&
+      if(personal&&file.size<=32*1024*1024&&parts.length&&state!=='changed'&&state!=='denied'&&
         error instanceof DOMException&&error.name==='ConnectionInterrupted')remember(key,parts);
       throw error;
     }finally{loading.delete(key);}
@@ -532,6 +535,20 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       const count=Math.ceil(size/chunkSize);
       let id:string|undefined;
       const done=new Set<number>();
+      let single=false;
+      async function packet(index:number){
+        const buffer=await raw.slice(index*chunkSize,(index+1)*chunkSize).arrayBuffer();
+        return {index,sha:await hash(buffer),base64:encode(new Uint8Array(buffer))};
+      }
+      async function sendPart(message:Message){
+        try{return await tryRecoverable(message,signal);}
+        catch(error){
+          if(!personal||!notify||signal?.aborted||!(error instanceof DOMException&&error.name==='ConnectionInterrupted'))throw error;
+          await resumeLink(signal,true);
+          // The last pair may already be durable. Re-enter begin, never replay it here.
+          return undefined;
+        }
+      }
       // begin returns the active upload for exactly this path, digest, size and MIME.
       // Never replay a timed-out put before consulting its persisted receipt.
       resume:for(let retries=0;;retries++){
@@ -540,10 +557,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
           signal?.throwIfAborted();
           await new Promise(resolve=>setTimeout(resolve,300*retries));
         }
-        const begin=await tryRecoverable({op:'begin',path,size,sha,mime},signal);
+        const begin=await sendPart({op:'begin',path,size,sha,mime});
         if(!begin)continue;
         if(begin.status>=400)return reject(begin.status,begin.error||'Upload unavailable');
-        const state=begin.data as {id:string;received:number[]};
+        const state=begin.data as {id:string;received:number[];pair?:boolean};
         if(typeof state?.id!=='string'||!state.id||(id&&state.id!==id)||!Array.isArray(state.received)||
            state.received.some(i=>!valid(i)||i>=count)||new Set(state.received).size!==state.received.length||
            [...done].some(i=>!state.received.includes(i)))throw Error('Invalid resume state');
@@ -553,18 +570,26 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
         if(progress)init.onProgress?.(done.size,count);
         for(let index=0;index<count;index++){
           if(done.has(index))continue;
-          const buffer=await raw.slice(index*chunkSize,(index+1)*chunkSize).arrayBuffer();
-          const digest=await hash(buffer);
-          const part=await tryRecoverable({op:'put',id,index,sha:digest,base64:encode(new Uint8Array(buffer))},signal);
-          if(!part)continue resume;
+          const first=await packet(index);
+          const next=personal&&!single&&state.pair===true&&index+1<count&&!done.has(index+1)?await packet(index+1):undefined;
+          const part=await sendPart({op:'put',id,...first,next}).catch(error=>{
+            if(next&&!signal?.aborted&&httpStatus(error)===413)return undefined;
+            throw error;
+          });
+          // Even after a rejected pair, read its receipts before reverting to single puts.
+          if(!part||next&&part.status===413){single=true;continue resume;}
           if(part.status>=400)return reject(part.status,part.error||'Upload failed');
-          const ack=part.data as {id:string;index:number;sha:string};
-          if(ack?.id!==id||ack.index!==index||ack.sha!==digest)throw Error('Invalid chunk receipt');
+          type Ack={id:string;index:number;sha:string};
+          const ack=part.data as Ack&{next?:Ack};
+          if(ack?.id!==id||ack.index!==index||ack.sha!==first.sha||
+            next&&(ack.next?.id!==id||ack.next.index!==next.index||ack.next.sha!==next.sha))throw Error('Invalid chunk receipt');
           done.add(index);
+          if(next)done.add(next.index);
           init.onProgress?.(done.size,count);
         }
         break;
       }
+      if(personal&&state==='offline')await resumeLink(signal,true);
       message={op:'commit',...input,id,sha,size,mime};
       if(path.startsWith('/api/files?'))lookup={table:'files',id,matches:r=>
         r.size===size&&r.mime===mime&&r.sha256===sha};

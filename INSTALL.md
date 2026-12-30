@@ -42,7 +42,7 @@ A request to install this repository means a fresh private workspace. Resolve th
 1. 核对 ZIP 无重复、链接、绝对路径或越界路径，提交注释与标签指向同一提交。在独立空目录解压，确认 `version.json` 的 revision 与标签一致且有成品 `hatch/`。整包按发布的 SHA-256 校验。此发行流程不要求包内另有 `SHA256SUMS`，也不能用局部清单代替整包校验。
 2. 从解压根目录使用 Node 24 依次运行 `node tools/space-host.mjs verify hatch`、`node tools/space-source.mjs stage STAGE`。须为空配置且 STAGE 为全新目录。核对完整标签和两份清单。只使用该包内的 [Hatch 安装步骤](docs/space-install.md#hatch-安装)。普通首装无需跑零历史测试、后台实验或平台交付验收。
 3. 说明首次打开会将这个新空间固定为私人模式。只为明确要求安装的用户建一个名为 MusePot、独立存储的私有空间。按当前宿主工具声明请求放入侧栏的空间区，支持时设 `place_in_sidebar: true`，尊重用户隐藏偏好，不改导航栏。用宿主的 `ui.sidebar` 或等效只读清单按实际空间 ID 或 slug 核对，旁聊和卡片均不算侧栏入口。仅当用户明确要求移动已有空间时，定位唯一目标后用宿主的移动操作并读回，禁止重建、重装或改数据。
-4. 新库须为空、与沙箱独立，迁移只建 `mp_installation`、`mp_owner_check`、`mp_transfer_parts` 三张空表。仅导入 Hatch 原件。普通首装按[自动首装](docs/space-install.md#自动首装)运行 `node tools/space-host.mjs configure-private SPACE_ROOT hatch SLUG`，工程核对、前后测量与签收使用 `private` 模式。只注册 `musepot`、`readreference`、`returnmedia`。不部署 acceptance。明确只构建、授权范围不明、手动安装、试用或平台验收都不启用自动首装，按手动 hatch 路径处理。固定到旧版时沿用该版工具，不添加新配置。
+4. 新库须为空、与沙箱独立，迁移只建 `mp_installation`、`mp_owner_check`、`mp_transfer_parts` 三张空表。仅导入 Hatch 原件。普通首装按[自动首装](docs/space-install.md#自动首装)运行 `node tools/space-host.mjs configure-private SPACE_ROOT hatch SLUG`，工程核对、前后测量与签收使用 `private` 模式。只注册 `musepot`、`readreference`、`returnpart`、`returnmedia`。不部署 acceptance。明确只构建、授权范围不明、手动安装、试用或平台验收都不启用自动首装，按手动 hatch 路径处理。固定到旧版时沿用该版工具，不添加新配置。
 5. 保留宿主项目严格核型，按包内步骤完成工程 verify、measure before。全部通过后最多构建一次，再做 measure after、signoff 与安装页只读核对。结果不明只查原回执，不重建、不重复写入。不运行生成、委托、收费服务或试用，不申请密钥、分享、交付、主动发卡或开自动更新。
 
 ### 3　告诉用户如何进入

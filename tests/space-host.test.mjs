@@ -482,7 +482,7 @@ test('official host refuses unverified activation, binds the ledger, and support
   const z=new Proxy(()=>{}, {get:()=>z,apply:()=>z});
   const {Actions,installer}=new Function('defineAction','z','sql','target',...Object.keys(core),ts+'\nreturn {Actions,installer};')
     (a=>a,z,sql,target,...Object.values(core));
-  assert.deepEqual(Object.keys(Actions),['musepot','returnmedia','readreference']);
+  assert.deepEqual(Object.keys(Actions),['musepot','returnmedia','returnpart','readreference']);
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const ddl=readFileSync(join(dir,'schema.sql'),'utf8').trim();
@@ -498,7 +498,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.34'};
+  const read={op:'installation',version:'1.0.35'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])
@@ -589,9 +589,19 @@ test('official host refuses unverified activation, binds the ledger, and support
         const digest=data=>createHash('sha256').update(data).digest('hex');
         const parts=Array.from({length:8},(_,i)=>Buffer.alloc(131072,i+1));
         const file={path:'/api/files?name=sample.mp4',size:8*131072,mime:'video/mp4',sha:digest(Buffer.concat(parts))};
-        const id=(await rpc({op:'begin',...file})).data.id;
-        for(const [index,part] of parts.entries())
-          assert.equal((await rpc({op:'put',id,index,sha:digest(part),base64:part.toString('base64')})).status,200);
+        const {id,pair}= (await rpc({op:'begin',...file})).data;
+        assert.equal(pair,true);
+        const packet=index=>({index,sha:digest(parts[index]),base64:parts[index].toString('base64')});
+        for(const next of [packet(2),{...packet(1),sha:digest(parts[2])}]){
+          assert((await rpc({op:'put',id,...packet(0),next})).status>=400);
+          assert.deepEqual((await rpc({op:'begin',...file})).data.received,[]);
+        }
+        for(let index=0;index<8;index+=2){
+          const put={op:'put',id,...packet(index),next:packet(index+1)};
+          assert(JSON.stringify({...personal,mode:'rpc',request:put}).length<500000);
+          const reply=await rpc(put);
+          assert.deepEqual(reply.data,{id,index,sha:put.sha,next:{id,index:index+1,sha:put.next.sha}});
+        }
         assert.equal((await rpc({op:'commit',method:'POST',id,...file,expected:0})).status,200);
         const meta=await rpc(req('/api/files/'+id));
         assert.deepEqual([meta.file.group,meta.file.bulk,meta.file.maxGroup],[4,true,8]);
@@ -615,7 +625,7 @@ test('official host refuses unverified activation, binds the ledger, and support
       ['canvases',board,{}],
       ['canvas_nodes',script,{canvas_id:board,type:'text',title:'故事',data:{text:'A rain shower'}}],
       ['canvas_nodes',image,{canvas_id:board,type:'image',title:'图片',data:{prompt:'蓝色',params:{aspect:'16:9'}}}],
-      ['canvas_nodes',video,{canvas_id:board,type:'video',title:'视频',data:{prompt:'雨停',params:{aspect:'16:9',duration:30}}}],
+      ['canvas_nodes',video,{canvas_id:board,type:'video',x:10,y:15,w:260,h:180,title:'视频',data:{prompt:'雨停',params:{aspect:'16:9',duration:30}}}],
       ['canvas_nodes','1'.repeat(16),{canvas_id:board,type:'image',title:'参考',data:{prompt:'雨停'}}],
       ['canvas_edges','2'.repeat(16),{canvas_id:board,kind:'ref',from_id:image,to_id:'1'.repeat(16)}],
       ['canvas_edges','e'.repeat(16),{canvas_id:board,kind:'ref',from_id:script,to_id:image}],
@@ -702,7 +712,9 @@ test('official host refuses unverified activation, binds the ledger, and support
           const brief=JSON.parse(lines.at(-1));
           assert.equal(brief.references[0].base64,'YWJj');
           assert.equal(brief.prompt.includes('雨停'),true);
+          assert.match(message,/逐字比对 args.ticket/);
           sent=JSON.parse(lines.at(-3)).args;
+          assert.match(sent.ticket,/^[a-f0-9]{64}$/);
           return {ok:true,taskId};
         },
         status:async k=>({taskId:k,status:completed?'completed':'running',returnContractStatus:'satisfied',completedAction:'returnmedia'})
@@ -733,6 +745,124 @@ test('official host refuses unverified activation, binds the ledger, and support
       const rows=()=>JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body);
       const replace=state=>db.prepare('UPDATE mp_installation SET seq=seq+1,body=?').run(JSON.stringify(state));
       const slot=state=>state.find(r=>r.kind==='_agent'&&r.id===job.id).value;
+      if(movie){
+        { // A busy return is terminal, ticket-bound and has no media.
+          db.exec('SAVEPOINT busy_return');
+          try{
+            const busy={...sent,base64:'',failure:'model_overloaded'};
+            assert.equal(await deliver({...busy,ticket:'owner-file'}),403);
+            assert.equal(await deliver({...busy,ticket:'0'.repeat(64)}),403);
+            assert.equal(await deliver({...busy,failure:'arbitrary'}),403);
+            assert.equal(await deliver({...busy,index:0}),403);
+            assert.equal(await deliver({...busy,base64:data.base64}),403);
+            assert.equal(JSON.parse((await Actions.returnpart.handler({...ctx,viewer:undefined},busy)).result).status,403);
+            db.exec('SAVEPOINT other_failure');
+            assert.equal(await deliver({...busy,failure:'generation_failed'}),201);
+            assert.equal((await result()).stage,'generation_failed');
+            db.exec('ROLLBACK TO other_failure; RELEASE other_failure');
+            assert.equal(await deliver(busy),201);
+            assert.equal(await deliver(busy),403);
+            assert.equal(await deliver(data),403);
+            assert.equal(stored,undefined);
+            assert.equal((await result()).stage,'model_overloaded');
+            assert.equal((await pending()).data.find(x=>x.id===job.id).failure,'model_overloaded');
+            assert.equal((await pre(target)).data.pending,undefined);
+            assert.equal(rows().find(r=>r.kind==='gen_tasks'&&r.id===job.id).value.status,'failed');
+            assert(!rows().some(r=>r.id===job.id&&['_agent','takes'].includes(r.kind)));
+            assert.equal(tries,1);
+            const original=rows().find(r=>r.id===target&&r.kind==='canvas_nodes');
+            Object.assign(original.value.data,{status:'failed',error:'old',taskId:job.id,sourceTaskId:job.id});
+            replace(rows().map(r=>r.id===target&&r.kind==='canvas_nodes'?original:r));
+            const clone=req('/api/canvas/'+target+'/duplicate',{},4);
+            const copy=await rpc(clone);
+            assert.equal(copy.status,200,JSON.stringify(copy));
+            assert.equal(copy.data.title,'视频 副本');
+            assert.equal(copy.data.x,40);
+            assert.equal(copy.data.data.prompt,'雨停');
+            assert.equal(copy.data.data.refs.length,1);
+            assert(copy.data.data.refs[0].file);
+            for(const k of ['taskId','sourceTaskId','status','error'])assert(!(k in copy.data.data));
+            assert(!copy.data.data.refs[0].sourceId);
+            assert(!rows().some(r=>r.kind==='canvas_edges'&&r.value.to_id===copy.data.id));
+            assert.deepEqual(rows().find(r=>r.id===target&&r.kind==='canvas_nodes'),original);
+            assert.equal((await rpc(clone)).status,409);
+            assert.equal(tries,1);
+          }finally{db.exec('ROLLBACK TO busy_return; RELEASE busy_return');}
+        }
+        const blobs=ctx.blobs,parts=new Map();
+        ctx.blobs={...blobs,head:async k=>parts.get(k)??null,put:async(key,bytes,options)=>{
+          parts.set(key,{key,sizeBytes:bytes.length,visibility:'private',contentType:options.contentType});
+        }};
+        const hash=data=>createHash('sha256').update(data).digest('hex');
+        const film=Buffer.alloc(31873077,42);
+        output.copy(film);
+        const size=film.length,sha=hash(film);
+        const slices=Array.from({length:8},(_,i)=>film.subarray(i*4194304,(i+1)*4194304));
+        const hashes=slices.map(hash);
+        const agentViewer={...viewer,delegate:'agent'};
+        const send=async(args,v)=>JSON.parse((await Actions.returnpart.handler({...ctx,viewer:v},args)).result).status;
+        const permit=req('/api/takes/recover',{id:job.id,node:target,confirm:'owner-file',sha,size,hashes},4);
+        assert.equal((await rpc(permit)).status,403);
+        for(const owner of [false,true]){
+          db.exec('SAVEPOINT fragments');
+          if(owner){
+            const copy=rows();
+            slot(copy).expires=Date.now()-1;
+            replace(copy);
+            assert.equal((await result()).canRecover,true);
+            assert.equal((await rpc(permit)).status,200);
+            assert.equal(await deliver(data),403);
+            permit.expected=5;
+            const pinned=rows();
+            slot(pinned).build='mp-'+'b'.repeat(64);
+            replace(pinned);
+            assert.equal((await result()).canRecover,undefined);
+            slot(pinned).expires=Date.now()-1;
+            replace(pinned);
+            assert.equal((await rpc({...permit,body:{...permit.body,sha:'a'.repeat(64)}})).status,403);
+            assert.equal((await rpc(permit,agentViewer)).status,403);
+            assert.equal((await rpc(permit)).status,200);
+          }
+          const args=index=>({...sent,ticket:owner?'owner-file':sent.ticket,index,size,sha,base64:slices[index].toString('base64')});
+          if(owner){
+            for(const v of [{delegate:'other'},{userId:'other',ownerUserId:'other'},{authenticated:false},
+              {spaceSlug:'other'},{onBehalfOf:'contact'},{isOwner:false},{source:'remote'}])
+              assert.equal(await send(args(0),{...agentViewer,...v}),403);
+          }else assert.equal(await send(args(0),agentViewer),403);
+          assert.equal(await send({...args(0),ticket:sent.ticket+'a'.repeat(21)}),403);
+          assert.equal(await send(args(1)),403);
+          assert.equal(await deliver(args(0)),403);
+          if(owner){
+            assert.equal(await send(args(0)),403);
+            assert.equal(await send({...args(0),sha:'b'.repeat(64)},agentViewer),403);
+            assert.equal(await send({...args(0),base64:Buffer.alloc(4194304,1).toString('base64')},agentViewer),403);
+          }
+          for(let index=0;index<7;index++){
+            const item=args(index);
+            assert(JSON.stringify(item).length<12*1024*1024);
+            assert.equal(await send(item,owner?agentViewer:undefined),201);
+            assert.equal(await send(item),403);
+            if(!owner&&index===0)assert.equal(await deliver({...sent,base64:'',failure:'model_overloaded'}),403);
+            assert.equal((await result()).received,index+1);
+          }
+          assert.equal(await send(args(7)),403);
+          assert.equal(await deliver({...args(7),sha:'b'.repeat(64)}),403);
+          assert.equal(JSON.parse((await Actions.returnmedia.handler({...ctx,viewer:owner?agentViewer:undefined},args(7))).result).status,201);
+          assert.equal(await deliver(args(7)),403);
+          completed=true;
+          const ready=await result();
+          assert.equal(ready.stage,'ready');
+          assert.equal(ready.sha,sha);
+          assert.equal(ready.bytes,size);
+          assert.deepEqual(ready.parts.map(p=>p.sha),hashes);
+          assert.equal(parts.size,8);
+          parts.clear();
+          assert.equal((await result()).stage,'missingBlob');
+          completed=false;
+          db.exec('ROLLBACK TO fragments; RELEASE fragments');
+        }
+        ctx.blobs=blobs;
+      }
       if(!movie){
         const copy=rows();
         const original=readFileSync('prototype/tests/media/1.jpg');

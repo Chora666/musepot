@@ -42,6 +42,7 @@ export function isMediaCard(n:CanvasNode) {
 export function canvasMedia(nodes:CanvasNode[],edges:CanvasEdge[],takes:Take[],shots:Shot[],fileAvailable?:(id:string)=>boolean) {
   const available=new Map<string,Media>();
   const files=new Map<string,Media>();
+  const posters=new Map<string,string>();
   const chosen=new Set(shots.map(s=>s.chosen));
   const live=new Set(nodes.map(n=>n.id));
   const results=new Map<string,Media>();
@@ -50,13 +51,16 @@ export function canvasMedia(nodes:CanvasNode[],edges:CanvasEdge[],takes:Take[],s
     const value:Media={type:t.spec.video?'video':'image',file:t.file,fileHash:t.fileHash,poster:t.poster,take:t.id,missing:t.fileMissing,
       seconds:t.spec.seconds,aspect:t.spec.aspect,frame:t.spec.frame};
     files.set(t.file,value);
+    if(t.spec.video&&t.fileHash&&t.poster&&!t.fileMissing)posters.set(t.fileHash,t.poster);
     if(chosen.has(t.id))results.set('shot:'+t.shot_id,value);
     if(t.node_id&&(!t.output_id||live.has(t.output_id)))results.set(t.node_id,value);
   }
   for(const n of nodes) {
     const file=n.data.file;
     const type=n.data.mime?.startsWith('video/')||(!n.data.mime&&n.type==='video')?'video':'image';
-    const original:Media|undefined=file?(files.get(file)??{type,file,fileHash:n.fileHash,missing:n.fileMissing,poster:type==='image'?file:n.data.reference?.poster}):undefined;
+    const poster=type==='image'?file:n.data.refs?.find(r=>r.file===file&&r.media==='video'&&!r.missing)?.poster
+      ??(n.data.reference?.file===file?n.data.reference?.poster:undefined)??(n.fileHash&&posters.get(n.fileHash));
+    const original:Media|undefined=file?(files.get(file)??{type,file,fileHash:n.fileHash,missing:n.fileMissing,poster}):undefined;
     const output=results.get(n.id)??original??results.get(n.origin_key||'');
     if(output&&n.type!=='text')available.set(n.id,output);
   }

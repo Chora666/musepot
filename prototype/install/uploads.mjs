@@ -96,7 +96,12 @@ export async function upload(db,q,maxBytes){
       session.received.push(index);
       await tx.put('_uploads',id,session);
     }
-    return {id,index,sha};
+    const ack={id,index,sha};
+    if(q.next!==undefined){
+      check(q.next?.index===index+1,400,'Invalid chunk pair');
+      ack.next=await upload(db,{op,id,index:index+1,sha:q.next.sha,base64:q.next.base64},maxBytes);
+    }
+    return ack;
   }
   check(op==='commit'&&q.method==='POST'&&path===session.path&&size===session.size&&sha===session.sha&&mime===session.mime,409,'Upload mismatch');
   check(session.received.length===count,409,'Missing chunks');

@@ -131,8 +131,20 @@ export async function inspectBackup(db,origin,slug,receipt){
   const records=JSON.parse(row.body);
   const parts=new Map(),files=[];
   const lookup=db.prepare('SELECT base64 FROM mp_transfer_parts WHERE scope=? AND digest=?');
+  // A sealed, expired inbox has no remaining writer. Keep both records unchanged.
+  const expired=new Set();
   for(const {kind,id,value} of records){
-    assert(!['_agent','_uploads'].includes(kind),'Unresolved transfer');
+    if(kind!=='_agent')continue;
+    const jobs=records.filter(r=>r.kind==='gen_tasks'&&r.id===id);
+    const job=jobs[0]?.value;
+    assert(jobs.length===1&&job?.agent===true&&job.id===id&&job.status==='running'&&!job.deleted_at&&
+      value.taskId&&Number.isSafeInteger(value.expires)&&value.expires<Date.now()&&
+      !value.receipt&&!value.parts&&!value.recovery&&!value.claim&&!expired.has(id),'Unresolved transfer');
+    expired.add(id);
+  }
+  for(const {kind,id,value} of records){
+    assert(kind!=='_uploads','Unresolved transfer');
+    if(kind==='gen_tasks'&&expired.has(id))continue;
     if(['gen_tasks','messages','takes'].includes(kind))
       assert(!['running','pending','queued','in_progress','generating','processing'].includes(value.status),'Unfinished work');
     if(kind==='files')files.push(value);

@@ -11,6 +11,27 @@ import { inSpace } from './transport';
 import type { Shot, Take, FileRow } from '../shared/model';
 import type { Spec } from '../shared/studio';
 
+export async function readVideoCover(blob:Blob){
+  const player=document.createElement('video');
+  player.muted=true;
+  player.playsInline=true;
+  const src=URL.createObjectURL(blob);
+  try{
+    await new Promise<void>((ok,fail)=>{
+      const timer=setTimeout(()=>fail(Error('视频读取超时')),20000);
+      player.onloadeddata=()=>{clearTimeout(timer);ok();};
+      player.onerror=()=>{clearTimeout(timer);fail(Error('视频解码失败'));};
+      player.src=src;
+    });
+    return {seconds:player.duration,frame:await cover(player)};
+  }finally{
+    player.onloadeddata=player.onerror=null;
+    player.removeAttribute('src');
+    player.load();
+    URL.revokeObjectURL(src);
+  }
+}
+
 export async function cover(video:HTMLVideoElement) {
   let frame=posterFrame(video);
   // loadeddata may arrive before the first drawable frame. Only seek a local

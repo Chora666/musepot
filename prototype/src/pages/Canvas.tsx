@@ -11,7 +11,7 @@ import { GenerationChoice } from '../ui';
 import { VideoDuration } from '../DurationInput';
 import { remember, position, flushPosition } from '../resume';
 import { flushAll } from '../drafts';
-import { api, inputsSaved, db, fileUrl, invalidate, mutateCache, q, retryRead, run, uploadFile, useQuery } from '../api';
+import { api, inputsSaved, db, fileUrl, invalidate, mutateCache, q, retryRead, run, useQuery } from '../api';
 import { inPrivateSpace, inSpace } from '../transport';
 import { nav, useRoute } from '../router';
 import { Icon, MoreButton, Select, Sheet, showMenu, timeAgo, type MenuItem } from '../ui';
@@ -119,7 +119,7 @@ function RestoreCanvas({id}:{id:string}){
 }
 
 function CanvasEditor({ id }: { id: string }) {
-  useRecoverImages(id);
+  const spaceJobs=useRecoverImages(id);
   const { query } = useRoute();
   const from = query.get('from');
   const { data: source, error: sourceError } = useQuery<Project>(from ? '/api/t/projects/' + from : null);
@@ -518,11 +518,11 @@ function CanvasEditor({ id }: { id: string }) {
     const ids:string[]=[];
     for(const f of batch){
       if(!/^(image|video)\//.test(f.type))continue;
-      const file=await run(uploadFile(f,f.name));
-      if(!file)continue;
       const type=f.type.startsWith('video')?'video':'image';
+      const data=await run(uploadedData(f,type));
+      if(!data)continue;
       const center={x:x+(ids.length%cols)*(w+gap)+w/2,y:y+Math.floor(ids.length/cols)*(h+gap)+origin.h/2};
-      const node=nodeTemplate(type,center,uploadedData(file.id,f,type),f.name.replace(/\.\w+$/,''));
+      const node=nodeTemplate(type,center,data,f.name.replace(/\.\w+$/,''));
       const created=await run(db.create('canvas_nodes',{...node,h:Math.max(node.h,cardMinimum(type).minH)}));
       if(created){
         ids.push(created.id);
@@ -1297,10 +1297,10 @@ function CanvasEditor({ id }: { id: string }) {
                 linked.has(n.id) && <span className="muted">{t('已连接')}</span>}</div>
               {n.type==='edit'&&n.data.edit&&<button className="cut-status" onPointerDown={e=>e.stopPropagation()} onClick={()=>setHistory(n.id)}>{editStatus(n.data.edit)}</button>}
               {(n.type==='edit'&&!output)||n.data.edit?.id===n.id?<EditCard node={n} open={()=>editNode(n)} count={liveEdges.filter(e=>e.to_id===n.id).length}/>:n.type==='text'?<TextBody n={n}/>:n.type==='whitebox'?<NodeBody n={n} onRun={()=>runGen(n.id)}/>:
-                output?.missing&&!activeTask(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
-                output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
+                output?.missing&&!activeTask(n.id)&&!spaceJobs.has(n.id)?<div className="generation-frame empty"><span className="muted">{t('附件缺失')}</span></div>:
+                output?.type==='video'&&!ownResult&&!activeTask(n.id)&&!spaceJobs.has(n.id)&&!failedTask(n.id)&&(!output.take||!n.origin_key?.startsWith('shot:'))?
                 <CanvasVideo key={output.file} selected={single?.id===n.id} id={output.file} poster={output.poster} title={tParts(n.title)} prompt={n.type==='edit'?[n.data.edit,...n.data.editHistory??[]].find(e=>e?.file===output.file)?.prompt:displayPrompt(n.data.prompt??'',cardInputs.get(n.id)??[])} requested={output.seconds??n.data.requestedDuration} videos={videos}/>:
-                <GenerationFrame key={output?.file} node={box} media={output} onPlay={videos.playing} skin={skin}
+                <GenerationFrame key={output?.file} jobId={spaceJobs.get(n.id)} node={box} media={output} onPlay={videos.playing} skin={skin}
                   refUrl={(() => {
                     const refs = cardInputs.get(n.id) ?? [];
                     const refFile = refs.find(rf => rf.poster || (rf.media === 'image' && rf.file));

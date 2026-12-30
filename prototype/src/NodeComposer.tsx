@@ -16,6 +16,7 @@ interface ComposerProps {
   placeholder: string;
   change: (value:string)=>void;
   children?: ReactNode;
+  failure?: string;
   controls: ReactNode;
   label: string;
   assistant?: boolean;
@@ -25,7 +26,7 @@ interface ComposerProps {
   close: ()=>void;
 }
 
-export function NodeComposer({heading,rail,field,fieldLabel='提示词',value,placeholder,change,children,controls,label,assistant,disabled,reason,submit,close}:ComposerProps){
+export function NodeComposer({heading,rail,field,fieldLabel='提示词',value,placeholder,change,children,failure,controls,label,assistant,disabled,reason,submit,close}:ComposerProps){
   return <div className="stack">
     <div className="between node-heading">
       {heading}
@@ -37,6 +38,7 @@ export function NodeComposer({heading,rail,field,fieldLabel='提示词',value,pl
         placeholder={placeholder} value={value} onChange={e=>change(e.target.value)}/>
       {children}
     </div>
+    {failure && <div role="alert" style={{color:'var(--danger)',fontSize:14,flex:'none'}}>{failure}</div>}
     {controls && <div className="composer-controls">
       {controls}
       <button className={'btn primary '+(assistant?'open-assistant':'run-generation')} data-agent-action={assistant?'write':fieldLabel==='剪辑要求'?'edit':'generate'} data-reason={reason} disabled={disabled} onClick={submit}>

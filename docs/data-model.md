@@ -1,5 +1,13 @@
 # 数据模型
 
+MP-052。手动上传的视频沿用 canvas_nodes.data.file 存原件 ID，在同文件的 data.refs 条目中用 poster 指向 JPEG 文件。已有无封面卡片可按 fileHash 匹配成功且原件可用的候选，仅取封面，不复制候选、不迁移旧数据。
+
+MP-075、094。私人画布副本保留输入快照和上传文件引用，不继承任务、错误、历史绑定及上游连线。双块传输沿用原 _uploads、_parts 和 mp_transfer_parts，存储格式不变。仅在整组回执通过后计入进度。
+
+MP-094。智能体明确回报无产物的失败时，在同一快照更新原 gen_tasks 的 status=failed、error（model_overloaded 或 generation_failed）和 updated_at，清空 input 与 outputKey，移除同号 _agent。保留节点、历史文件与候选，无新增表。无明确回执的旧任务保留原状态。
+
+MP-094。私人 _agent 保存有序 parts 私有对象元数据与整件大小、摘要。补回记录 recovery 固定原件清单，取代已过期的授权。跨构建的过期空清单只供所有者再次确认同一摘要，不沿用旧时限。成功后清除收件记录，takes.stage 保留「原片补回 · 所有者确认」。不新增表。中断暂存的私有对象可能留存，不扫描或删除用户文件。
+
 私人对话的 messages.refs[].images 可选，记录该引用在当前消息中的图片序号，从 1 起，按文件编号去重。缩略图只用于当次推理，不写入消息或队列。不迁移旧消息，不重发历史图片。对话创建图片卡的自动文字连线用 reference.contextOnly 标记剧本来源。手动连线和旧连线维持原行为。
 
 私人安装沿用 messages.refs、reply、applied。upload 快照含文件 ID、名称、MIME、大小、摘要、摘录与截断标记，二进制留在文件存储。reply.plan 保存 kind、title、content、canvasId、projectId 及可选 aspect、seconds。applied.plan 指向应用后的节点。确认时节点、连线和标记一起提交。媒体任务沿用画布记录。旧回复没有 plan 时只展示历史。三表和备份格式不变。
@@ -32,7 +40,7 @@ MP-094 在私人快照内以 _agent 加任务号保存构建、票据摘要、�
 
 Hatch 安装页仅追加服务端构建标签和脱敏服务分类。awaitingSync 是空表的只读提示，不能作为账本阶段写入。syncReport 复读和校验既有 ledger，不新增表或迁移。
 
-Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.34 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
+Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.35 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
 
 新装 Hatch 的 mp_installation 另有 attempts、calibration（整数，初始 0）和 service_receipt（可空文本）。验收层以当前快照序号和未到期的活动状态为条件，只允许一次校准和一次回执落库。封存后只读。只保留虚构参数的摘要与计数，不落原参数、密钥或原始错误。旧安装不重放建表。
 
@@ -66,9 +74,9 @@ Hatch 小型存储使用 prototype/install/hatch/schema.sql。mp_owner_check 保
 
 试用只允许在全新私有副本的锁定账本第 2 笔后开启，要求正式业务为空、服务未派发。数据库时钟限制 3600 秒。每次业务读写在 SQL 内核对所属范围、自检时间、锁定账本原文、未到期且未封存，写入同时比对 trial_seq。永久封存只写 trial_sealed，试用数据不并入正式行。
 
-v1.0.34 只在全新空库执行三表结构。privateOnOpen 为新空间服务端构建配置，非持久化授权字段。仅在匹配的真实所有者、空安装表、空自检表和空分片表下返回。重开以持久化 private 状态及第二笔账本为准，不依赖浏览器缓存。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
+v1.0.35 只在全新空库执行三表结构。privateOnOpen 为新空间服务端构建配置，非持久化授权字段。仅在匹配的真实所有者、空安装表、空自检表和空分片表下返回。重开以持久化 private 状态及第二笔账本为准，不依赖浏览器缓存。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
 
-v1.0.34 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
+v1.0.35 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
 
 ## 项目归属图
 

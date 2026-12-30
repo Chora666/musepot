@@ -523,7 +523,7 @@ test('安装页核验分开记录操作人与平台证据，拒绝旧回执、�
   t.after(()=>rmSync(kit,{recursive:true,force:true}));
   const put=(name,value)=>writeFileSync(join(kit,name+'.json'),JSON.stringify(value));
   const {tag:build}=await buildHost(join(kit,'hatch'));
-  const scope={version:'1.0.34',build,target:'offline'};
+  const scope={version:'1.0.35',build,target:'offline'};
   const staged=join(kit,'stage'),mounted=join(kit,'host');
   stage(staged);
   writeFileSync(join(staged,'manifest.json'),JSON.stringify(sources(),null,2)+'\n');

@@ -593,11 +593,13 @@ export function MusePotPotSvg({
    ========================================================================= */
 export function MusePotProgress({
   stage,
+  count,
   skin,
   refUrl: sourceUrl,
   busy = false,
 }: {
   stage?: string;
+  count?: string;
   skin: MusePotSkin;
   refUrl?: string;
   busy?: boolean;
@@ -608,7 +610,9 @@ export function MusePotProgress({
   const refLumRef = useRef<Float32Array | null>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;
-  const stage2 = stage==='剪辑中'||stage==='审片中'||stage==='优化中';
+  const stage2 = stage==='剪辑中'||stage==='审片中'||stage==='优化中'||
+    stage==='原片回传中'||stage==='等待宿主确认'||stage==='正在核验原件'||stage==='正在保存候选'||
+    stage==='正在校验文件'||stage==='正在上传封面'||stage==='正在写回画布';
 
   // Sample real upstream reference image (if present) into 52x22 luminance map
   useEffect(() => {
@@ -693,7 +697,7 @@ export function MusePotProgress({
         </div>
       )}
       <div className="musepot-progress-meta musepot-mono">
-        <span>{t(stage||'生成中')}</span>
+        <span>{t(stage||'生成中')}</span>{count&&<span>{count}</span>}
       </div>
     </div>
   );

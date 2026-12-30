@@ -299,6 +299,7 @@ export function CanvasVideo({ id, poster, title, prompt, requested, videos, sele
           onLoadedMetadata={readDuration} onDurationChange={readDuration} onPlay={e => videos.playing(e.currentTarget)} />
         : <div className="v-clip">
           {(poster||clip?.state==='loading')&&<ClipPoster src={posterUrl} videoId={id} progress={clip?.state==='loading'?clip.progress:undefined}/>}
+          {inSpace()&&!poster&&!clip&&<span className="clip-status">{t('暂无封面，点击播放')}</span>}
           {!inSpace()&&selected&&!poster&&!clip&&<video muted playsInline disablePictureInPicture preload="metadata" aria-hidden="true"
             style={{position:'absolute',inset:0,pointerEvents:'none'}} src={fileUrl(id)}
             onLoadedMetadata={e=>{const el=e.currentTarget;if(Number.isFinite(el.duration))el.currentTime=Math.min(.5,el.duration/3);}}/>}

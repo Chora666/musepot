@@ -349,7 +349,7 @@ export function manualCandidate(body,shot,file,poster,previous){
     spec,status:'done',stage:'手动导回'};
 }
 
-async function request(db,{method,path,body={}}){
+async function request(db,{method,path,body={}},nodeInputs){
   check(typeof path==='string'&&/^\/api\/[a-zA-Z0-9_/-]+(?:\?[^#]*)?$/.test(path),400,'Invalid path');
   const [route,search]=path.split('?');
   const [, ,area,id,action,sub,...rest]=route.split('/');
@@ -457,6 +457,21 @@ async function request(db,{method,path,body={}}){
     const existing=(await db.list('assets',{kind:'reference'})).find(a=>a.files.includes(file.id));
     return existing??db.insert('assets',{kind:'reference',files:[file.id],
       title:typeof body.title==='string'&&body.title.trim()||file.name});
+  }
+  if(area==='canvas'&&action==='duplicate'){
+    const n=await db.live('canvas_nodes',id);
+    const board=await db.live('canvases',n.canvas_id);
+    if(board.project_id)await db.live('projects',board.project_id);
+    const {taskId,status,error,sourceTaskId,edit,...data}=n.data;
+    if(n.type!=='text'){
+      check(nodeInputs,501,'Input snapshot unavailable');
+      const {mode,refs}=await nodeInputs(db.tx,n);
+      data.mode=mode;
+      // Drop undefined optional media fields before comparing the JSON readback.
+      data.refs=JSON.parse(JSON.stringify(refs.map(({slot,sourceId,mention,...ref})=>ref)));
+    }
+    return change(db,'canvas_nodes',null,{canvas_id:n.canvas_id,type:n.type,x:n.x+30,y:n.y+30,
+      w:n.w,h:n.h,title:n.title+' 副本',data});
   }
   if(area==='canvas'&&action)return canvas(db,id,action,body);
   check(false,501,'Unsupported business route');
@@ -667,7 +682,7 @@ async function sendChat(run,ask,{body,expected},canvasMedia){
 
 // Host supplies the authenticated caller, locked gate and scoped transaction.
 // Throw inside the transaction so a failed multi-row write cannot commit.
-export function businessAction(scope,store,{maxBytes=200*1024*1024,chat,canvasMedia}={}){
+export function businessAction(scope,store,{maxBytes=200*1024*1024,chat,canvasMedia,nodeInputs}={}){
   return async (caller,q)=>{
     try{
       check(caller?.verified===true&&caller.permission==='business'&&
@@ -707,7 +722,7 @@ export function businessAction(scope,store,{maxBytes=200*1024*1024,chat,canvasMe
             return {status:200,revision,file:{id,size,mime,name,sha:sha256}};
           }
         }
-        const data=q.op==='request'?await request(db,q):await upload(db,q,maxBytes);
+        const data=q.op==='request'?await request(db,q,nodeInputs):await upload(db,q,maxBytes);
         if(write){
           await tx.put('_meta','revision',revision+1);
           check(await tx.get('_meta','revision')===revision+1,500,'Revision not persisted');

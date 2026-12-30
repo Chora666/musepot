@@ -1,6 +1,6 @@
 import {canvasMedia} from './client/src/musepot/shared/canvasInputs.ts';
 export {stageAgentFile,readReference} from './generation.mjs';
-import {generationRoutes} from './generation.mjs';
+import {generationRoutes,nodeInputs} from './generation.mjs';
 import {canvasSources} from './sources.ts';
 import {businessAction} from './business.mjs';
 import {conditionalStore,TABLES} from './records.mjs';
@@ -76,7 +76,7 @@ export async function dispatch(scope,port,payload,ledger,delivery){
       return tx.put(kind,id,item);
     }
   }))}:store;
-  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline,chat:port.chat,canvasMedia});
+  const act=businessAction(scope,storage,{maxBytes:split?32*1024*1024:inline,chat:port.chat,canvasMedia,nodeInputs});
   const business=caller(scope,'business');
   const maxGroup=port.expandBatch&&port.maxGroup===8?8:4;
   if(q.op==='get'&&q.count!==undefined&&port.expandPart){
@@ -102,6 +102,7 @@ export async function dispatch(scope,port,payload,ledger,delivery){
     }
   }
   const reply=await act(business,q);
+  if(split&&large&&port.maxGroup===8&&reply.status===200)reply.data.pair=true;
   if(reply.file&&port.expandPart){
     reply.file.group=4;
     if(port.expandBatch)reply.file.bulk=true;

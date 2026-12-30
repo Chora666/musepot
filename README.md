@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">Simplified Chinese</a>
-  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.34</a> · <a href="LICENSE">MIT</a>
+  &nbsp; / &nbsp; <a href="CHANGELOG.md">v1.0.35</a> · <a href="LICENSE">MIT</a>
 </p>
 
 # MusePot
@@ -73,6 +73,8 @@ Select a card or attach a JPEG, PNG or WebP and ask for an image or an eight-sec
 **Other deployments** may support additional agent actions depending on the host.
 
 Click the chat title to [switch conversations](screenshots/en/desktop/agent-history.png) or search titles and messages in the current conversation. Each conversation keeps its own draft. When the workspace supports summaries, Muse can pick up earlier decisions within the same project. You can still look up the original wording.
+
+The card animates while Muse works. It shows confirmed chunks as the file is saved. Duplicate a failed card to keep the inputs without starting another job. Select its status to check progress. If Muse reports a failed generation, the card shows the reason. If the result is unclear, check the original task before taking further action. If the task expires without a file, ask Muse for the original and choose **Recover existing output**. Do not generate it again.
 
 Ask Muse why a control is disabled on your current page, or ask it to arrange selected storyboard images and videos in order on a new canvas. Use **Show me** to locate a control. Review the [changes](screenshots/en/desktop/workspace-agent.png) before applying them. You can undo the batch from the same card. Rendering requires separate confirmation. Available actions depend on the Muse workspace.
 
@@ -149,6 +151,8 @@ If downloads are blocked, use the matching [full ZIP or all numbered parts](docs
 ### Generate and recover a take
 
 Connect text and images to an image or video node. Review the inputs before confirming. Where supported, choose **Delegate to Muse** to bring the result back to that node. The agent may access account context and consume credits. [Manual handoff](#make-a-shot-with-muse-chat) is also available. The separately billed [Video 2 server adapter](docs/generation-api.md) is off by default.
+
+If a video upload loses its connection, keep the private canvas open. MusePot waits up to five minutes and sends only missing parts once it confirms the same project revision. After a reload, check the card before selecting the same file again. Videos your browser can decode get a saved poster.
 
 Compatible MP4s can start playing while they load. Leave the preview open during an outage so it can check the project revision, fetch missing parts and resume. Slow networks may still cause stalls. **Retry media** and **Reload** read existing files. Check the original task and any drafts before resubmitting a save or generation. [File limits and recovery](docs/space-install.md#手动导回的文件限制)
 

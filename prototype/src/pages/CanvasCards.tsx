@@ -1,5 +1,6 @@
 import { Picture } from '../Media';
-import { inSpace } from '../transport';
+import { inSpace, type UploadProgress } from '../transport';
+import { readVideoCover } from '../ManualTake';
 import { t, tParts, displayPrompt, storedPrompt } from '../i18n';
 import { MusePotProgress, type MusePotSkin } from '../MusePot';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { trackInput, fileUrl, invalidate, q, run, uploadFile, useQuery } from '.
 import { AutoText, Icon, MoreButton, Select, timeAgo, type MenuItem } from '../ui';
 import { CardDownload, ClipPlayer } from '../CanvasVideo';
 import { useLocal } from '../ui';
-import { Dialog, useTakes } from '../Takes';
+import { Dialog, generationFailure, useTakes, useReturnState } from '../Takes';
 import { aspects, generationAspect, type Spec } from '../../shared/studio';
 import { isMediaCard, canvasInputs, remapMentions, type Media, type MediaIndex } from '../../shared/canvasInputs';
 import { ReferenceRail, useInputOrder, UploadReference, ReferencePicker, ShotImport, moveInput } from '../CanvasInputs';
@@ -105,13 +106,18 @@ export function TextBody({n}:{n:CanvasNode}) {
   return <div className="nb text-body">{v.data.text || <Icon name="text" size={28}/>}</div>;
 }
 
-export function uploadedData(id:string,file:File,type:'image'|'video'):CanvasNode['data'] {
+export async function uploadedData(file:File,type:'image'|'video',progress?:UploadProgress):Promise<CanvasNode['data']> {
+  const {id}=await uploadFile(file,file.name,progress);
+  // A codec this browser cannot decode should not prevent keeping the original.
+  const preview=type==='video'?await readVideoCover(file).catch(()=>undefined):undefined;
+  const poster=type==='image'?id:preview?(await uploadFile(preview.frame,'poster.jpg')).id:undefined;
   return {file:id,mime:file.type,refs:[{name:file.name,file:id,media:type,
-    use:type==='video'?'视频参考':'图片参考',poster:type==='image'?id:undefined}]};
+    use:type==='video'?'视频参考':'图片参考',poster}]};
 }
 
 function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;onUploaded?:()=>void}){
   const [v,set]=useDraft('canvas_nodes',node);
+  const [progress,setProgress]=useState('');
   const current=useRef(v);
   current.current=v;
   const [busy,setBusy]=useState(false);
@@ -122,22 +128,23 @@ function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;on
     if(!file.type.startsWith(type+'/'))return toast(t('请选取{type}文件', { type: t(NODE_TYPES[type].label) }),'err');
     setBusy(true);
     try{
-      const saved=await run(uploadFile(file,file.name));
-      if(!saved)return;
+      const data=await run(uploadedData(file,type,(count,total)=>
+        setProgress(count===total?t('正在校验文件'):t('已确认分片 {count}/{total}',{count,total}))));
+      if(!data)return;
       const latest=current.current;
       if(cardType(latest)!==type||latest.data.file)return toast('节点已变化，请重新上传','err');
-      const data=uploadedData(saved.id,file,type);
       const refs=[...(latest.data.refs??[]),...data.refs!];
       set({data:{...latest.data,...data,refs}});
       await flushAll();
       onUploaded?.();
-    }finally{setBusy(false);}
+    }finally{setBusy(false);setProgress('');}
   }
   return <div className="card-upload">
     <Icon name={type} size={26}/>
     <button disabled={busy} onPointerDown={e=>e.stopPropagation()} onClick={()=>{select();input.current?.click();}}>
       {busy?<span className="spinner" aria-hidden="true"/>:<Icon name="share" size={17}/>}{label}
     </button>
+    {busy&&progress&&<span role="status">{progress}</span>}
     <input ref={input} hidden type="file" accept={type+'/*'} onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';
       if(file)trackInput(upload(file));
@@ -145,13 +152,18 @@ function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;on
   </div>;
 }
 
-export function GenerationFrame({node,media,stage,running,failed,edit,retry,watch,onPlay,skin,refUrl,busy,revealed,onUploaded}:{
+export function GenerationFrame({node,jobId,media,stage,running,failed,edit,retry,watch,onPlay,skin,refUrl,busy,revealed,onUploaded}:{
   node:CanvasNode;
   onPlay:(element:HTMLVideoElement)=>void;
-  media?:Media;stage?:string;running:boolean;failed:boolean;edit:()=>void;retry:()=>void;watch:()=>void;
+  jobId?:string;media?:Media;stage?:string;running:boolean;failed:boolean;edit:()=>void;retry:()=>void;watch:()=>void;
   skin:MusePotSkin;refUrl?:string;busy?:boolean;revealed?:boolean;onUploaded?:()=>void;
 }){
   const [playing,play]=useState(false);
+  const notice=useReturnState(jobId);
+  if(notice&&!notice.failed&&notice.label!=='已写回画布'){
+    running=true;
+    stage=notice.label;
+  }
   const video=media?.type==='video';
   // Keep the same poster subscription before and during explicit playback.
   const poster=video&&media.poster?fileUrl(media.poster):undefined;
@@ -169,8 +181,9 @@ export function GenerationFrame({node,media,stage,running,failed,edit,retry,watc
       <ClipPlayer src={playing&&!running?fileUrl(media.file):undefined} videoId={media.file} poster={poster} autoPlay onPlay={e=>onPlay(e.currentTarget)}
         onEnded={()=>play(false)} onError={()=>{play(false);toast('视频读取失败','err');}}/>:
       <Picture className="generation-image" draggable={false} src={fileUrl(media.file)} alt=""/>)}
-    {running?<MusePotProgress stage={stage} skin={skin} refUrl={refUrl} busy={busy}/>:<>
-      {failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
+    {running?<MusePotProgress stage={stage} count={notice?.count} skin={skin} refUrl={refUrl} busy={busy}/>:<>
+      {notice?.failed&&!media?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={edit}>
+        {t(notice.label)}</button>:failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
         <Icon name="refresh" size={16}/>{t('生成失败 · 重试')}</button>
       :!media?<CardUpload node={node} select={edit} onUploaded={onUploaded}/>
       :video&&!playing&&<button ref={playEl} className="generation-play" data-video-toggle="" data-host-wake="" aria-label={t('播放视频')}
@@ -262,9 +275,11 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
   const isVideo = GEN_MODES.find((m) => m[0] === mode)?.[2] === 'video';
   const needsVideo=hasVideo&&!isVideo;
   const lastTask = [...(tasks ?? [])].sort((a, b) => b.created_at - a.created_at)[0];
+  const notice=useReturnState(lastTask?.id);
+  const failure=lastTask?.status==='failed'&&inSpace()?generationFailure(lastTask.error,isVideo):undefined;
   const pendingResult = inSpace() && lastTask?.status==='running' && ['image','referenceImage','video'].includes(lastTask.provider);
 
-  return <NodeComposer field={field} value={displayPrompt(d.prompt??'',refs)} change={prompt=>setD({prompt:storedPrompt(prompt,refs)})}
+  return <NodeComposer failure={!active&&failure?.detail?t(failure.detail):undefined} field={field} value={displayPrompt(d.prompt??'',refs)} change={prompt=>setD({prompt:storedPrompt(prompt,refs)})}
     placeholder={t(isVideo?'描述视频…':'描述图片…')} close={onClose}
     heading={<>
         {!whitebox&&!rename?<div className="output-types" role="group" aria-label={t('生成类型')}>
@@ -318,14 +333,14 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
         </>}
     reason={unavailable?'service_unavailable':uploading?'uploading':creating||active||n.data.status==='running'?'running':''}
     disabled={creating || (!!base&&uploading) || !!active || unavailable || n.data.status === 'running'} submit={submit}
-    label={t(pendingResult?'核对生成结果':active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
+    label={t(pendingResult?notice?.label??'核对生成结果':active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
           {pendingSource(v,source)&&<SourceReview node={v} source={source}/>}
           {!pendingSource(v,source)&&n.origin_key&&!n.origin_key.includes(':img:')&&<details className="source-options"><summary>{t('源稿')}</summary><SourceReview node={v} source={source}/></details>}
         {failed && !active && <button className="btn line" disabled={unavailable} onClick={()=>onRun(undefined,failed)}>{t('生成失败 · 按原参数重试')}</button>}
-        {!failed && !active && lastTask && <div className="stack" style={{ gap: 6 }}>
-          <div className="muted">{t('最近任务：')}{t(pendingResult?'结果待核对':({ queued: '排队', running: '运行中', succeeded: '成功', failed: '失败' })[lastTask.status])} · {t('第 {n} 次', { n: lastTask.attempts })} · {timeAgo(lastTask.updated_at)}</div>
+        {!failed && !failure && !active && lastTask && <div className="stack" style={{ gap: 6 }}>
+          <div className="muted">{t('最近任务：')}{t(pendingResult?notice?.label??'结果待核对':({ queued: '排队', running: '运行中', succeeded: '成功', failed: '失败' })[lastTask.status])} {pendingResult&&notice?.count} · {t('第 {n} 次', { n: lastTask.attempts })} · {timeAgo(lastTask.updated_at)}</div>
           {lastTask.status === 'succeeded' && lastTask.result_node_ids.some(id => byId.has(id)) && <button className="btn line" onClick={() => onResult(lastTask.result_node_ids.filter(id => byId.has(id)))}>{t('查看结果')}</button>}
-          {lastTask.status === 'failed' && <><div style={{ color: 'var(--danger)', fontSize: 14 }}>{t(lastTask.error ?? '')}</div><button className="btn line" disabled={generationUnavailable(lastTask.mode, genStatus)} onClick={() => onRun(lastTask)}><Icon name="refresh" size={16} />{t('按原参数重试')}</button></>}
+          {lastTask.status === 'failed' && <><div style={{ color: 'var(--danger)', fontSize: 14 }}>{t(lastTask.error??'')}</div><button className="btn line" disabled={generationUnavailable(lastTask.mode, genStatus)} onClick={() => onRun(lastTask)}><Icon name="refresh" size={16} />{t('按原参数重试')}</button></>}
         </div>}
   </NodeComposer>;
 }

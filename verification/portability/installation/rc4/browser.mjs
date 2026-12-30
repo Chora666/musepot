@@ -57,9 +57,15 @@ for(const engine of [chromium,webkit]){
   let blocked='',blockedCalls=0;
   const reads=[];
   let storedKey,agentMessage,agentBlob,checks=0;
+  const ownerReturn=!!process.env.MP_OWNER_RETURN;
+  const stagedParts=new Map();
   const referenceImage=!!process.env.MP_AGENT_IMAGE;
   const sample=process.env.MP_AGENT_IMAGE||process.env.MP_AGENT_VIDEO;
   const sampleResult=sample&&readFileSync(sample);
+  const cardVideo=process.env.MP_CARD_VIDEO;
+  const manualBytes=cardVideo&&readFileSync(cardVideo);
+  const dropAt=manualBytes?.length>26*131072?26:2;
+  const manual={id:'',indices:[],commit:0,reads:0,probes:0};
   const agentTest=!!process.env.MP_AGENT_TEST;
   const recoverStaged=!!process.env.MP_AGENT_RECOVER;
   const resume=process.env.MP_RESUME_TEST==='1';
@@ -70,6 +76,21 @@ for(const engine of [chromium,webkit]){
   let loseDraft=false,draftCalls=0;
   const transfer={begin:0,parts:[],commit:0,render:0,attach:0};
   let ready=false,polls=0,stagedStatus;
+  const sha=b=>createHash('sha256').update(b).digest('hex');
+  const chunks=sampleResult&&Array.from({length:Math.ceil(sampleResult.length/4194304)},(_,i)=>sampleResult.subarray(i*4194304,(i+1)*4194304));
+  async function deliver(params){
+    for(const [index,bytes] of chunks.entries()){
+      const action=index===chunks.length-1?'returnmedia':'returnpart';
+      const data={...params,base64:bytes.toString('base64')};
+      if(chunks.length>1||ownerReturn)Object.assign(data,{index,size:sampleResult.length,sha:sha(sampleResult)});
+      assert(JSON.stringify(data).length<12582912);
+      const response=await f.act(action,data,ownerReturn?{source:'local',userId:'owner',authenticated:true,
+        isOwner:true,ownerUserId:'owner',spaceSlug:'offline',delegate:'agent'}:null);
+      stagedStatus=JSON.parse(response.result).status;
+      assert.equal(stagedStatus,201);
+    }
+    console.log({stagedBytes:sampleResult.length,segments:chunks.length,ownerReturn});
+  }
   const agent={async spawnTask(message){
     agentMessage=message;
     const ref=JSON.parse(message.split('\n').at(-1)).references[0];
@@ -85,18 +106,16 @@ for(const engine of [chromium,webkit]){
     agentReads++;
     return {ok:true,taskId:'offline-test'};
   },async status(taskId){
-    if(!sampleResult)return {taskId,status:'running'};
+    if(!sampleResult||ownerReturn)return {taskId,status:'running'};
     if(!agentBlob){
       if(stagedStatus!==undefined)throw Error('Do not redeliver the file');
       const params=JSON.parse(agentMessage.split('\n').at(-3)).args;
       const ref=JSON.parse(agentMessage.split('\n').at(-1)).references[0];
       const data={...params,base64:sampleResult.toString('base64')};
       assert.equal(JSON.parse((await f.act('returnmedia',{...data,sourceSha:'bad'},null)).result).status,403);
-      const response=await f.act('returnmedia',{...data,sourceSha:ref.sha256},null);
-      stagedStatus=JSON.parse(response.result).status;
-      if(resume)console.log({stagedBytes:sampleResult.length,stagedStatus});
+      await deliver({...params,sourceSha:ref.sha256});
       assert.equal(JSON.parse((await f.act('readreference',ref.read.args,null)).result).status,403);
-      assert.equal(JSON.parse(response.result).status,201);
+
     }
     if(resume){
       polls++;
@@ -111,8 +130,9 @@ for(const engine of [chromium,webkit]){
   }};
   const f=fixture(join(out,engine.name()+'.sqlite'),native?{
     ...(agentTest?{agent}:{}),
-    blobs:{...(agentTest?{put:async(key,bytes,options)=>{agentBlob={key,sizeBytes:bytes.length,contentType:options.contentType,visibility:'private'};}}:{}),getUrl:async key=>'./blobs/'+key,
-      head:async key=>agentBlob?.key===key?agentBlob:key===storedKey?{key,sizeBytes:original.length,contentType:mime,visibility:'private'}:null},
+    blobs:{...(agentTest?{put:async(key,bytes,options)=>{agentBlob={key,sizeBytes:bytes.length,contentType:options.contentType,visibility:'private'};
+      stagedParts.set(key,{meta:agentBlob,bytes:Buffer.from(bytes)});}}:{}),getUrl:async key=>'./blobs/'+key,
+      head:async key=>stagedParts.has(key)?stagedParts.get(key).meta:key===storedKey?{key,sizeBytes:original.length,contentType:mime,visibility:'private'}:null},
     tool:{generate_media:async (prompt,{key})=>{
       generated++;
       assert.match(prompt,/雨后/);
@@ -144,8 +164,9 @@ for(const engine of [chromium,webkit]){
     await browserContext.route('**/*',route=>{
       // WebKit also routes the local object URLs used by the video player.
       if(route.request().url().startsWith('blob:https://127.0.0.1:5188/'))return route.continue();
-      if(agentBlob&&route.request().url()==='https://127.0.0.1:5188/blobs/'+agentBlob.key)
-        return route.fulfill({contentType:agentBlob.contentType,body:sampleResult});
+      for(const [key,part] of stagedParts)
+        if(route.request().url()==='https://127.0.0.1:5188/blobs/'+key)
+          return route.fulfill({contentType:part.meta.contentType,body:part.bytes});
       if(native&&storedKey&&route.request().url()==='https://127.0.0.1:5188/blobs/'+storedKey)
         return ++blobReads<=2?route.abort():route.fulfill({contentType:'application/octet-stream',body:original});
       if(route.request().url()!=='https://127.0.0.1:5188/')return route.abort();
@@ -233,12 +254,33 @@ for(const engine of [chromium,webkit]){
           throw Error('Draft response unavailable');
         }
         // Break the first status probe only between the lost put and its resume.
-        if(transfer.begin===1&&transfer.parts.length===1&&q.path==='/api/status'&&q.method==='GET'){
+        if(transfer.begin===1&&transfer.parts.length===2&&q.path==='/api/status'&&q.method==='GET'){
           if(++probes===1)throw Error('Host link still offline');
         }
       }
       if(resume&&q?.path==='/api/takes/render'&&q.body?.confirm==='delegate-once')transfer.render++;
       const response=await f.act('musepot',args);
+      if(cardVideo&&q&&(!manual.commit||q.op==='get')){
+        if(dropAt>2&&manual.indices.length===dropAt&&q.path==='/api/status'&&++manual.probes<=3)
+          throw Error('Manual upload still offline');
+        if(q.op==='begin'&&q.mime==='video/mp4'){
+          const {id,received}=JSON.parse(response.result).data;
+          if(manual.id){assert.equal(id,manual.id);assert.deepEqual(received,manual.indices);}
+          manual.id=id;
+        }
+        if(manual.id&&q.id===manual.id){
+          if(q.op==='commit')manual.commit++;
+          if(q.op==='get')manual.reads++;
+          if(q.op==='put'){
+            manual.indices.push(q.index);
+            if(q.next)manual.indices.push(q.next.index);
+            if(manual.indices.length===dropAt){
+              if(dropAt===2)await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+              throw Error('Manual upload disconnected after stored pair');
+            }
+          }
+        }
+      }
       if(stall&&previewFile&&q?.path&&[('/api/files/'+previewFile),'/api/status'].includes(q.path)){
         const {status,revision,file}=JSON.parse(response.result);
         console.log({metadata,status,revision,bytes:file?.size,privateWrites});
@@ -253,13 +295,15 @@ for(const engine of [chromium,webkit]){
           transfer.begin++;
           const {id,received}=JSON.parse(response.result).data;
           if(transfer.begin===1)transfer.id=id;
-          else {assert.equal(id,transfer.id);assert.deepEqual(received,[0]);}
+          else {assert.equal(id,transfer.id);assert.deepEqual(received,[0,1]);}
         }
         if(transfer.id&&q.id===transfer.id){
           if(q.op==='commit')transfer.commit++;
           if(q.op==='put'){
             transfer.parts.push(q.index);
-            if(transfer.parts.length===1){
+            if(q.next)transfer.parts.push(q.next.index);
+            if(transfer.parts.length===2){
+              assert(q.next);
               // Storage succeeded but the browser never saw the first acknowledgement.
               assert.equal(JSON.parse(response.result).status,200);
               throw Error('Lost first chunk receipt');
@@ -551,10 +595,10 @@ for(const engine of [chromium,webkit]){
           }
           await reopenBoard();
           await page.locator('.nh').first().click();
-          await page.getByText(/最近任务：结果待核对/).waitFor();
+          await page.getByText(/最近任务：需核对原任务/).waitFor();
           for(let i=0;i<100&&!blobReads;i++)await page.waitForTimeout(25);
           assert.equal(blobReads,1);
-          await button('核对生成结果').click();
+          await button('需核对原任务').click();
           await page.locator('.v-dialog footer button.btn.primary').waitFor();
           assert.equal(await button('确认生成').count(),0);
           await button('核对状态').click();
@@ -624,7 +668,118 @@ for(const engine of [chromium,webkit]){
             assert(!ref.base64);
             assert.equal(agentReads,1);
             assert.equal(ref.bytes,original.length);
-            await page.getByText(/最近任务：结果待核对/).first().waitFor();
+            await page.getByText(/最近任务：/).first().waitFor();
+            if(process.env.MP_AGENT_BUSY){
+              const card=page.getByRole('group',{name:'视频 1',exact:true});
+              const motion=card.locator('.musepot-progress');
+              await button('智能体执行中').waitFor();
+              assert.equal(await motion.count(),1,'委托执行期间卡内应显示动画');
+              await motion.locator('.musepot-stage1 svg').waitFor();
+              await page.locator('.toasts .toast').first().waitFor({state:'hidden'});
+              assert.equal(await page.locator('.musepot-progress').count(),1);
+              const capture=async name=>{
+                for(const width of [1280,375]){
+                  await page.setViewportSize({width,height:width===375?812:800});
+                  if(name==='agent-busy')assert(await alert.evaluate(el=>{
+                    const r=el.getBoundingClientRect();
+                    const panel=el.closest('.node-composer').getBoundingClientRect();
+                    return r.top>=Math.max(panel.top,0)&&r.bottom<=Math.min(panel.bottom,innerHeight)&&!el.closest('.gen-fields');
+                  }),'错误需在提示词滚动区外完整可见');
+                  await page.screenshot({path:join(out,name+'-'+width+'.png')});
+                }
+                await page.setViewportSize({width:1280,height:800});
+              };
+              await capture('agent-running');
+              const args=JSON.parse(agentMessage.split('\n').at(-3)).args;
+              const response=await f.act('returnmedia',{...args,base64:'',sourceSha:ref.sha256,failure:'model_overloaded'},null);
+              assert.equal(JSON.parse(response.result).status,201);
+              await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+              await card.getByText('视频生成服务繁忙').waitFor({timeout:10000});
+              assert.equal(await motion.count(),0);
+              const alert=page.getByText('Muse 视频生成服务繁忙，本次生成失败。',{exact:true});
+              await alert.waitFor();
+              await capture('agent-busy');
+              await reopenBoard();
+              await page.getByText('视频生成服务繁忙',{exact:true}).waitFor();
+              assert.equal(agentReads,1);
+              assert.equal(JSON.parse(row().body).filter(r=>r.kind==='takes').length,1);
+              assert.equal(stagedParts.size,0);
+              await card.click();
+              await page.locator('.node-composer').getByRole('button',{name:'更多',exact:true}).click();
+              await page.getByText('复制节点',{exact:true}).click();
+              const copy=page.getByRole('group',{name:'视频 1 副本',exact:true});
+              await copy.waitFor();
+              assert.equal(await copy.locator('.musepot-progress,.generation-retry').count(),0);
+              assert.equal(agentReads,1);
+              await reopenBoard();
+              await copy.waitFor();
+              assert.equal(agentReads,1);
+              console.log({busy:true,agentReads,reopened:true,duplicate:true});
+              if(cardVideo){
+                const bytes=manualBytes;
+                assert(bytes.length>262144);
+                await copy.locator('.card-upload input').setInputFiles(cardVideo);
+                await page.getByText('连接已中断，请保留当前页面。').waitFor({timeout:30000});
+                assert.equal(manual.indices.length,dropAt);
+                await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+                const poster=copy.locator('.clip-poster img');
+                await poster.waitFor({timeout:90000});
+                await reopenBoard();
+                await poster.waitFor();
+                assert(await poster.evaluate(el=>el.naturalWidth>0));
+                const rows=JSON.parse(row().body);
+                const clip=rows.find(r=>r.kind==='canvas_nodes'&&r.value.data.file===manual.id).value.data;
+                const frame=clip.refs.find(r=>r.file===manual.id).poster;
+                assert.equal(rows.find(r=>r.kind==='files'&&r.id===frame).value.mime,'image/jpeg');
+                assert.equal(rows.find(r=>r.kind==='files'&&r.id===manual.id).value.sha256,sha(bytes));
+                assert.deepEqual(manual.indices,Array.from({length:Math.ceil(bytes.length/131072)},(_,i)=>i));
+                assert.equal(manual.commit,1);
+                assert.equal(manual.reads,0);
+                assert.equal(agentReads,1);
+                await capture('manual-cover');
+                console.log({manualCover:true,reopened:true,dropAt,probes:manual.probes,parts:manual.indices.length,commit:manual.commit,reads:manual.reads});
+                const download=page.waitForEvent('download',{timeout:60000});
+                await copy.locator('a.card-download').click();
+                assert(readFileSync(await (await download).path()).equals(bytes));
+                console.log({download:bytes.length});
+                if(dropAt===2){
+                  const batch=page.locator('input[multiple][accept="image/*,video/*"]');
+                  await batch.setInputFiles([{name:'batch.mp4',mimeType:'video/mp4',buffer:bytes},
+                    {name:'still.jpg',mimeType:'image/jpeg',buffer:original}]);
+                  const item=page.getByRole('group',{name:'batch',exact:true});
+                  await item.locator('.clip-poster img').waitFor();
+                  await page.getByRole('group',{name:'still',exact:true}).waitFor();
+                  await reopenBoard();
+                  await item.locator('.clip-poster img').waitFor();
+                  assert.equal(agentReads,1);
+                  console.log({batchCover:true});
+                }
+              }
+            }
+            if(ownerReturn){
+              const data=JSON.parse(row().body);
+              const slot=data.find(r=>r.kind==='_agent');
+              slot.value.expires=Date.now()-1;
+              f.db.prepare('UPDATE mp_installation SET seq=seq+1,body=?').run(JSON.stringify(data));
+              await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+              await page.locator('.run-generation').filter({hasText:'结果待核对'}).click();
+              for(const width of [1280,375]){
+                await page.setViewportSize({width,height:width===375?812:800});
+                await page.locator('.return-state').getByText(/生成结果和原因未确认/).waitFor();
+                assert(await page.locator('.return-state').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));
+                await page.screenshot({path:join(out,'return-'+width+'.png')});
+              }
+              await page.setViewportSize({width:1280,height:800});
+              await page.getByText('补回已有原件',{exact:true}).click();
+              await page.getByLabel('原件清单').fill([sampleResult.length,sha(sampleResult),...chunks.map(sha)].join(' '));
+              await button('确认接收原件').click();
+              await page.getByText('任务编号 '+slot.id).waitFor();
+              const stage=page.getByRole('group',{name:'视频 1',exact:true}).locator('.musepot-progress');
+              await stage.getByText('原片回传中').waitFor();
+              assert.equal(await stage.locator('.musepot-stage2 canvas').count(),1,'回传时应切换到点阵显影');
+              await deliver({job:slot.id,ticket:'owner-file'});
+              await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+            }
             if(sampleResult){
               if(resume){
                 // Exercise each wake before the normal eight-second poll, with no check click.
@@ -641,6 +796,17 @@ for(const engine of [chromium,webkit]){
                 let before=polls;
                 await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
                 await nextPoll(before);
+                if(chunks.length>1){
+                  const stage=page.locator('.musepot-progress.stage-2');
+                  await stage.locator('canvas').waitFor({timeout:4000});
+                  await page.locator('.toasts .toast').first().waitFor({state:'hidden'});
+                  for(const width of [1280,375]){
+                    await page.setViewportSize({width,height:width===375?812:800});
+                    await page.waitForFunction(()=>document.querySelector('.musepot-dev-canvas')?.width>0);
+                    await page.screenshot({path:join(out,'agent-returning-'+width+'.png')});
+                  }
+                  await page.setViewportSize({width:1280,height:800});
+                }
                 before=polls;
                 ready=true;
                 await page.evaluate(()=>{
@@ -651,13 +817,24 @@ for(const engine of [chromium,webkit]){
               }
               if(recoverStaged){
                 assert.equal(JSON.parse(row().body).filter(r=>r.kind==='takes').length,1);
-                await button('核对生成结果').click();
+                await button('需核对原任务').click();
                 await button('核对状态').click();
                 await button('核对并导回暂存文件').waitFor();
                 assert.equal(JSON.parse(row().body).filter(r=>r.kind==='takes').length,1);
                 await button('核对并导回暂存文件').click();
               }
-              for(let i=0;i<42&&JSON.parse(row().body).filter(r=>r.kind==='takes').length===1;i++)
+              if(resume&&chunks.length>1){
+                const progress=page.locator('.musepot-progress-meta');
+                const count=Math.ceil(sampleResult.length/131072);
+                await progress.filter({hasText:new RegExp('正在保存候选[1-9]\\d* / '+count)}).waitFor({timeout:25000});
+                for(const width of [1280,375]){
+                  await page.setViewportSize({width,height:width===375?812:800});
+                  assert(await progress.evaluate(el=>el.scrollWidth<=el.clientWidth));
+                  await page.screenshot({path:join(out,'agent-saving-'+width+'.png')});
+                }
+                await page.setViewportSize({width:1280,height:800});
+              }
+              for(let i=0;i<150&&JSON.parse(row().body).filter(r=>r.kind==='takes').length===1;i++)
                 await new Promise(resolve=>setTimeout(resolve,500));
               const finished=JSON.parse(row().body);
               assert.equal(finished.filter(r=>r.kind==='takes').length,2);
@@ -667,7 +844,7 @@ for(const engine of [chromium,webkit]){
               assert.equal(agentReads,1);
               console.log({originalVerified:original.length,agentReads,attempts:returned.attempts,checks,recoverStaged});
               const take=finished.find(r=>r.kind==='takes'&&r.value.node_id===returned.node_id).value;
-              assert.equal(take.stage,recoverStaged?'暂存导回 · 平台未确认':'空间生成导回');
+              assert.equal(take.stage,ownerReturn?'原片补回 · 所有者确认':recoverStaged?'暂存导回 · 平台未确认':'空间生成导回');
               assert.equal(finished.find(r=>r.kind==='files'&&r.id===take.file).value.sha256,createHash('sha256').update(sampleResult).digest('hex'));
               assert(!finished.some(r=>r.kind==='_agent'));
               if(resume){

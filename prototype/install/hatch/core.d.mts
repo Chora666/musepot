@@ -5,15 +5,15 @@ export function ownerLedger(scope:Scope,checkedAt:number,startedAt:number,confir
 }>;
 type Render=(job:{requestId:string;project:string|null;prompt:string;ratio:string;seconds?:number;outputKey?:string;
   references:{file:string;use:string;media:string}[]})=>Promise<{blobKey:string;bytes:number;contentType:string;sha256?:string}>;
-export type PrivateMedia={image?:Render;referenceImage?:Render;video?:Render;url?:(key:string)=>string|Promise<string>;
+export type PrivateMedia={previous?:string[];image?:Render;referenceImage?:Render;video?:Render;url?:(key:string)=>string|Promise<string>;
   head?:(key:string)=>Promise<unknown>;
   delegate?:(message:string,key:string)=>Promise<{ok:boolean;taskId?:string}>;
   status?:(id:string)=>Promise<{taskId:string;status:string;returnContractStatus?:string;completedAction?:string}>;
 };
 export function readReference(body:string,build:string,args:{job:string;ticket:string;order:number;index?:number},
   expand:(part:Record<string,unknown>)=>Promise<void>):Promise<unknown>;
-export function stageAgentFile(body:string,build:string,args:{job:string;ticket:string;base64:string;sourceSha?:string}):
-  Promise<{body:string;key:string;bytes:Uint8Array;mime:string;expires:number;retry?:string}>;
+export function stageAgentFile(body:string,build:string,args:{job:string;ticket:string;base64:string;sourceSha?:string;index?:number;size?:number;sha?:string;failure?:string},partial?:boolean):
+  Promise<{body:string;expires:number;failure:true}|{body:string;key:string;bytes:Uint8Array;mime:string;expires:number;retry?:string}>;
 type Port={
   media?:PrivateMedia;
   chat?:(prompt:string,system:string,images?:{dataBase64:string,mimeType:"image/jpeg",caption:string}[])=>Promise<unknown>;
