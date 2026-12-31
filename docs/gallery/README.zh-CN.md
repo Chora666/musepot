@@ -1,6 +1,6 @@
 # MusePot · 寄给冬天的春天
 
-[← 中文首页](../../README.zh-CN.md) · [English](README.md) · **简体中文** · <a href="../../CHANGELOG.md">v1.0.35</a>
+[← 中文首页](../../README.zh-CN.md) · [English](README.md) · **简体中文** · <a href="../../CHANGELOG.md">v1.0.36</a>
 
 一只朱红纸燕衔着金种子飞过雪城。它要把春天送到钟楼旁那棵光秃秃的树上。
 

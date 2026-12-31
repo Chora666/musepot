@@ -1,8 +1,12 @@
 # MusePot 后台验证 · 从这里开始
 
+MP-040、095。`node verification/portability/installation/rc4/library.mjs <hatch> <空输出目录> --product --one-click <短片.mp4>` 模拟慢网上传、保存与读取重叠、冷开加载、短暂及较长断线、他处写入、丢失保存回执和同字段冲突。准备方式与 browser.mjs 相同，短片选大于 1 MiB 的 H.264 MP4。截图与测试库仅私存。
+
+MP-097。下述 rc4/browser.mjs 流程加 MP_FILE_STORE=1 时，替身文件库支持列举和删除，视频走新存法。配合 MP_AGENT_FAILURE=return_failed 和 MP_CARD_VIDEO 时，核对手动上传、断线续传、重开、下载及永久删除后分片清零。配合 MP_AGENT_TEST=1、MP_AGENT_RACE=1 和 MP_AGENT_VIDEO，核对原位登记、重开播放、回收站用量、取消与确认永久删除、参考图保留，并输出索引字节数和双宽度截图。不设时文件库缺少这两项，继续验证分片表路径。替身不证明真实宿主的配额、删除或保存期限。
+
 MP-040、052、095。下述 MP_AGENT_BUSY 测试可另设 MP_CARD_VIDEO 指向超过 256 KiB 的本地合成 MP4。首对分片落库后模拟断线，超过 26 片时改在第 26 片后连续三次探测失败。再发 online 事件，校验原件摘要、分片序号、提交次数、重开封面及下载字节。仅 Chromium 验证画布。
 
-MP-094 本地隔离复测。在下述浏览器核验中设置 MP_CANVAS_TEST=1、MP_AGENT_TEST=1 和 MP_AGENT_BUSY=1，不指定媒体样本。再关闭 MP_AGENT_BUSY，改用 MP_AGENT_VIDEO 指定大于 4 MiB 的本地视频，设置 MP_RESUME_TEST=1 和 MP_AGENT_RACE=1。检查卡片两段动画、服务繁忙回执、错误可见性及重开，不能据此认定真实智能体已回报失败。
+MP-094 本地隔离复测。在下述浏览器核验中设置 MP_CANVAS_TEST=1、MP_AGENT_TEST=1 和 MP_AGENT_BUSY=1，不指定媒体样本。关闭 MP_AGENT_BUSY，分别以 MP_AGENT_FAILURE=quota_exceeded、generation_timeout、return_failed、oversize 验证余额提示、生成超时、回传失败、超限提示及重开，使用独立输出目录。再关闭 MP_AGENT_FAILURE，改用 MP_AGENT_VIDEO 指定大于 4 MiB 的本地视频，设置 MP_RESUME_TEST=1 和 MP_AGENT_RACE=1。检查卡片两段动画、服务繁忙回执、错误可见性及重开，不能据此认定真实智能体已回报失败。
 
 收到独立后台包时直接从[第 1 步](#1-新-muse-的离线检查)开始。以下开发回归需要完整开发仓库及本地依赖。安装 ZIP 和后台包不含 verification/portability，无需补装或部署测试工具。
 
@@ -109,7 +113,7 @@ node verification/scripts/verify.mjs --check ../run/plan.json ../run/observed.js
 
 维护者可在同版完整仓库运行 `npm run verify:reference` 和 `node --test tests/backend.test.mjs`。本地 SQLite、原型与合成回执只验证参考逻辑和传输，environment 为 reference 的报告不能用于空间交付。
 
-### v1.0.35 候选联验
+### v1.0.36 候选联验
 
 第 0 轮仅在获授权且随包提供 suite.sql 的隔离副本中，按[同一安装中的后台与前端联验](../docs/space-install.md#同一安装中的后台与前端联验)核对 B01–B16、六个前端检查点、服务与封存复读。场景比对和正式验收分开记录。正式空间不导入测试表或验收入口。
 

@@ -5,7 +5,7 @@ import { appendStructured, openAi, type AiApply } from './ai';
 import { api, q, useQuery } from './api';
 import { flushAll } from './drafts';
 import { getLang, t, tn } from './i18n';
-import { Icon, Sheet, Select, readLocal } from './ui';
+import { ask, Icon, Sheet, Select, readLocal } from './ui';
 import type { Asset, FileRow, Project, ScriptElement } from '../shared/model';
 import { WritingRail, writingRef, type WritingRef } from './WritingRail';
 import { editLabels, editTemplates, type EditTemplate } from '../shared/editing';
@@ -174,7 +174,7 @@ export default function TemplateLibrary({ onEdit, canvasEdit, projectId, scene, 
           <a className="btn" download={selected.slug + '.json'}
             href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(selected, null, 2))}>{t('导出模板')}</a>
           {selected.id.startsWith('user-') && <button className="btn" onClick={() => run(async () => {
-            if (confirm(t('移除此模板？'))) { save(personal().filter(x => x.id !== selected.id)); goBack(); }
+            if (await ask(t('移除此模板？'), t('移除模板'))) { save(personal().filter(x => x.id !== selected.id)); goBack(); }
           })}>{t('移除模板')}</button>}
         </div>
       </> : <>

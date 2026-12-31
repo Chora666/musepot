@@ -1,8 +1,9 @@
 // The only boundary between the embedded client and the private space action.
-import {recordFocus,recordRead,type TransferInit} from '../src/transport';
+import {storedUrl,recordFocus,recordRead,type TransferInit} from '../src/transport';
 export type Invoke = (input: {payload: string},signal?:AbortSignal) => Promise<{result: string}>;
 const chunkSize = 128 * 1024;
-type Binary = {id:string;group?:number; bulk?:boolean; maxGroup?:number; size:number; sha:string; mime:string; name?:string};
+type Binary = {id:string;group?:number; bulk?:boolean; maxGroup?:number; size:number; sha:string; mime:string; name?:string;
+  piece?:number; parts?:{url:string;bytes:number;sha:string}[]};
 type Reply = {status:number; data?:unknown; error?:string; revision?:number; file?:Binary; missing?:number};
 const hash = async (buffer: ArrayBuffer) => Array.from(
   new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),
@@ -48,6 +49,8 @@ export async function readInstallation(invoke:Invoke,version:string,signal:Abort
 }
 
 export type LinkState = 'ready'|'checking'|'offline'|'changed'|'denied';
+// Reads one record for the page's own unsaved drafts. True once none of them can be lost.
+export type Settle = (read:(path:string)=>Promise<Record<string,unknown>|undefined>)=>Promise<boolean>;
 export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   if(typeof invoke!=='function') throw Error('Missing private workspace action');
   let revision:number|undefined;
@@ -56,17 +59,17 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   const isRead=(message:Message)=>message.op==='get'||(message.op==='request'&&message.method==='GET');
   // The host owns the channel. Probe the same owner/build/ledger outside the write
   // queue: a paused upload itself holds that queue. A probe must never adopt a revision.
-  let state:LinkState='ready', notify:((state:LinkState)=>void)|undefined;
+  let state:LinkState='ready', notify:((state:LinkState,moved?:boolean)=>void)|undefined, settle:Settle|undefined;
   let checking:Promise<void>|undefined;
   let committing:Promise<Reply>|undefined;
   let last=Date.now(), epoch=0, busy=0;
   let focusAfter=0;
   const waitingForLink=new Set<()=>void>();
-  function report(next:LinkState){
+  function report(next:LinkState,moved=false){
     state=next;
     if(next==='ready')focusAfter=0;
     if(next==='denied'||next==='changed')discardPartial();
-    notify?.(next);
+    notify?.(next,moved);
     if(next==='ready'||next==='denied'||next==='changed')for(const resume of waitingForLink)resume();
   }
   const interrupted=()=>new DOMException('连接已中断','ConnectionInterrupted');
@@ -96,6 +99,20 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       }
     }catch{recordFocus('blocked',start);}
   }
+  // Another view, Muse or our own unacknowledged save moved the workspace on.
+  // Follow it only when every local draft is saved there or still applies cleanly.
+  async function follow(next:number){
+    if(!settle||next<revision!)return false;
+    if(committing)await committing.catch(()=>{});
+    if(next<=revision!)return true;
+    if(!await settle(async path=>{
+      const reply=await attempt({op:'request',method:'GET',path},null,10000);
+      if(transient.includes(reply.status))throw Object.assign(Error('Unavailable'),{status:reply.status});
+      return reply.status===200?reply.data as Record<string,unknown>:undefined;
+    }))return false;
+    revision=next;
+    return true;
+  }
   async function probe(){
     for(const [pause,deadline] of [[0,5000],[1000,10000],[3000,15000]] as const){
       if(pause)await new Promise(resolve=>setTimeout(resolve,pause));
@@ -121,9 +138,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
         // since a paused chunk or a lost-response lookup may need this probe.
         if(revision!==undefined&&reply.revision===revision+1&&committing)
           await committing.catch(()=>{});
-        if(revision!==undefined&&reply.revision!==revision&&reply.revision!==before)return report('changed');
+        const moved=revision!==undefined&&reply.revision!==revision&&reply.revision!==before;
+        if(moved&&!await follow(reply.revision))return report('changed');
         epoch++;
-        return report('ready');
+        return report('ready',moved);
       }catch(e){
         const status=httpStatus(e);
         if(status===401||status===403)return report('denied');
@@ -141,9 +159,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     }
     return checking;
   }
-  function watch(listener:(s:LinkState)=>void){
+  function watch(listener:(s:LinkState,moved?:boolean)=>void,drafts?:Settle){
     if(!personal)return;
     notify=listener;
+    settle=drafts;
     listener(state);
     const lost=()=>{if(state==='ready')report('offline');};
     const wake=()=>{
@@ -177,7 +196,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     window.addEventListener('pageshow',wake);
     document.addEventListener('visibilitychange',wake);
     return ()=>{
-      notify=undefined;
+      notify=settle=undefined;
       for(const resume of waitingForLink)resume();
       document.removeEventListener('click',activate,true);
       clearInterval(timer);
@@ -206,10 +225,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     if(isRead(message)){
       const before=revision;
       const reply=await tryRecoverable(message,signal);
-      // Discard a slow task or private file snapshot overtaken by our own successful autosave.
+      // Discard a slow private read or task snapshot overtaken by our own successful autosave.
       // Share the single read retry budget. Never mask a 409 or another tab's revision.
       if(reply&&!(reply.status===200&&before!==undefined&&reply.revision===before&&revision!==before&&
-        (/^\/api\/gen\/(pending|result)\//.test(message.path??'')||personal&&message.path?.startsWith('/api/files/'))))return reply;
+        (/^\/api\/gen\/(pending|result)\//.test(message.path??'')||personal&&message.op==='request')))return reply;
     }
     return attempt(message,signal,undefined,true);
   }
@@ -344,8 +363,60 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     if(state==='ready')void check();
     return interrupted();
   }
+  // Videos stay in the space's file store. Each piece has its own address, so a
+  // resumed read asks only for the missing ones.
+  async function readHeld(file:Binary,signal?:AbortSignal|null,parts:Uint8Array[]=[],progress?:TransferInit['onProgress'],preview?:TransferInit['onPreview']){
+    const list=file.parts!,piece=Number(file.piece);
+    if(!valid(piece)||!piece||list.length!==Math.ceil(file.size/piece)||
+      list.some((p,i)=>p.bytes!==Math.min(piece,file.size-i*piece)))throw Error('Invalid file metadata');
+    const stop=new AbortController();
+    const active=signal?AbortSignal.any([signal,stop.signal]):stop.signal;
+    let next=0,prefix=0;
+    const settled=()=>{
+      while(preview&&file.mime==='video/mp4'&&parts[prefix]){preview(parts[prefix].slice(),prefix*piece);prefix++;}
+      const confirmed=parts.reduce((sum,part)=>sum+part.byteLength,0);
+      if(confirmed<file.size)progress?.(confirmed,file.size);
+    };
+    async function fetchPiece(index:number){
+      const url=storedUrl(list[index].url);
+      for(let tries=0;;tries++){
+        await connected(active);
+        try{
+          const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.any([active,AbortSignal.timeout(60000)])});
+          if(response.ok)return new Uint8Array(await response.arrayBuffer());
+          if(!transient.includes(response.status))throw Object.assign(Error('Missing stored file'),{status:response.status});
+        }catch(error){
+          if(active.aborted||httpStatus(error)!==undefined)throw error;
+        }
+        if(tries)throw fileInterrupted();
+      }
+    }
+    async function take(index:number){
+      if(parts[index])return;
+      const bytes=await fetchPiece(index).catch(error=>{next=list.length;stop.abort(error);throw error;});
+      if(bytes.length!==list[index].bytes||await hash(bytes.buffer)!==list[index].sha){
+        const error=Error('Invalid file chunk');
+        stop.abort(error);
+        throw error;
+      }
+      active.throwIfAborted();
+      parts[index]=bytes;
+      settled();
+    }
+    async function worker(){while(next<list.length)await take(next++);}
+    settled();
+    // Playback starts from the first piece. Later ones would only slow it down.
+    if(preview&&file.mime==='video/mp4')await take(0);
+    const workers=Array.from({length:Math.min(3,list.length)},worker);
+    try{await Promise.all(workers);}
+    catch(e){await Promise.allSettled(workers);throw e;}
+    const blob=new Blob(parts,{type:file.mime});
+    if(blob.size!==file.size||await hash(await blob.arrayBuffer())!==file.sha)throw Error('Invalid file digest');
+    return blob;
+  }
   async function read(file:Binary,caller?:AbortSignal|null,parts:Uint8Array[] = [],progress?:TransferInit['onProgress'],preview?:TransferInit['onPreview']) {
     if(!file.id||!valid(file.size)||!file.mime||!file.sha)throw Error('Invalid file metadata');
+    if(file.parts)return readHeld(file,caller,parts,progress,preview);
     // Stop only sibling requests for this file, including those waiting for a slot.
     const stop=personal?new AbortController():null;
     const signal=stop?(caller?AbortSignal.any([caller,stop.signal]):stop.signal):caller;
@@ -419,6 +490,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     return blob;
   }
   // Only reuse verified bytes after a fresh owner-scoped metadata read.
+  const fileKey=(file:Pick<Binary,'id'|'sha'|'mime'|'size'>)=>JSON.stringify([file.id,file.sha,file.mime,file.size]);
   const recent=new Map<string,Blob|Uint8Array[]>();
   const loading=new Map<string,Promise<Blob>>();
   function discardPartial(){
@@ -431,7 +503,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     let total=bytes(data);
     for(const entry of recent.values())total+=bytes(entry);
     for(const [oldest,entry] of recent){
-      if(recent.size<(personal?5:2)&&total<=32*1024*1024)break;
+      if(recent.size<(personal?5:2)&&total<=(personal?64:32)*1024*1024)break;
       recent.delete(oldest);
       total-=bytes(entry);
     }
@@ -462,7 +534,7 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
   }
   async function media(file:Binary,{signal,onProgress:progress,onPreview,previewSignal}:TransferInit,force:boolean,path:string){
     if(file.group!==4||signal||!personal&&(force||file.size>16*1024*1024))return read(file,signal,[],progress);
-    const key=JSON.stringify([file.id,file.sha,file.mime,file.size]);
+    const key=fileKey(file);
     const active=loading.get(key);
     if(active)return active;
     const cached=recent.get(key);
@@ -492,8 +564,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
             const next=fresh.file;
             if(fresh.status!==200||fresh.revision!==revision||
               !next||next.id!==file.id||next.sha!==file.sha||next.size!==file.size||next.mime!==file.mime||
-              next.group!==file.group||next.bulk!==file.bulk||next.maxGroup!==file.maxGroup)
+              next.group!==file.group||next.bulk!==file.bulk||next.maxGroup!==file.maxGroup||next.piece!==file.piece)
               throw Error('Preview changed');
+            // A private address may be signed for a few minutes only.
+            file.parts=next.parts;
           }
           return await read(file,previewSignal,parts,progress,feed);
         }catch(error){
@@ -510,15 +584,15 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     loading.set(key,pending);
     try{
       const blob=await pending;
-      if(file.size<=(personal?32:16)*1024*1024)remember(key,blob);
+      if(file.size<=(personal?64:16)*1024*1024)remember(key,blob);
       return blob;
     }catch(error){
-      if(personal&&file.size<=32*1024*1024&&parts.length&&state!=='changed'&&state!=='denied'&&
+      if(personal&&file.size<=64*1024*1024&&parts.length&&state!=='changed'&&state!=='denied'&&
         error instanceof DOMException&&error.name==='ConnectionInterrupted')remember(key,parts);
       throw error;
     }finally{loading.delete(key);}
   }
-  async function perform(path:string,init:TransferInit) {
+  async function perform(path:string,init:TransferInit,again=false):Promise<Response> {
     if(!path.startsWith('/api/'))throw Error('Unknown space path');
     const {signal,body}=init;
     const method=init.method??'GET';
@@ -527,17 +601,21 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     if(write&&expected===undefined)return reject(409,'Reopen the workspace before saving');
     const input={method,path,expected:write?expected:undefined};
     let message;
+    // A new file, or a draft that names the values it replaces, may follow a newer workspace.
+    let mergeable=false;
+    // A file sent from this page is already verified here. Show it without fetching it back.
+    let uploaded:(()=>void)|undefined;
     let lookup:{table:string;id:string;matches:(row:Record<string,unknown>)=>boolean}|undefined;
     if(body!=null&&(typeof body!=='string'||path==='/api/import/markdown')){
       const raw=await new Response(body).blob();
       const mime=new Headers(init.headers).get('content-type')||raw.type||'application/octet-stream';
       const size=raw.size, sha=await hash(await raw.arrayBuffer());
-      const count=Math.ceil(size/chunkSize);
+      let step=chunkSize,count=Math.ceil(size/step);
       let id:string|undefined;
       const done=new Set<number>();
       let single=false;
       async function packet(index:number){
-        const buffer=await raw.slice(index*chunkSize,(index+1)*chunkSize).arrayBuffer();
+        const buffer=await raw.slice(index*step,(index+1)*step).arrayBuffer();
         return {index,sha:await hash(buffer),base64:encode(new Uint8Array(buffer))};
       }
       async function sendPart(message:Message){
@@ -560,7 +638,10 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
         const begin=await sendPart({op:'begin',path,size,sha,mime});
         if(!begin)continue;
         if(begin.status>=400)return reject(begin.status,begin.error||'Upload unavailable');
-        const state=begin.data as {id:string;received:number[];pair?:boolean};
+        const state=begin.data as {id:string;received:number[];pair?:boolean;piece?:number};
+        // Files kept in the space's store take larger pieces, one at a time.
+        step=state?.piece===1024*1024?state.piece:chunkSize;
+        count=Math.ceil(size/step);
         if(typeof state?.id!=='string'||!state.id||(id&&state.id!==id)||!Array.isArray(state.received)||
            state.received.some(i=>!valid(i)||i>=count)||new Set(state.received).size!==state.received.length||
            [...done].some(i=>!state.received.includes(i)))throw Error('Invalid resume state');
@@ -591,11 +672,15 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       }
       if(personal&&state==='offline')await resumeLink(signal,true);
       message={op:'commit',...input,id,sha,size,mime};
-      if(path.startsWith('/api/files?'))lookup={table:'files',id,matches:r=>
-        r.size===size&&r.mime===mime&&r.sha256===sha};
+      if(path.startsWith('/api/files?')){
+        lookup={table:'files',id,matches:r=>r.size===size&&r.mime===mime&&r.sha256===sha};
+        mergeable=true;
+        if(personal)uploaded=()=>remember(fileKey({id:id!,sha,mime,size}),raw.slice(0,size,mime));
+      }
     }else{
       const fields=body==null?undefined:JSON.parse(body);
       const project=path==='/api/t/projects';
+      mergeable=method==='PATCH'&&!!fields?.__base;
       if(method==='POST'&&fields&&(project||path==='/api/takes/manual')){
         const id=crypto.randomUUID().replaceAll('-','').slice(0,16);
         lookup={table:project?'projects':'takes',id,matches:r=>project
@@ -614,6 +699,8 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
       if(personal&&write)committing=response;
       reply=await response;
     }catch(error){
+      // Find out right away whether an unanswered save landed.
+      if(settle&&write&&!lookup&&error instanceof DOMException&&error.name==='SaveUnconfirmed')void check(true);
       if(!lookup||signal?.aborted||!(error instanceof DOMException&&error.name==='SaveUnconfirmed'))throw error;
       // A revision increment alone could belong to another tab. Match the exact record as well.
       const attached=lookup.table==='result';
@@ -630,6 +717,11 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
     }finally{
       if(write)committing=undefined;
     }
+    if(settle&&write&&reply.status===409){
+      // A refused save wrote nothing. Send it once more only after the revision really moved.
+      await check(true);
+      if(mergeable&&!again&&state==='ready'&&revision!==expected)return perform(path,init,true);
+    }
     if(reply.status>=400)return reject(reply.status,reply.error||'Workspace action unavailable');
     if(!valid(reply.revision)){
       if(!write)recordRead(path,'invalid',started);
@@ -640,9 +732,16 @@ export function createTransport(invoke:Invoke, encode:Encode, personal=false) {
         throw new DOMException('提交结果未知，请保留当前页面，复制未同步内容后再核对。','SaveUnconfirmed');
       }
       revision=reply.revision;
+      uploaded?.();
     } else {
       revision??=reply.revision;
+      // This read may already include a save whose receipt is still on its way.
+      if(settle&&reply.revision===revision+1&&committing)await committing.catch(()=>{});
       if(revision!==reply.revision){
+        if(settle&&!again){
+          if(reply.revision>revision)await check(true);
+          if(state==='ready')return perform(path,init,true);
+        }
         recordRead(path,'conflict',started);
         return reject(409,'Workspace changed. Reopen to refresh.');
       }

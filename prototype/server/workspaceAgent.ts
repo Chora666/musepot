@@ -116,7 +116,13 @@ export function queryFor(task:ChatMessage,c:Context,refs:ChatRef[]):ReadAgent {
     if(kind==='assets'){
       return page([...ids].map(key=>{
         const a=live(get('assets',key));
-        return {id:key,title:a.title,kind:a.kind,body:a.body?.slice(0,320)};
+        const files=a.files.flatMap(fid=>{
+          const f=get('files',fid);
+          if(!f||f.deleted_at||!fileAvailable(f.id))return [];
+          const media=f.mime.startsWith('video/')?'video':f.mime.startsWith('image/')?'image':f.mime.startsWith('audio/')?'audio':'file';
+          return [{id:f.id,name:f.name,mime:f.mime,media}];
+        });
+        return {id:key,title:a.title,kind:a.kind,body:a.body?.slice(0,320),...(files.length?{files}:{})};
       }));
     }
     if(projectId){
@@ -137,8 +143,12 @@ export function queryFor(task:ChatMessage,c:Context,refs:ChatRef[]):ReadAgent {
     }
     if(canvasId){
       const scope={canvas_id:canvasId};
-      if(kind==='nodes')return page(list('canvas_nodes',scope).filter(n=>n.type!=='whitebox').map(n=>({
-        id:n.id,type:n.type,title:n.title,text:(n.data.text??n.data.prompt??n.data.editDraft?.prompt)?.slice(0,320)})));
+      if(kind==='nodes')return page(list('canvas_nodes',scope).filter(n=>n.type!=='whitebox').map(n=>{
+        const hasTake=list('takes',{node_id:n.id,status:'done'}).some(t=>!!t.file);
+        const empty=['image','video'].includes(n.type)?!n.data.file&&!n.data.sourceTaskId&&!hasTake:undefined;
+        return {id:n.id,type:n.type,title:n.title,...(empty!==undefined?{empty}:{}),
+          text:(n.data.text??n.data.prompt??n.data.editDraft?.prompt)?.slice(0,320)};
+      }));
       if(kind==='edges')return page(list('canvas_edges',scope).map(({id,from_id,to_id,ord})=>({id,from_id,to_id,ord})));
     }
     if(kind==='tasks'&&(canvasId||projectId)){

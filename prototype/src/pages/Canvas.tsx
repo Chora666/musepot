@@ -25,11 +25,11 @@ import { MUSE_DROP } from '../Muse';
 import { TextComposer } from '../NodeComposer';
 import { dismissHints, pushUndo, toast } from '../ui-store';
 import { GEN_MODES } from '../../shared/labels';
-import type { Canvas, CanvasEdge, CanvasNode, GenInput, GenTask, Project, ResumePoint, Shot, SourceFields, Take, Viewport } from '../../shared/model';
+import type { Asset, Canvas, CanvasEdge, CanvasNode, FileRow, GenInput, GenTask, Project, ResumePoint, Shot, SourceFields, Take, Viewport } from '../../shared/model';
 
 import { CanvasNavigator } from './CanvasNavigator';
 import { type Box, cardMinimum, wire, wirePath, previewPath } from './canvasGeometry';
-import { CanvasAction, CanvasTitle, NodeCaption, TextHeading, TextBody, uploadedData, GenerationFrame, NodeBody, MediaComposer, EdgeInspector, cardType, nextTitle, remixData, isVideoMode, generationUnavailable, NODE_TYPES } from './CanvasCards';
+import { CanvasAction, CanvasTitle, NodeCaption, TextHeading, TextBody, uploadedData, libraryMediaData, LibraryMediaPicker, GenerationFrame, NodeBody, MediaComposer, EdgeInspector, cardType, nextTitle, remixData, isVideoMode, generationUnavailable, NODE_TYPES } from './CanvasCards';
 
 // ================= 画布列表 =================
 export function CanvasList({ project }: { project?: Project }) {
@@ -932,6 +932,27 @@ function CanvasEditor({ id }: { id: string }) {
   };
 
   const [history,setHistory]=useState<string>();
+  const [libraryPick,setLibraryPick]=useState<{type?:'image'|'video';nodeId?:string;at?:{x:number;y:number}}|null>(null);
+  async function attachLibraryMedia(asset:Asset,file:FileRow,mediaType:'image'|'video'){
+    const target=libraryPick;
+    setLibraryPick(null);
+    if(!await flushAll())return;
+    const knownPoster=mediaType==='video'?media.files.get(file.id)?.poster:undefined;
+    const data=libraryMediaData(file,mediaType,knownPoster);
+    const existing=target?.nodeId?byId.get(target.nodeId):undefined;
+    if(existing&&cardType(existing)===mediaType&&!existing.data.file&&!media.available.get(existing.id)){
+      const refs=[...(existing.data.refs??[]),...data.refs!];
+      const ok=await run(db.patch('canvas_nodes',existing.id,{data:{...existing.data,...data,refs}}));
+      if(ok){
+        invalidate('/api/t/canvas_nodes');
+        const pt=worldToScreen(existing.x+existing.w/2,existing.y+existing.h/2);
+        if(pt)fxRef.current?.spark(pt.x,pt.y,10);
+      }
+      return;
+    }
+    const title=asset.title.trim()||file.name.replace(/\.\w+$/,'')||undefined;
+    await addNode(mediaType,target?.at,data,title);
+  }
   useEdits(nodes,id,openEdit);
   async function openEdit({inputs,prompt='',seconds,template}:EditSeed,at?:{x:number;y:number}){
     if(!await inputsSaved()||!await flushAll())return;
@@ -944,6 +965,7 @@ function CanvasEditor({ id }: { id: string }) {
       label:t('{type}节点', { type: t(NODE_TYPES[type].label) }),icon:NODE_TYPES[type].icon,fn:()=>addNode(type,at)
     })),
     ...(nodes.some(n=>n.data.edit)?[{label:'剪辑记录',icon:'timer',fn:()=>setHistory('')}]:[]),
+    {label:'从素材库加入',icon:'library',fn:()=>setLibraryPick({at})},
     {label:'批量导入',icon:'share',fn:()=>importMedia(at)}
   ];
   const bgMenu = (e: React.MouseEvent | { clientX: number; clientY: number }) => {
@@ -1311,6 +1333,7 @@ function CanvasEditor({ id }: { id: string }) {
                   revealed={revealedIds.has(n.id)}
                   stage={tasks.active.get(n.id)?.stage} running={activeTask(n.id)} failed={!!failedTask(n.id)||n.data.status==='failed'}
                   edit={()=>{clearPanels();setSel(new Set([n.id]));setEditing(true);}}
+                  onPickLibrary={()=>{clearPanels();setSel(new Set([n.id]));setLibraryPick({type:cardType(n)==='video'?'video':'image',nodeId:n.id});}}
                   onUploaded={()=>{const pt=worldToScreen(box.x+box.w/2,box.y+box.h/2);if(pt)fxRef.current?.spark(pt.x,pt.y,10);}}
                   retry={()=>runGen(n.id,undefined,failedTask(n.id))} watch={()=>setWatch(output?.take)}/>}
               {([-1,1] as const).map(side=>{
@@ -1495,6 +1518,7 @@ function CanvasEditor({ id }: { id: string }) {
         </div>
       )}
       {renaming&&<ShotRename shot={renaming} label={shotLabel(renaming)} close={()=>renameGroup(undefined)}/>}
+      {libraryPick&&<LibraryMediaPicker type={libraryPick.type} close={()=>setLibraryPick(null)} pick={(a,f,m)=>void attachLibraryMedia(a,f,m)}/>}
       {choosing&&<Dialog title={t('选择所属项目')} close={()=>chooseProject(false)}>
         <section>{projects.map(p=><button key={p.id} className="list-item" onClick={()=>void changeGroup(undefined,p.id)}>{p.title}</button>)}
           {!projects.length&&<button className="btn" onClick={()=>leaveCanvas('/projects')}>{t('前往创建项目')}</button>}

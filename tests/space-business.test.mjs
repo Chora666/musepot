@@ -306,3 +306,78 @@ test('private chat proposals are bound to user references, reviewed once and sur
   assert.equal((await list('canvas_nodes')).length,3);
   assert.equal((await list('gen_tasks')).length,0);
 });
+
+test('MP-098 private chat sees library video files, attaches into empty node, creates new node when occupied, and keeps shared files on purge',async t=>{
+  const h=await setup(t);
+  let revision=0,reply,seenPrompt;
+  const call=h.chatting(async prompt=>{seenPrompt=JSON.parse(prompt);return {text:'已整理方案',...reply};});
+  async function upload(name,mime,bytes){
+    const meta={path:'/api/files?name='+encodeURIComponent(name),mime,size:bytes.length,sha:hash(bytes)};
+    const {id}=(await call({op:'begin',...meta})).data;
+    assert.equal((await call({op:'put',id,index:0,sha:meta.sha,base64:encode(bytes)})).status,200);
+    const r=await call({op:'commit',method:'POST',...meta,id,expected:revision});
+    assert.equal(r.status,200,r.error);
+    revision=r.revision;
+    return id;
+  }
+  async function postRev(path,body){
+    const r=await call(post(path,body,revision));
+    assert.equal(r.status,200,r.error);
+    revision=r.revision;
+    return r.data;
+  }
+  const board=await postRev('/api/projects/quick-create',{});
+  const emptyVideo=await postRev('/api/t/canvas_nodes',{canvas_id:board.id,type:'video',x:0,y:0,title:'视频 1',data:{}});
+  const videoId=await upload('sample-clip.mp4','video/mp4',Buffer.from('synthetic mp4 bytes'));
+  const asset=await postRev('/api/t/assets',{kind:'scene',title:'',body:'',files:[videoId]});
+  reply={action:'attach',title:'',content:'',aspect:'16:9',seconds:4};
+  const firstMsg=await postRev('/api/chat/send',{
+    text:'把这个素材加入到视频节点里',request_id:'mp98-1',
+    refs:[{kind:'resource',id:asset.id}],context:{canvasId:board.id},images:[]
+  });
+  assert.deepEqual(seenPrompt.selected[0].files,[{id:videoId,name:'sample-clip.mp4',mime:'video/mp4',media:'video'}]);
+  assert.equal(seenPrompt.canvas.cards[0].empty,true);
+  const plan1=firstMsg.messages[1].reply.plan;
+  assert.equal(plan1.kind,'attach');
+  assert.equal(plan1.nodeId,emptyVideo.id);
+  assert.equal(plan1.assetId,asset.id);
+  assert.equal(plan1.fileIndex,0);
+  const applied1=await postRev('/api/chat/'+firstMsg.messages[1].id+'/apply-plan',{});
+  assert.equal(applied1.node.id,emptyVideo.id);
+  assert.equal(applied1.node.data.file,videoId);
+  assert.equal(applied1.node.data.mime,'video/mp4');
+  // Re-applying is idempotent.
+  const again=await call(post('/api/chat/'+firstMsg.messages[1].id+'/apply-plan',{},revision));
+  assert.equal(again.status,200);
+  assert.equal(again.data.already,true);
+  revision=again.revision;
+  // Once 视频 1 has a file, attach must create a new node rather than overwriting it.
+  const secondMsg=await postRev('/api/chat/send',{
+    text:'再放进视频 1',request_id:'mp98-2',
+    refs:[{kind:'resource',id:asset.id},{kind:'node',id:emptyVideo.id}],context:{canvasId:board.id},images:[]
+  });
+  assert.equal(seenPrompt.canvas.cards[0].empty,false);
+  const plan2=secondMsg.messages[1].reply.plan;
+  assert.equal(plan2.kind,'attach');
+  assert.equal(plan2.nodeId,null);
+  const applied2=await postRev('/api/chat/'+secondMsg.messages[1].id+'/apply-plan',{});
+  assert.notEqual(applied2.node.id,emptyVideo.id);
+  assert.equal(applied2.node.type,'video');
+  assert.equal(applied2.node.data.file,videoId);
+  // Permanent delete of one consumer keeps the shared file alive until all consumers are purged.
+  const del2=await call({op:'request',method:'DELETE',path:'/api/t/canvas_nodes/'+applied2.node.id,expected:revision});
+  assert.equal(del2.status,200,del2.error);
+  revision=del2.revision;
+  const purged1=await postRev('/api/trash/purge',{table:'canvas_nodes',id:applied2.node.id});
+  assert.equal(purged1.files,0);
+  assert.equal((await call(get('/api/t/files/'+videoId))).status,200);
+  const del1=await call({op:'request',method:'DELETE',path:'/api/t/canvas_nodes/'+emptyVideo.id,expected:revision});
+  revision=del1.revision;
+  await postRev('/api/trash/purge',{table:'canvas_nodes',id:emptyVideo.id});
+  assert.equal((await call(get('/api/t/files/'+videoId))).status,200);
+  const delAsset=await call({op:'request',method:'DELETE',path:'/api/t/assets/'+asset.id,expected:revision});
+  revision=delAsset.revision;
+  const purgedLast=await postRev('/api/trash/purge',{table:'assets',id:asset.id});
+  assert.equal(purgedLast.files,1);
+  assert.equal((await call(get('/api/t/files/'+videoId))).status,404);
+});

@@ -546,3 +546,88 @@ test('FD15 scene picker fits with the Agent open, long names and empty scenes',a
   await p.locator('.v-grid .v-shot').first().waitFor();
   await check(375,true);
 });
+
+test('MP-098 library layout at 768px has no clipping, canvas picks library media, and agent attach respects occupied nodes',async t=>{
+  const videoFile=await saveFile(Buffer.from('synthetic video'), 'uuid-ebdfcf-a153-4dd9-bf7d-4a7b080c5a77-long-clip.mp4', 'video/mp4');
+  const asset=insert('assets',{kind:'scene',title:'海边视频素材',body:'测试视频素材说明',files:[videoFile.id]});
+  const emptyVideo=insert('canvas_nodes',{canvas_id:canvas.id,type:'video',title:'空视频卡',x:700,y:0,w:320,h:220,data:{}});
+  const filledVideo=insert('canvas_nodes',{canvas_id:canvas.id,type:'video',title:'已有视频卡',x:700,y:280,w:320,h:220,data:{file:videoFile.id,mime:'video/mp4'}});
+  t.after(()=>{
+    for(const n of list('canvas_nodes',{canvas_id:canvas.id}))if(n.id===emptyVideo.id||n.id===filledVideo.id||n.title==='素材视频新卡'||n.title==='海边视频素材')update('canvas_nodes',n.id,{deleted_at:Date.now()});
+    update('assets',asset.id,{deleted_at:Date.now()});
+  });
+
+  // 1) Local agent read() exposes library video files and canvas node empty state.
+  let assetsRead,nodesRead;
+  respond=(_,read)=>{
+    assetsRead=read({kind:'assets'});
+    nodesRead=read({kind:'nodes'});
+    return {plan:{kind:'attach',assetId:asset.id,fileId:videoFile.id,nodeId:emptyVideo.id,title:emptyVideo.title}};
+  };
+  const m1=await send('把这个视频加到空视频卡',scope,{refs:[{kind:'resource',id:asset.id}]});
+  assert.equal(m1.status,'done');
+  assert.deepEqual(assetsRead.items[0].files,[{id:videoFile.id,name:videoFile.name,mime:'video/mp4',media:'video'}]);
+  assert.equal(nodesRead.items.find(n=>n.id===emptyVideo.id).empty,true);
+  assert.equal(nodesRead.items.find(n=>n.id===filledVideo.id).empty,false);
+  await apply(m1);
+  assert.equal(get('canvas_nodes',emptyVideo.id).data.file,videoFile.id);
+  await undo(m1);
+  assert.equal(get('canvas_nodes',emptyVideo.id).data.file,undefined);
+
+  // 2) Targeting an occupied node is rejected; omitting nodeId creates a new node.
+  respond=()=>({plan:{kind:'attach',assetId:asset.id,fileId:videoFile.id,nodeId:filledVideo.id,title:'覆盖'}});
+  const bad=await send('覆盖已有卡',scope,{refs:[{kind:'resource',id:asset.id}]});
+  assert.equal(bad.status,'failed');
+  respond=()=>({plan:{kind:'attach',assetId:asset.id,fileId:videoFile.id,title:'素材视频新卡'}});
+  const m2=await send('新建节点放这个视频',scope,{refs:[{kind:'resource',id:asset.id}]});
+  assert.equal(m2.status,'done');
+  await apply(m2);
+  const created=list('canvas_nodes',{canvas_id:canvas.id}).find(n=>n.title==='素材视频新卡');
+  assert.equal(created?.data.file,videoFile.id);
+  await undo(m2);
+  assert.equal(list('canvas_nodes',{canvas_id:canvas.id}).find(n=>n.title==='素材视频新卡'),undefined);
+
+  // 3) Medium-width (768px & 820px) library detail with long unbreakable filename has zero horizontal clipping.
+  const p=await open(t,false,'/library?sel='+asset.id);
+  for(const width of [768,820,1280]){
+    await p.setViewportSize({width,height:800});
+    const metrics=await p.locator('.detail-pane.open').evaluate(pane=>{
+      const pr=pane.getBoundingClientRect();
+      const ta=pane.querySelector('textarea')?.getBoundingClientRect();
+      const fileLabel=pane.querySelector('.label')?.getBoundingClientRect();
+      return {
+        overflow:pane.scrollWidth-pane.clientWidth,
+        taLeft:ta?ta.left-pr.left:0,
+        labelLeft:fileLabel?fileLabel.left-pr.left:0
+      };
+    });
+    assert.ok(metrics.overflow<=1&&metrics.taLeft>=-1&&metrics.labelLeft>=-1,width+' '+JSON.stringify(metrics));
+  }
+
+  // 4) Canvas empty video card picks library video without re-upload; occupied card only adds via new node.
+  await p.setViewportSize({width:1280,height:800});
+  await p.goto(root+'/#/canvas/'+canvas.id+'?focus='+emptyVideo.id);
+  const card=p.locator('[data-node="'+emptyVideo.id+'"]');
+  const pickBtn=card.getByRole('button',{name:'从素材库选取'});
+  await pickBtn.waitFor();
+  await pickBtn.click();
+  await p.locator('.library-picker-item',{hasText:'海边视频素材'}).click();
+  await p.waitForFunction(async(id)=>{
+    const res=await fetch('/api/t/canvas_nodes/'+id);
+    const n=await res.json();
+    return !!n.data?.file;
+  },emptyVideo.id);
+  assert.equal(get('canvas_nodes',emptyVideo.id).data.file,videoFile.id);
+  assert.equal(await card.getByRole('button',{name:'从素材库选取'}).count(),0);
+  // Adding from library via canvas '+' creates a new node instead of overwriting.
+  const beforeCount=list('canvas_nodes',{canvas_id:canvas.id}).length;
+  await p.locator('.canvas-add').click();
+  await p.locator('.menu button',{hasText:'从素材库加入'}).click();
+  await p.locator('.library-picker-item',{hasText:'海边视频素材'}).click();
+  await p.waitForFunction(async(expected)=>{
+    const res=await fetch('/api/t/canvas_nodes');
+    const rows=await res.json();
+    return rows.filter(x=>x.canvas_id).length>=expected;
+  },beforeCount+1);
+  assert.equal(list('canvas_nodes',{canvas_id:canvas.id}).length,beforeCount+1);
+});

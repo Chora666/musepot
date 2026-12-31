@@ -21,7 +21,7 @@ import { openAi } from '../ai';
 import { NodeComposer } from '../NodeComposer';
 import { toast } from '../ui-store';
 import { EXT, GEN_MODES } from '../../shared/labels';
-import type { Canvas, CanvasEdge, CanvasNode, GenTask, SourceFields, Take, FileRow, WhiteboxPoint } from '../../shared/model';
+import type { Asset, Canvas, CanvasEdge, CanvasNode, GenTask, SourceFields, Take, FileRow, WhiteboxPoint } from '../../shared/model';
 
 export const NODE_TYPES = {
   text: { label: '文本', icon: 'text' },
@@ -115,7 +115,54 @@ export async function uploadedData(file:File,type:'image'|'video',progress?:Uplo
     use:type==='video'?'视频参考':'图片参考',poster}]};
 }
 
-function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;onUploaded?:()=>void}){
+export function libraryMediaData(file:Pick<FileRow,'id'|'name'|'mime'>,type:'image'|'video',poster?:string):CanvasNode['data'] {
+  const cover=type==='image'?file.id:poster;
+  return {file:file.id,mime:file.mime,refs:[{name:file.name,file:file.id,media:type,
+    use:type==='video'?'视频参考':'图片参考',...(cover?{poster:cover}:{})}]};
+}
+
+export function LibraryMediaPicker({type,close,pick}:{
+  type?:'image'|'video';
+  close:()=>void;
+  pick:(asset:Asset,file:FileRow,mediaType:'image'|'video')=>void;
+}) {
+  const [search,setSearch]=useState('');
+  const {data:assets}=useQuery<Asset[]>(q('assets'));
+  const {data:files}=useQuery<FileRow[]>(q('files'));
+  const byId=new Map((files??[]).map(f=>[f.id,f]));
+  const needle=search.trim().toLowerCase();
+  const entries=(assets??[]).slice().sort((a,b)=>b.updated_at-a.updated_at).flatMap(asset=>
+    asset.files.flatMap(fid=>{
+      const file=byId.get(fid);
+      if(!file)return [];
+      const mediaType:'image'|'video'|null=file.mime.startsWith('video/')?'video':file.mime.startsWith('image/')?'image':null;
+      if(!mediaType||(type&&mediaType!==type))return [];
+      const hay=[asset.title,asset.body,...asset.tags,file.name].join(' ').toLowerCase();
+      if(needle&&!hay.includes(needle))return [];
+      return [{asset,file,mediaType}];
+    })
+  );
+  const emptyText=type==='image'?'素材库里还没有可用图片':type==='video'?'素材库里还没有可用视频':'素材库里还没有可用图片或视频';
+  return <Dialog title={t(type?'从素材库选取':'从素材库加入')} close={close}>
+    <section className="stack library-picker">
+      <input className="input" placeholder={t('搜索素材')} value={search} onChange={e=>setSearch(e.target.value)} />
+      {assets&&files&&!entries.length&&<div className="muted">{t(emptyText)}</div>}
+      {entries.map(({asset,file,mediaType})=>(
+        <button key={asset.id+':'+file.id} type="button" className="v-import library-picker-item" onClick={()=>pick(asset,file,mediaType)}>
+          {mediaType==='image'?<Picture src={fileUrl(file.id)} alt=""/>:<Icon name="video"/>}
+          <div className="grow" style={{minWidth:0}}>
+            <div className="ellipsis">{asset.title||t('未命名')}</div>
+            <div className="muted ellipsis">{file.name} · {(file.size/1048576).toFixed(1)} MB</div>
+          </div>
+          <small>{t(mediaType==='video'?'视频':'图片')}</small>
+          <Icon name="plus" size={16}/>
+        </button>
+      ))}
+    </section>
+  </Dialog>;
+}
+
+function CardUpload({node,select,onUploaded,onPickLibrary}:{node:CanvasNode;select:()=>void;onUploaded?:()=>void;onPickLibrary?:()=>void}){
   const [v,set]=useDraft('canvas_nodes',node);
   const [progress,setProgress]=useState('');
   const current=useRef(v);
@@ -141,9 +188,14 @@ function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;on
   }
   return <div className="card-upload">
     <Icon name={type} size={26}/>
-    <button disabled={busy} onPointerDown={e=>e.stopPropagation()} onClick={()=>{select();input.current?.click();}}>
-      {busy?<span className="spinner" aria-hidden="true"/>:<Icon name="share" size={17}/>}{label}
-    </button>
+    <div className="card-upload-actions">
+      <button disabled={busy} onPointerDown={e=>e.stopPropagation()} onClick={()=>{select();input.current?.click();}}>
+        {busy?<span className="spinner" aria-hidden="true"/>:<Icon name="share" size={17}/>}{label}
+      </button>
+      {onPickLibrary&&<button type="button" className="card-library-btn" disabled={busy} onPointerDown={e=>e.stopPropagation()} onClick={()=>{select();onPickLibrary();}}>
+        <Icon name="library" size={17}/>{t('从素材库选取')}
+      </button>}
+    </div>
     {busy&&progress&&<span role="status">{progress}</span>}
     <input ref={input} hidden type="file" accept={type+'/*'} onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';
@@ -152,11 +204,11 @@ function CardUpload({node,select,onUploaded}:{node:CanvasNode;select:()=>void;on
   </div>;
 }
 
-export function GenerationFrame({node,jobId,media,stage,running,failed,edit,retry,watch,onPlay,skin,refUrl,busy,revealed,onUploaded}:{
+export function GenerationFrame({node,jobId,media,stage,running,failed,edit,retry,watch,onPlay,skin,refUrl,busy,revealed,onUploaded,onPickLibrary}:{
   node:CanvasNode;
   onPlay:(element:HTMLVideoElement)=>void;
   jobId?:string;media?:Media;stage?:string;running:boolean;failed:boolean;edit:()=>void;retry:()=>void;watch:()=>void;
-  skin:MusePotSkin;refUrl?:string;busy?:boolean;revealed?:boolean;onUploaded?:()=>void;
+  skin:MusePotSkin;refUrl?:string;busy?:boolean;revealed?:boolean;onUploaded?:()=>void;onPickLibrary?:()=>void;
 }){
   const [playing,play]=useState(false);
   const notice=useReturnState(jobId);
@@ -185,7 +237,7 @@ export function GenerationFrame({node,jobId,media,stage,running,failed,edit,retr
       {notice?.failed&&!media?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={edit}>
         {t(notice.label)}</button>:failed?<button className="generation-retry" onPointerDown={e=>e.stopPropagation()} onClick={retry}>
         <Icon name="refresh" size={16}/>{t('生成失败 · 重试')}</button>
-      :!media?<CardUpload node={node} select={edit} onUploaded={onUploaded}/>
+      :!media?<CardUpload node={node} select={edit} onUploaded={onUploaded} onPickLibrary={onPickLibrary}/>
       :video&&!playing&&<button ref={playEl} className="generation-play" data-video-toggle="" data-host-wake="" aria-label={t('播放视频')}
         onClick={e=>{
           const now=Date.now();
@@ -276,8 +328,9 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
   const needsVideo=hasVideo&&!isVideo;
   const lastTask = [...(tasks ?? [])].sort((a, b) => b.created_at - a.created_at)[0];
   const notice=useReturnState(lastTask?.id);
-  const failure=lastTask?.status==='failed'&&inSpace()?generationFailure(lastTask.error,isVideo):undefined;
   const pendingResult = inSpace() && lastTask?.status==='running' && ['image','referenceImage','video'].includes(lastTask.provider);
+  const failure=lastTask?.status==='failed'&&inSpace()?generationFailure(lastTask.error):
+    pendingResult&&notice?.label==='回传失败'?notice:undefined;
 
   return <NodeComposer failure={!active&&failure?.detail?t(failure.detail):undefined} field={field} value={displayPrompt(d.prompt??'',refs)} change={prompt=>setD({prompt:storedPrompt(prompt,refs)})}
     placeholder={t(isVideo?'描述视频…':'描述图片…')} close={onClose}
@@ -333,7 +386,7 @@ export function MediaComposer({ base,branch,failed, connect, media, n, source, c
         </>}
     reason={unavailable?'service_unavailable':uploading?'uploading':creating||active||n.data.status==='running'?'running':''}
     disabled={creating || (!!base&&uploading) || !!active || unavailable || n.data.status === 'running'} submit={submit}
-    label={t(pendingResult?notice?.label??'核对生成结果':active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
+    label={t(pendingResult?(failure?'核对生成结果':notice?.label??'核对生成结果'):active||creating||n.data.status==='running'?'生成中…':unavailable?'生成服务未配置':needsVideo?'切换为视频':(n.data.status?'重新生成':'生成')+(isVideo?'视频':'图片'))}>
           {pendingSource(v,source)&&<SourceReview node={v} source={source}/>}
           {!pendingSource(v,source)&&n.origin_key&&!n.origin_key.includes(':img:')&&<details className="source-options"><summary>{t('源稿')}</summary><SourceReview node={v} source={source}/></details>}
         {failed && !active && <button className="btn line" disabled={unavailable} onClick={()=>onRun(undefined,failed)}>{t('生成失败 · 按原参数重试')}</button>}

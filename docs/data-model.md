@@ -4,7 +4,7 @@ MP-052。手动上传的视频沿用 canvas_nodes.data.file 存原件 ID，在�
 
 MP-075、094。私人画布副本保留输入快照和上传文件引用，不继承任务、错误、历史绑定及上游连线。双块传输沿用原 _uploads、_parts 和 mp_transfer_parts，存储格式不变。仅在整组回执通过后计入进度。
 
-MP-094。智能体明确回报无产物的失败时，在同一快照更新原 gen_tasks 的 status=failed、error（model_overloaded 或 generation_failed）和 updated_at，清空 input 与 outputKey，移除同号 _agent。保留节点、历史文件与候选，无新增表。无明确回执的旧任务保留原状态。
+MP-094。智能体明确回报无产物的失败时，在同一快照更新原 gen_tasks 的 status=failed、error（model_overloaded、quota_exceeded、generation_timeout 或 generation_failed）和 updated_at，清空 input 与 outputKey，移除同号 _agent。保留节点、历史文件与候选，无新增表。无明确回执的旧任务保留原状态。首次发文件前报告 return_failed 时，仅在 _agent 标记 returnFailed 并清除票据和参考授权，保留原任务与输入。中断分片的回传提示在查询时判断，不改写分片或任务。
 
 MP-094。私人 _agent 保存有序 parts 私有对象元数据与整件大小、摘要。补回记录 recovery 固定原件清单，取代已过期的授权。跨构建的过期空清单只供所有者再次确认同一摘要，不沿用旧时限。成功后清除收件记录，takes.stage 保留「原片补回 · 所有者确认」。不新增表。中断暂存的私有对象可能留存，不扫描或删除用户文件。
 
@@ -40,7 +40,7 @@ MP-094 在私人快照内以 _agent 加任务号保存构建、票据摘要、�
 
 Hatch 安装页仅追加服务端构建标签和脱敏服务分类。awaitingSync 是空表的只读提示，不能作为账本阶段写入。syncReport 复读和校验既有 ledger，不新增表或迁移。
 
-Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.35 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 32 MiB。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
+Hatch 同版快照 musepot-workspace-1 保存 version、source、destination、seq 和原始 body。普通 body 为 UTF-8，最多 512 KiB，单附件最多 192 KiB。保留业务表、回收站、修订、编号计数和已发布的附件分片，逐片与整件校验。未结束的上传或运行任务须先处理。v1.0.36 新装的 mp_transfer_parts 按 scope、digest 存放不可变 base64，索引中的 stored 引用仅可由服务端生成。旧格式在分片模式的传输正文上限为 2 MiB。musepot-workspace-2 的 body 上限 512 KiB，stored 值为外置分片 base64 文本的 SHA-256，sha 为分片字节的摘要，文件按索引复算 sha256。图片和视频单件上限 64 MiB。含 `_media.blobs` 的工作台暂不支持跨空间迁移，导入返回 409，原空间不变。目标存储序号从 0 变为 1，业务 revision 原样保留。安装账本、服务回执、入口状态与授权均留在各自空间。见[迁移流程](space-install.md#同版私人工作台迁移)。
 
 新装 Hatch 的 mp_installation 另有 attempts、calibration（整数，初始 0）和 service_receipt（可空文本）。验收层以当前快照序号和未到期的活动状态为条件，只允许一次校准和一次回执落库。封存后只读。只保留虚构参数的摘要与计数，不落原参数、密钥或原始错误。旧安装不重放建表。
 
@@ -66,7 +66,9 @@ takes.actual_seconds 为 MP4 视频流实测秒数。spec.seconds 只记目标�
 
 [空间业务模块](space-install.md#可移植后台)保持相同行字段，使用独立的宿主存储。SQLite 适配把工作台键、表名和记录 ID 作为联合主键，每行单独保存为 JSON。工作台键绑定可信用户和目标，事务内另核当前构建及版本。升级同一工作台沿用数据，禁止在新构建中绕过迁移。空间数据与本机 SQLite 文件不可直接互换。
 
-`_meta` 的 revision 和 counter 分别保存业务修订和快速建档序号。`_trash` 只记录本次回收的关联项，恢复时先还原端点再还原边。文件上传用 `_uploads` 保存描述与已验证索引，`_parts` 按文件 ID 和块序号保存字节与摘要。提交成功后文件行指向同 ID 的不可变分块，Markdown 导入成功即清理临时块。仅清理过期未提交的上传，不能按会话消失删除已发布分块。内部表不得通过通用表路由读取。
+`_meta` 的 revision 和 counter 分别保存业务修订和快速建档序号。`_trash` 只记录本次回收的关联项，恢复时先还原端点再还原边。文件上传用 `_uploads` 保存描述与已验证索引，`_parts` 按文件 ID 和块序号保存字节与摘要。提交成功后文件行指向同 ID 的不可变分块，Markdown 导入成功即清理临时块。仅清理过期未提交的上传，不能按会话消失删除已发布分块。24 小时没有新分片的上传会话视为过期，在下次开始上传或清理时移除。
+
+MP-097。启用分片表的私人空间用 `_media` 代替逐片的 `_parts`，每个文件一条。图片等为 `{id,parts}`，parts 依次是 mp_transfer_parts 中 base64 文本的 SHA-256。视频为 `{id,piece,blobs}`，piece 是分片字节数，blobs 依次是文件库的键 key 与分片字节摘要 sha。手动上传的视频每片 1 MiB，键以 `mp-file-` 开头。委托回传的视频沿用原键和 4 MiB 分片。已有的 `_parts` 不改写，照常读取。永久删除先移除记录，再按剩余记录计算仍被引用的字节，只删无人引用的部分。进行中的上传和委托所属的字节受保护。中途失败时记录已移除，残留可再次清理。`_uploads`、`_parts`、`_media` 不得通过通用表路由读取。
 
 每张表都有：`id TEXT PK`、`created_at`、`updated_at`（毫秒时间戳）、`deleted_at`（软删除；撤销时清空）。`json` 列存 JSON 字符串，`bool` 列存 0/1。
 
@@ -74,9 +76,9 @@ Hatch 小型存储使用 prototype/install/hatch/schema.sql。mp_owner_check 保
 
 试用只允许在全新私有副本的锁定账本第 2 笔后开启，要求正式业务为空、服务未派发。数据库时钟限制 3600 秒。每次业务读写在 SQL 内核对所属范围、自检时间、锁定账本原文、未到期且未封存，写入同时比对 trial_seq。永久封存只写 trial_sealed，试用数据不并入正式行。
 
-v1.0.35 只在全新空库执行三表结构。privateOnOpen 为新空间服务端构建配置，非持久化授权字段。仅在匹配的真实所有者、空安装表、空自检表和空分片表下返回。重开以持久化 private 状态及第二笔账本为准，不依赖浏览器缓存。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
+v1.0.36 只在全新空库执行三表结构。privateOnOpen 为新空间服务端构建配置，非持久化授权字段。仅在匹配的真实所有者、空安装表、空自检表和空分片表下返回。重开以持久化 private 状态及第二笔账本为准，不依赖浏览器缓存。旧两表不原地升级。超过 192 KiB 的获准媒体按 128 KiB 切分，正文保留分片引用，提交前逐片复核。mp_installation.state 的 private 状态要求 delivery 为空，ledger 保留原所有者两笔，外层 seq 和 body 保存私人修订与正文。trial_body 及 trial_seq 独立。私人安装与试用启动、平台同步竞争同一 locked 前置条件。不得将 private 改为 ready，不能把私人内容当成空库或正式迁移来源。
 
-v1.0.35 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
+v1.0.36 新装在 mp_installation.delivery 保存受保护的交付决定，仅含 build、seq、hash、partialApproved。这里的 seq 与 hash 属于安装账本，业务修订仍使用外层 seq。服务端从账本复算摘要、十步结果和受限状态。字段缺失、旧格式、摘要或构建不符时拒绝读取正式数据及使用服务。旧空间不做就地迁移，不覆盖既有决定。
 
 ## 项目归属图
 
@@ -187,7 +189,7 @@ review.sha256 指向当前 MP4。cuts 按成片顺序记录 node、start、end�
 
 ## 级联与撤销
 
-删除使用软删除。服务端在内部表 `trash_groups(kind,id,children)` 记录本次一起删除的记录。通过 `GET /api/trash` 查看回收站，通过 `POST /api/t/:table/:id/restore` 恢复整组。升级前已删除的记录没有分组，无法推断当时一并删除的关联。
+删除使用软删除。服务端在内部表 `trash_groups(kind,id,children)` 记录本次一起删除的记录。通过 `GET /api/trash` 查看回收站，通过 `POST /api/t/:table/:id/restore` 恢复整组。私人空间可用 `POST /api/trash/purge`（table、id）永久删除整组，仅限已在回收站的对象，有未结束的委托时返回 409。升级前已删除的记录没有分组，无法推断当时一并删除的关联。
 
 编辑器保存时通过 PATCH 的 `__base` 提交待修改字段的原值。服务器在同一事务里比较原值并更新，发现不同版本返回 409。打开时间等无关字段的更新不会导致正文冲突。
 

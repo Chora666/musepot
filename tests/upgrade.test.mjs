@@ -226,6 +226,25 @@ test('MP-096 compatible files only, no blank upgrade, same ledger, project, medi
     const download=await upgraded({...updated,mode:'rpc',request:{op:'get',id,index:0,count:2}});
     assert.deepEqual(download.data.map(r=>Buffer.from(r.base64,'base64')),pieces);
     assert.equal(db.prepare('SELECT total_changes() n').get().n,n);
+    // Files saved by the new build are part of its backup, wherever they live.
+    db.exec('SAVEPOINT held');
+    const film=[Buffer.alloc(1048576,4),Buffer.alloc(9,5)],fragment=pieces[0].toString('base64');
+    const row=(kind,id,value)=>({kind,id,value:{id,...value}});
+    const held=JSON.stringify([...JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body),
+      row('files','film',{size:1048585,mime:'video/mp4',sha256:sha(Buffer.concat(film))}),
+      row('_media','film',{piece:1048576,blobs:film.map((b,i)=>({key:'mp-file-'+i,sha:sha(b)}))}),
+      row('files','still',{size:131072,mime:'image/png',sha256:sha(pieces[0])}),
+      row('_media','still',{parts:[sha(fragment)]})]);
+    db.prepare('UPDATE mp_installation SET body=?').run(held);
+    const receipt={...after,digest:sha(held)},folder=join(dir,base.revision+'.db.files');
+    await assert.rejects(inspectBackup(db,origin,slug,receipt,folder),{code:'ENOENT'});
+    write(folder,'a/one',film[0]);
+    await assert.rejects(inspectBackup(db,origin,slug,receipt,folder),/Missing stored file/);
+    write(folder,'b/two',film[1]);
+    assert.equal((await inspectBackup(db,origin,slug,receipt,folder)).files,3);
+    db.prepare('UPDATE mp_transfer_parts SET base64=? WHERE digest=?').run('AAAA',sha(fragment));
+    await assert.rejects(inspectBackup(db,origin,slug,receipt,folder),/fragment/);
+    db.exec('ROLLBACK TO held; RELEASE held');
     // An expired inbox remains sealed across the build boundary. Only its original owner
     // can pin an existing file for the unchanged video node.
     db.exec('SAVEPOINT recovery');

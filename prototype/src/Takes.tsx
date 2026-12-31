@@ -12,7 +12,7 @@ import { nav } from './router';
 import { ClipPlayer, ClipPoster } from './CanvasVideo';
 import { SaveReference } from './SaveReference';
 import { DownloadButton } from './DownloadButton';
-import { inPrivateSpace, inSpace } from './transport';
+import { inPrivateSpace, inSpace, storedUrl } from './transport';
 import { EXT } from '../shared/labels';
 import { Icon, Select, useModal } from './ui';
 import { pushUndo } from './ui-store';
@@ -83,11 +83,14 @@ export function ShotRename({shot,label,close}:{shot:Shot;label:string;close:()=>
 
 type SpaceQuote=Quote&{native?:boolean;reference?:boolean;agent?:boolean};
 type Segment={url:string;bytes:number;sha:string};
-type SpaceResult={parts?:Segment[];phase?:string;received?:number;count?:number;canRecover?:boolean;id:string;node:string;stage:string;url?:string;mime:string;bytes:number;take?:Take;sha?:string;previous?:{id:string;sha:string}};
+type SpaceResult={adopt?:boolean;parts?:Segment[];phase?:string;received?:number;count?:number;canRecover?:boolean;oversize?:number;id:string;node:string;stage:string;url?:string;mime:string;bytes:number;take?:Take;sha?:string;previous?:{id:string;sha:string}};
 const resultIssue={
   waiting:'智能体处理中。画布会自动核对原任务，关闭后可重开继续。',
   blocked:'尚未收到可验证的文件，生成结果和原因未确认。请先核对原任务，勿重复生成。',
-  model_overloaded:'Muse 生成服务繁忙，本次生成失败。',
+  model_overloaded:'Muse 模型繁忙，本次未生成文件。建议稍后再试。',
+  quota_exceeded:'Muse 提示生成额度不足。请查看账号用量和重置时间。',
+  generation_timeout:'Muse 已因超时停止生成，本次未生成文件。',
+  return_failed:'工作台未收到完整文件。请先向 Muse 核对原件，勿重复生成。',
   generation_failed:'Muse 本次生成失败，没有生成文件。',
   wrongAction:'回调动作与本任务不符，未导入。',
   missingBlob:'已收到回执，但未找到对应的私有文件。请稍后核对。',
@@ -107,9 +110,10 @@ const resultIssue={
 type ResultIssue=keyof typeof resultIssue;
 
 type Notice={label:string;detail?:string;canRecover?:boolean;count?:string;failed?:boolean};
-export function generationFailure(code:string|null,video:boolean):Notice|undefined{
-  if(code==='model_overloaded')return {failed:true,label:video?'视频生成服务繁忙':'图片生成服务繁忙',
-    detail:video?'Muse 视频生成服务繁忙，本次生成失败。':'Muse 图片生成服务繁忙，本次生成失败。'};
+export function generationFailure(code:string|null):Notice|undefined{
+  if(code==='model_overloaded')return {failed:true,label:'模型繁忙',detail:resultIssue.model_overloaded};
+  if(code==='quota_exceeded')return {failed:true,label:'额度不足',detail:resultIssue.quota_exceeded};
+  if(code==='generation_timeout')return {failed:true,label:'生成超时',detail:resultIssue.generation_timeout};
   if(code==='generation_failed')return {failed:true,label:'生成失败',detail:resultIssue.generation_failed};
 }
 const notices=new Map<string,Notice>();
@@ -149,7 +153,7 @@ function collectSpaceResult(id:string,node:string,video:boolean,step:Progress,re
     return take;
   }).catch(e=>{
     const code=latest?.[0];
-    if(code!=='waiting'&&code!=='blocked'&&!generationFailure(code??null,video))report(id,{label:'需核对原任务',failed:true,detail:resultIssue[code??'unavailable']});
+    if(code!=='waiting'&&code!=='blocked'&&code!=='return_failed'&&!generationFailure(code??null))report(id,{label:'需核对原任务',failed:true,detail:resultIssue[code??'unavailable']});
     throw e;
   }).finally(()=>collecting.delete(key));
   collecting.set(key,{operation,listen(notify){
@@ -184,7 +188,7 @@ export function useRecoverImages(canvas:string){
         if(closed)return;
         if(failure){
           clearPending(node,id);
-          const notice=generationFailure(failure,!!video);
+          const notice=generationFailure(failure);
           if(notice&&notices.get(id)?.label!==notice.label){
             report(id,notice);
             invalidate('/api/t/gen_tasks');
@@ -263,31 +267,30 @@ async function readSpaceResult(id:string,node:string,video:boolean,step:Progress
   if(result.stage==='lostTask'||result.stage==='unconfirmed'){
     if(!recover||recover!==result.sha){step(result.stage,result.sha);throw Error();}
   }else if(result.stage!=='ready'){
-    const failure=generationFailure(result.stage,video);
+    const failure=generationFailure(result.stage);
     if(failure){
       clearPending(node,id);
       report(id,failure);
       invalidate('/api/t/gen_tasks');
     }
     if(result.stage==='waiting')reportWait(id,result);
-    if(result.stage==='blocked')report(id,{label:'结果待核对',failed:true,detail:resultIssue.blocked,canRecover:result.canRecover});
+    if(result.stage==='blocked'||result.stage==='return_failed')report(id,{
+      label:result.stage==='return_failed'?'回传失败':'结果待核对',failed:true,
+      detail:result.oversize?t('原件 {size} MiB，超过 64 MiB 上限，未回传。请让 Muse 保留原件，勿重复生成。',{size:Math.ceil(result.oversize/104857.6)/10}):resultIssue[result.stage],
+      canRecover:result.canRecover,
+      count:result.count?String(result.received)+' / '+result.count:undefined
+    });
     step(Object.hasOwn(resultIssue,result.stage)?result.stage as ResultIssue:'unavailable');
     throw Error();
   }
   step('address');
-  if(!Number.isSafeInteger(result.bytes)||result.bytes<=0||result.bytes>32*1024*1024||!result.mime.startsWith(video?'video/':'image/'))throw Error();
+  if(!Number.isSafeInteger(result.bytes)||result.bytes<=0||result.bytes>64*1024*1024||!result.mime.startsWith(video?'video/':'image/'))throw Error();
   const segments=result.parts??[{url:result.url,bytes:result.bytes,sha:result.sha}];
   if(result.parts&&(!result.sha||segments.length!==Math.ceil(result.bytes/4194304)))throw Error();
   const files:Blob[]=[];
   for(const [i,part] of segments.entries()){
     step('address');
-    const url=part.url;
-    if(!url||/[\s\\?#]/.test(url))throw Error();
-    if(!/^\.\/blobs\/[A-Za-z0-9_-][A-Za-z0-9._~=-]*$/.test(url)){
-      const parsed=new URL(url);
-      if(parsed.origin!==location.origin||parsed.protocol!=='https:'||parsed.username||parsed.password||
-         !parsed.pathname.includes('/blobs/'))throw Error();
-    }
+    const url=storedUrl(part.url);
     step('read');
     if(result.parts)report(id,{label:'正在核验原件',count:(i+1)+' / '+segments.length});
     const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
@@ -318,12 +321,14 @@ async function readSpaceResult(id:string,node:string,video:boolean,step:Progress
     decoded.close();
   }
   step('upload');
-  const file=result.previous?.sha===sha?result.previous:await uploadFile(blob,'MusePot-'+id+(EXT[blob.type]??''),(done,total)=>
+  // The space already holds a returned film. Only its cover is new.
+  const kept=result.adopt&&result.previous?.sha!==sha;
+  const file=result.previous?.sha===sha?result.previous:kept?{id:crypto.randomUUID().replaceAll('-','').slice(0,16)}:await uploadFile(blob,'MusePot-'+id+(EXT[blob.type]??''),(done,total)=>
     report(id,done===total?{label:'正在校验文件'}:{label:'正在保存候选',count:done+' / '+total}));
   if(frame)report(id,{label:'正在上传封面'});
   const poster=frame?(await uploadFile(frame,'poster.jpg')).id:undefined;
   step('attach');
-  return api<Take>('/api/takes/attach',{body:{id,node,file:file.id,poster,seconds,sha,recover}});
+  return api<Take>('/api/takes/attach',{body:{id,node,file:file.id,poster,seconds,sha,recover,...(kept&&{adopt:true})}});
 }
 
 export function Review({boards,pendingJob,analysisRevision,input,shot,node,close,quick:template,done,remix=false,version,retryOf}:{
@@ -465,7 +470,7 @@ export function Review({boards,pendingJob,analysisRevision,input,shot,node,close
     <section className="v-stack">
       {space&&unknown&&notice?.canRecover&&<details><summary>{t('补回已有原件')}</summary>
         <p>{t('请让 Muse 提供原件字节数、整件 SHA-256 和按 4 MiB 切分的各片 SHA-256，以空格分隔。确认后仅接收该文件，20 分钟内有效。')}</p>
-        <textarea className="textarea" aria-label={t('原件清单')} value={manifest} onChange={e=>setManifest(e.target.value)} maxLength={700}/>
+        <textarea className="textarea" aria-label={t('原件清单')} value={manifest} onChange={e=>setManifest(e.target.value)} maxLength={1200}/>
         <button className="btn line" disabled={sending||!manifest.trim()} onClick={allowOriginal}>{t('确认接收原件')}</button>
       </details>}
       {space&&unknown&&notice?.label==='原片回传中'&&<small style={{overflowWrap:'anywhere'}}>{t('任务编号')} {key}</small>}

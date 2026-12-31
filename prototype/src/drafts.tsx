@@ -1,7 +1,7 @@
 import { t } from './i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ApiError, api, dataChanged, db, invalidate } from './api';
-import { Sheet } from './ui';
+import { ask, Sheet } from './ui';
 import { toast } from './ui-store';
 import { inSpace } from './transport';
 import type { RowMap, TableName } from '../shared/model';
@@ -9,7 +9,7 @@ import type { RowMap, TableName } from '../shared/model';
 type Fields = Record<string, unknown>;
 type Draft = {
   table: TableName; id: string; base: Fields; patch: Fields;
-  timer?: number; saving?: Promise<boolean>; error?: string; conflict?: Fields; volatile?: boolean;
+  timer?: number; saving?: Promise<boolean>; error?: string; conflict?: Fields; volatile?: boolean; sent?: Fields;
   stored?: string; revision?: number; unconfirmed?:boolean;
 };
 const prefix = 'musepot:pending:';
@@ -105,7 +105,7 @@ function flush(d: Draft): Promise<boolean> {
   d.saving = (async () => {
     try {
       while (pending.get(keyOf(d)) === d) {
-        const sent = { ...d.patch };
+        const sent = d.sent = { ...d.patch };
         const saved = await db.patch(d.table, d.id, sent, { silent: true, base: d.base });
         for (const k of Object.keys(sent)) {
           if (d.patch[k] === sent[k]) { delete d.patch[k]; delete d.base[k]; }
@@ -130,6 +130,32 @@ function flush(d: Draft): Promise<boolean> {
     } finally { d.saving = undefined; }
   })();
   return d.saving;
+}
+
+// The workspace moved on. Drop drafts it already holds and keep those whose
+// original values are untouched. Anything else could lose work, so stop there.
+export async function settleDrafts(read:(path:string)=>Promise<Fields|undefined>) {
+  for (const d of [...pending.values()]) {
+    const row = await read(`/api/t/${d.table}/${d.id}`);
+    if (pending.get(keyOf(d)) !== d) continue;
+    if (!row || d.conflict) return false;
+    const same = (k: string, v: unknown) => JSON.stringify(row[k]) === JSON.stringify(v);
+    // An unanswered save landed only if every field it carried is there.
+    if (d.unconfirmed) {
+      const sent = d.sent ?? d.patch;
+      if (!Object.keys(sent).every(k => same(k, sent[k]))) return false;
+      for (const k of Object.keys(sent)) if (k in d.base) d.base[k] = row[k];
+    }
+    if (!Object.keys(d.patch).every(k => same(k, d.patch[k]) || same(k, d.base[k]))) return false;
+    if (d.saving) continue;
+    for (const k of Object.keys(d.patch)) if (same(k, d.patch[k])) { delete d.patch[k]; delete d.base[k]; }
+    d.unconfirmed = false;
+    d.error = undefined;
+    if (Object.keys(d.patch).length) schedule(d, 600);
+    else { clearTimeout(d.timer); pending.delete(keyOf(d)); }
+    persist(d);
+  }
+  return true;
 }
 
 export function pendingFields(table:TableName,id:string) {
@@ -203,9 +229,8 @@ export function SaveIssues() {
             d.unconfirmed=false;
             void flush(d);
           }}>{t(d.conflict ? '用本机版本覆盖' : '重试保存')}</button>
-          <button className="btn" onClick={() => {
-            if (d.saving) return;
-            if (!confirm(t('放弃这份本机草稿，载入服务器内容？'))) return;
+          <button className="btn" onClick={async () => {
+            if (d.saving || !await ask(t('放弃这份本机草稿，载入服务器内容？'), t('放弃本机草稿')) || d.saving) return;
             clearTimeout(d.timer);
             pending.delete(keyOf(d));
             persist(d);

@@ -15,7 +15,7 @@ const live=async(tx,table,id)=>{
 };
 const branch=s=>s.video?'video':s.refs.some(r=>r.file)?'referenceImage':'image';
 const validReceipt=(r,video)=>typeof r?.blobKey==='string'&&r.blobKey.length>0&&r.blobKey.length<=1024&&
-  Number.isSafeInteger(r.bytes)&&r.bytes>0&&r.bytes<=32*1024*1024&&
+  Number.isSafeInteger(r.bytes)&&r.bytes>0&&r.bytes<=64*1024*1024&&
   (video?['video/mp4','video/webm']:['image/jpeg','image/webp','image/png']).includes(r.contentType);
 
 import {readBytes} from './uploads.mjs';
@@ -39,7 +39,8 @@ export async function readReference(body,build,{job,ticket,order,index},expand){
   check(index===undefined?count<=8:Number.isSafeInteger(index)&&index>=0&&index<count,403,'Unavailable');
   const parts=[];
   for(let i=index??0;i<(index===undefined?count:index+1);i++){
-    const part=get('_parts',id+':'+i);
+    const stored=get('_media',id)?.parts?.[i];
+    const part=get('_parts',id+':'+i)??(stored&&{id,index:i,stored});
     check(part?.id===id&&part.index===i,403,'Unavailable');
     if(part.stored)await expand(part);
     const bytes=Uint8Array.from(atob(part.base64),c=>c.charCodeAt(0));
@@ -82,10 +83,11 @@ async function agentRequest(tx,scope,job){
     'readreference 的 result 为 JSON。count≤8 可整取，更多则 args 追加 index=0 到 count-1 逐片读。优先从工具提供的完整输出文件读取，按序将 parts 数组每项分别 base64 解码后拼接，保存在临时目录。逐图实算字节数和 SHA-256，必须与创作数据一致。无法取得完整文件就停止，不要猜测、抄写或降质。回传时如有 read 参考，另在 args.sourceSha 填所有 read 原件实测小写 SHA-256 按顺序用英文逗号拼接。',
     spec.video?'只调用一次内置视频生成，按所选整秒和比例输出 MP4 或 WebM。':'只调用一次内置参考图生成，输出 PNG、JPEG 或 WebP。',
     '只使用已有额度，遇到额外付费或能力不足即停止并说明失败。不要重试生成，不要另行渲染替代品。',
-    '仅当生成工具明确失败且无任何产物，使用下方同一 returnmedia、job、ticket 和宿主指定的 invocation_id 回报一次，args.base64 填空字符串，另加 args.failure。工具明确报 model_overloaded 时填 model_overloaded，其他确定无产物的生成失败填 generation_failed。有 read 参考时仍按前述传 sourceSha。不得根据创作数据填写错误。状态未知、超时、超限、切片或回传失败都禁止报生成失败。不要重试。',
+    '只依据本次工具结果，禁止按创作数据、用时、HTTP 状态码或剩余额度猜测失败原因。仅在工具明确终止且没有产物时，用下方同一 returnmedia、job、ticket 和宿主指定的 invocation_id 回报一次，args.base64 填空字符串，另加 args.failure。明确 model_overloaded 或模型繁忙填 model_overloaded，明确生成额度耗尽填 quota_exceeded，明确生成超时终止填 generation_timeout，其他明确无产物的失败填 generation_failed。限流不代表额度耗尽。网络、轮询超时或状态不明不要报失败。有 read 参考时仍须传 sourceSha。',
+    '已有产物但在首次发送文件前确定无法回传（如超过大小上限、无法切片），保留原件，仅按上述空字符串方式回报 return_failed。只有超过大小上限时另加 args.size（数字，整件字节数），不加 index 或 sha。已尝试传文件、响应不明或已有分片时禁止发失败回执。不要重试生成。',
     '生成成功后只向本次请求空间调用 artifact.invoke_action。使用下列参数，将占位符替换为本次生成结果的本地路径。不得回传输入文件。保留宿主指定的 invocation_id（如有）。只有 returnmedia 的 result 明确返回 JSON status 503，才可用完全相同的参数和文件再回传一次。超时、无响应或其他情况均不得重传。绝不重新生成。',
     '回传前只解析一次下方回传模板。每片按模板复制 args，不能手抄、拼接、截断或替换 ticket。每次调用前逐字比对 args.ticket 与模板原值，必须相同且为 64 位小写十六进制。sha 必须另取整件的 64 位小写十六进制摘要，不能混入票据。校验不符时不要调用，回到原模板核对，无法确认则保留原件并停止。',
-    '先量输出原件。≤4194304 字节按下方参数整件回传。超过 33554432 字节保留原片并报告超限。中间大小必须在本地按原始字节每 4194304 字节切成连续文件，末片可短。逐片沿用下方 slug、job、ticket、sourceSha（如有），args 另加 index（数字，从0递增）、size（整件字节数）、sha（整件小写 SHA-256），base64.$file 指向当前片。非末片 action_name 改为 returnpart，不附 invocation_id，须每次取得 result.status 201 后才继续。仅末片用 returnmedia 和宿主指定的 invocation_id。无法切片或失败则保留原件并说明，不再生成。',
+    '先量输出原件。≤4194304 字节按下方参数整件回传。超过 67108864 字节保留原片，按上文回报 return_failed 和 size。中间大小必须在本地按原始字节每 4194304 字节切成连续文件，末片可短。逐片沿用下方 slug、job、ticket、sourceSha（如有），args 另加 index（数字，从0递增）、size（整件字节数）、sha（整件小写 SHA-256），base64.$file 指向当前片。非末片 action_name 改为 returnpart，不附 invocation_id，须每次取得 result.status 201 后才继续。仅末片用 returnmedia 和宿主指定的 invocation_id。无法切片或失败则保留原件并说明，不再生成。',
     JSON.stringify({slug:scope.target,action_name:'returnmedia',args:{job:job.id,ticket,base64:{$file:'<output>'}}}),
     '创作数据',JSON.stringify(brief)
   ].join('\n');
@@ -96,10 +98,11 @@ async function agentRequest(tx,scope,job){
 
 // A one-use upload only stages bytes. The authenticated owner must still verify the host task.
 const piece=4194304;
-const failureCode=code=>code==='model_overloaded'||code==='generation_failed';
+const maxSize=16*piece;
+const failureCode=code=>['model_overloaded','quota_exceeded','generation_timeout','generation_failed'].includes(code);
 const hashPattern=/^[a-f0-9]{64}$/;
 function validPlan(size,sha){
-  return Number.isSafeInteger(size)&&size>0&&size<=8*piece&&typeof sha==='string'&&hashPattern.test(sha);
+  return Number.isSafeInteger(size)&&size>0&&size<=maxSize&&typeof sha==='string'&&hashPattern.test(sha);
 }
 
 export async function stageAgentFile(body,build,{job,ticket,base64,sourceSha,index,size,sha,failure},partial=false){
@@ -120,8 +123,17 @@ export async function stageAgentFile(body,build,{job,ticket,base64,sourceSha,ind
   const parts=slot.parts??[];
   const split=index!==undefined||size!==undefined||sha!==undefined;
   if(failure!==undefined){
-    check(!partial&&!split&&!plan&&!resuming&&!parts.length&&base64===''&&
-      failureCode(failure),422,'Invalid failure');
+    const oversize=failure==='return_failed'&&index===undefined&&sha===undefined&&Number.isSafeInteger(size)&&size>maxSize;
+    check(!partial&&(!split||oversize)&&!plan&&!resuming&&!parts.length&&base64===''&&
+      (failureCode(failure)||failure==='return_failed'),422,'Invalid failure');
+    if(failure==='return_failed'){
+      // Consume the ticket but retain the task for owner recovery after expiry.
+      delete slot.ticket;
+      delete slot.sources;
+      slot.returnFailed=true;
+      if(oversize)slot.oversize=size;
+      return {body:JSON.stringify(rows),expires:slot.expires,failure:true};
+    }
     Object.assign(task,{status:'failed',error:failure,updated_at:Date.now(),input:null,outputKey:null});
     const next=JSON.stringify(rows.filter(r=>r.kind!=='_agent'||r.id!==job));
     return {body:next,expires:slot.expires,failure:true};
@@ -177,9 +189,11 @@ async function agentResult(tx,task,media,build){
   if(slot?.recovery&&!slot.receipt&&!slot.parts&&slot.taskId&&Date.now()>=slot.expires)
     return {stage:'blocked',canRecover:true};
   if(!slot||slot.build!==build&&!media?.previous?.includes(slot.build))return {stage:'unknown'};
-  if(!slot.receipt&&Date.now()>=slot.expires)return {stage:'blocked',canRecover:!!slot.taskId};
-  if(slot.build!==build)return {stage:'unknown'};
   const progress=slot.parts||slot.recovery?{phase:'returning',received:slot.parts?.length??0,count:Math.ceil((slot.size??slot.recovery.size)/piece)}:{};
+  if(!slot.receipt&&Date.now()>=slot.expires)
+    return {stage:slot.returnFailed||slot.parts?.length?'return_failed':'blocked',canRecover:!!slot.taskId&&!(slot.oversize>maxSize),oversize:slot.oversize,...progress};
+  if(slot.build!==build)return {stage:'unknown'};
+  if(slot.returnFailed)return {stage:'return_failed',canRecover:false,oversize:slot.oversize};
   if(slot.recovery&&!slot.receipt)return {stage:'waiting',...progress};
   let status;
   if(slot.taskId&&!slot.recovery){
@@ -189,6 +203,7 @@ async function agentResult(tx,task,media,build){
     if(['queued','running'].includes(status.status))return {stage:Date.now()<slot.expires?'waiting':'blocked',phase:slot.receipt?'confirming':status.status,...progress};
     // The host may have accepted the inbox while this poll was in flight.
     if(status.status==='completed'&&!slot.receipt&&status.returnContractStatus==='satisfied')return {stage:'waiting',phase:'confirming'};
+    if(!slot.receipt&&slot.parts?.length&&['failed','completed'].includes(status.status))return {stage:'return_failed',...progress};
     if(status.completedAction!=null&&String(status.completedAction).toLowerCase()!=='returnmedia')return {stage:'wrongAction'};
   }
   if(!slot.receipt)return {stage:slot.taskId?'blocked':'unknown'};
@@ -323,7 +338,7 @@ export function generationRoutes(scope,store,port){
           }catch{return {...base,stage:'address'};}
           const files=await tx.list('files',{deleted_at:null});
           const previous=files.find(f=>f.name?.startsWith('MusePot-'+task.id+'.')&&f.size===receipt.bytes&&f.mime===receipt.contentType);
-          return {...base,stage:stage??'ready',url,parts,bytes:receipt.bytes,mime:receipt.contentType,sha:receipt.sha256,
+          return {...base,stage:stage??'ready',adopt:!!port.saveBlob&&!!task.agent&&spec.video,url,parts,bytes:receipt.bytes,mime:receipt.contentType,sha:receipt.sha256,
             previous:previous&&{id:previous.id,sha:previous.sha256}};
         });
         return;
@@ -346,15 +361,26 @@ export function generationRoutes(scope,store,port){
           await tx.put('_agent',b.id,{build:scope.build,taskId,expires:Date.now()+lifetime,recovery:{size,sha,hashes}});
           return {id:b.id};
         }
-        const file=await live(tx,'files',b.file);
-        const {receipt,stage,ownerFile}=job.agent?await agentResult(tx,job,port.media,scope.build):await resultFor(job,port.media);
+        const {receipt,segments,stage,ownerFile}=job.agent?await agentResult(tx,job,port.media,scope.build):await resultFor(job,port.media);
+        const now=Date.now();
+        let file;
+        if(b.adopt===true){
+          // Every returned piece was checked on arrival and the owner's page has
+          // just verified the whole file. Keep those pieces where they are.
+          check(port.saveBlob&&job.agent&&spec.video&&receipt&&b.sha===receipt.sha256&&/^[a-f0-9]{16}$/.test(b.file)&&
+            !await tx.get('files',b.file),422,'生成文件与回执不一致');
+          file={name:'MusePot-'+job.id+(receipt.contentType==='video/webm'?'.webm':'.mp4'),mime:receipt.contentType,
+            size:receipt.bytes,path:null,sha256:receipt.sha256,id:b.file,created_at:now,updated_at:now,deleted_at:null};
+          await tx.put('files',file.id,file);
+          await tx.put('_media',file.id,{id:file.id,piece,
+            blobs:(segments??[receipt]).map(p=>({key:p.blobKey,sha:p.sha256}))});
+        }else file=await live(tx,'files',b.file);
         const recovered=job.agent&&!!receipt&&(stage==='lostTask'||stage==='unconfirmed');
         if(recovered)check(b.recover===receipt.sha256,403,'请先确认导回暂存文件');
         check(receipt&&file.size===receipt.bytes&&file.mime===receipt.contentType&&(!b.sha||file.sha256===b.sha)&&
           (!receipt.sha256||file.sha256===receipt.sha256),422,'生成文件与回执不一致');
         if(spec.video)check((await live(tx,'files',b.poster)).mime==='image/jpeg'&&
           Number.isFinite(b.seconds)&&b.seconds>0,422,'请核对视频和封面');
-        const now=Date.now();
         const take={id:b.id,canvas_id:node.canvas_id,node_id:b.node,shot_id:null,file:file.id,poster:spec.video?b.poster:file.id,
           spec,status:'done',stage:ownerFile?'原片补回 · 所有者确认':recovered?'暂存导回 · 平台未确认':'空间生成导回',actual_seconds:spec.video?b.seconds:null,created_at:now,updated_at:now,deleted_at:null};
         await tx.put('takes',b.id,take);

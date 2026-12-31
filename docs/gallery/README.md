@@ -1,6 +1,6 @@
 # MusePot · Spring, by Post
 
-[← README](../../README.md) · **English** · [简体中文](README.zh-CN.md) · <a href="../../CHANGELOG.md">v1.0.35</a>
+[← README](../../README.md) · **English** · [简体中文](README.zh-CN.md) · <a href="../../CHANGELOG.md">v1.0.36</a>
 
 A red paper swallow carries a golden seed across a snowbound town. Its destination is the bare tree beside the clock tower.
 

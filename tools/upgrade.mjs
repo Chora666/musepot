@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {join,dirname,basename,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readFileSync,writeFileSync,mkdirSync,lstatSync,realpathSync} from 'node:fs';
+import {readFileSync,readdirSync,writeFileSync,mkdirSync,lstatSync,realpathSync} from 'node:fs';
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const config='server/src/target.ts';
@@ -119,7 +119,21 @@ export function upgrade(mode,patch,sha,slug,live,stage){
 }
 // Check a frozen copy, never the active database. Keep identifiers, contents
 // and private receipts off stdout. Live owner and host identity are checked separately.
-export async function inspectBackup(db,origin,slug,receipt){
+// The file store is copied beside the snapshot. Match by content, since its
+// internal layout belongs to the host.
+function savedFiles(folder){
+  const found=new Set();
+  const walk=path=>{
+    for(const entry of readdirSync(path,{withFileTypes:true})){
+      const child=join(path,entry.name);
+      if(entry.isDirectory())walk(child);
+      else if(entry.isFile())found.add(digest(readFileSync(child)));
+    }
+  };
+  walk(folder);
+  return found;
+}
+export async function inspectBackup(db,origin,slug,receipt,folder){
   const row=db.prepare("SELECT * FROM mp_installation WHERE id=1").get();
   const owner=db.prepare("SELECT scope,checked_at FROM mp_owner_check WHERE id=1").get();
   assert(row?.state==='private' && row.delivery===null && owner?.scope===row.scope,'Missing private installation');
@@ -129,7 +143,7 @@ export async function inspectBackup(db,origin,slug,receipt){
   assert(receipt.state==='private' && receipt.entryReady===false && receipt.ledgerHash===ledger.hash &&
     receipt.digest===digest(row.body) && receipt.seq===row.seq,'Receipt mismatch');
   const records=JSON.parse(row.body);
-  const parts=new Map(),files=[];
+  const parts=new Map(),media=new Map(),files=[];
   const lookup=db.prepare('SELECT base64 FROM mp_transfer_parts WHERE scope=? AND digest=?');
   // A sealed, expired inbox has no remaining writer. Keep both records unchanged.
   const expired=new Set();
@@ -152,10 +166,13 @@ export async function inspectBackup(db,origin,slug,receipt){
       assert(!parts.has(id));
       parts.set(id,value);
     }
+    if(kind==='_media')media.set(id,value);
   }
+  const stored=[...media.values()].some(m=>m.blobs)?savedFiles(folder):null;
   const tx={get(kind,key){
     assert(kind==='_parts');
-    const part=parts.get(key);
+    const [id,index]=key.split(':'),held=media.get(id)?.parts[index];
+    const part=parts.get(key)??(held&&{id,index:Number(index),stored:held});
     parts.delete(key);
     if(!part?.stored)return part;
     const base64=lookup.get(row.scope,part.stored)?.base64;
@@ -163,7 +180,12 @@ export async function inspectBackup(db,origin,slug,receipt){
     return {...part,base64};
   }};
   for(const file of files){
-    assert(Number.isSafeInteger(file.size)&&file.size>0&&file.size<=32*1024*1024);
+    assert(Number.isSafeInteger(file.size)&&file.size>0&&file.size<=64*1024*1024);
+    const {blobs,piece}=media.get(file.id)??{};
+    if(blobs){
+      assert(blobs.length===Math.ceil(file.size/piece)&&blobs.every(b=>stored.has(b.sha)),'Missing stored file');
+      continue;
+    }
     await readBytes(tx,file.id,file.size,file.sha256);
   }
   assert(!parts.size,'Unmatched fragments');
@@ -180,7 +202,7 @@ export async function checkCopy(mode,patch,sha,slug,live,snapshot,receipt){
   const db=new DatabaseSync(snapshot,{readOnly:true});
   try{
     db.exec('PRAGMA query_only=ON; BEGIN');
-    return await inspectBackup(db,previous[0],slug,receipt);
+    return await inspectBackup(db,previous[0],slug,receipt,snapshot+'.files');
   }finally{db.close();}
 }
 

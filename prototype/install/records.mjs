@@ -120,9 +120,11 @@ export function conditionalStore(load,commit){
     const records=JSON.parse(body);
     requireValue(Array.isArray(records),500,'Invalid records');
     const find=(kind,id)=>records.findIndex(r=>r.kind===kind&&r.id===id);
-    let dirty=false;
+    let dirty=false,limit=480*1024;
     const result=await run({
       entryReady:true,
+      // Ordinary writes stop earlier, so a full workspace can still delete.
+      spare(){limit=512*1024;},
       async get(kind,id){return copy(records[find(kind,id)]?.value??null);},
       async list(kind,where={}){
         return records.filter(r=>r.kind===kind&&Object.entries(where).every(([k,v])=>
@@ -140,7 +142,8 @@ export function conditionalStore(load,commit){
     });
     if(dirty){
       const next=JSON.stringify(records);
-      requireValue(new TextEncoder().encode(next).length<=512*1024,413,'Snapshot too large');
+      const size=value=>new TextEncoder().encode(value).length;
+      requireValue(size(next)<=limit||next.length<body.length&&size(next)<=size(body),413,'Snapshot too large');
       requireValue(await commit(scope,seq,next)===seq+1,409,'Workspace changed');
     }
     return result;

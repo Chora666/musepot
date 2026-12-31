@@ -53,6 +53,22 @@ export function previewPlan(message:string,task:string|null,c:Context,plan:Agent
   if(plan.kind==='cards'){
     if(!c.canvasId)stale();
     for(const n of plan.cards)for(const id of n.inputs)labels[id]=card(c,id).title;
+  }else if(plan.kind==='attach'){
+    if(!c.canvasId)stale();
+    const asset=live(get('assets',plan.assetId));
+    if(!asset.files.includes(plan.fileId))stale();
+    const file=live(get('files',plan.fileId));
+    const mediaType=file.mime.startsWith('video/')?'video':file.mime.startsWith('image/')?'image':null;
+    if(!mediaType||!fileAvailable(file.id))stale();
+    labels[plan.assetId]=asset.title||'素材';
+    labels[plan.fileId]=file.name;
+    if(plan.nodeId){
+      const target=card(c,plan.nodeId);
+      const hasTake=list('takes',{node_id:target.id,status:'done'}).some(t=>!!t.file);
+      const hasTask=list('gen_tasks',{node_id:target.id}).some(t=>['queued','pending','running'].includes(t.status));
+      if(target.type!==mediaType||target.data.file||target.data.sourceTaskId||hasTake||hasTask)stale();
+      labels[target.id]=target.title;
+    }
   }else if(plan.kind==='connect'||plan.kind==='disconnect'){
     const {from,to}=endpoints(c,plan);
     preview.order=[from,to];
@@ -87,6 +103,30 @@ function apply(c:Context,p:Preview){
   }else if(plan.kind==='shots'){
     const sort=list('shots',{project_id}).reduce((n,r)=>Math.max(n,r.sort),0);
     plan.visuals.forEach((visual,i)=>ids.push(insert('shots',{project_id,visual,duration:3,outline_id:c.sceneId,sort:sort+i+1}).id));
+  }else if(plan.kind==='attach'){
+    const asset=live(get('assets',plan.assetId));
+    if(!asset.files.includes(plan.fileId))stale();
+    const file=live(get('files',plan.fileId));
+    const mediaType=file.mime.startsWith('video/')?'video':file.mime.startsWith('image/')?'image':null;
+    if(!mediaType||!fileAvailable(file.id))stale();
+    const mediaData:CanvasNode['data']={file:file.id,mime:file.mime,refs:[{name:file.name,file:file.id,media:mediaType,
+      use:mediaType==='video'?'视频参考':'图片参考',...(mediaType==='image'?{poster:file.id}:{})}]};
+    if(plan.nodeId){
+      const target=card(c,plan.nodeId);
+      const hasTake=list('takes',{node_id:target.id,status:'done'}).some(t=>!!t.file);
+      const hasTask=list('gen_tasks',{node_id:target.id}).some(t=>['queued','pending','running'].includes(t.status));
+      if(target.type!==mediaType||target.data.file||target.data.sourceTaskId||hasTake||hasTask)stale();
+      previous=target.data;
+      update('canvas_nodes',target.id,{data:{...target.data,...mediaData,refs:[...(target.data.refs??[]),...mediaData.refs!]}});
+      nodeId=target.id;
+      ids.push(target.id);
+    }else{
+      const canvas_id=canvasId!;
+      const start=list('canvas_nodes',{canvas_id}).reduce((x,n)=>Math.max(x,n.x+n.w+96),0);
+      const created=insert('canvas_nodes',{canvas_id,title:plan.title,type:mediaType,data:mediaData,x:start,y:0,w:320,h:220});
+      nodeId=created.id;
+      ids.push(created.id);
+    }
   }else if(plan.kind==='connect'||plan.kind==='disconnect'){
     const {from,to}=endpoints(c,plan);
     previous=card(c,to).data;
@@ -131,7 +171,10 @@ function undo(c:Context,p:Preview,r:Receipt){
   if(version(c.projectId,p.result?.canvasId)!==r.after)stale();
   const kind=p.plan.kind;
   if(kind==='rename')update('projects',c.projectId!,{title:c.project});
-  else if(kind==='connect'||kind==='disconnect'){
+  else if(kind==='attach'){
+    if(p.plan.nodeId)update('canvas_nodes',p.result!.nodeId!,{data:r.previous});
+    else recycle('canvas_nodes',r.ids[0]);
+  }else if(kind==='connect'||kind==='disconnect'){
     if(kind==='connect')softDelete('canvas_edges',r.ids[0]);
     else restore('canvas_edges',r.ids[0]);
     update('canvas_nodes',p.result!.nodeId!,{data:r.previous});

@@ -1,9 +1,9 @@
-import { Picture, Movie, Sound } from '../Media';
+import { Picture, stopPreview, useInterruptedMedia, useMedia, useMediaProgress, useVideoPreview } from '../Media';
 import { t, tn } from '../i18n';
 import { CaptureButton } from './QuickCapture';
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useDraft } from '../drafts';
-import { db, fileUrl, invalidate, q, run, uploadFile, useQuery } from '../api';
+import { api, db, fileUrl, invalidate, q, retryRead, uploadFile, useQuery } from '../api';
 import { nav, setQuery, useRoute } from '../router';
 import { AutoText, Icon, MoreButton, Select, showMenu, timeAgo } from '../ui';
 import { DownloadButton } from '../DownloadButton';
@@ -12,6 +12,33 @@ import { ASSET_KINDS } from '../../shared/labels';
 import type { Asset, FileRow, Idea, Project, Shot } from '../../shared/model';
 
 const formats = [['', '全部'], ['ideas', '灵感'], ['image', '图片'], ['video', '视频'], ['audio', '声音'], ['settings', '设定']] as const;
+
+// Uploads outlive the open detail, so leaving and returning still shows them.
+type Upload = { asset: string; file: File; sent: number; saved?: string; error?: string };
+let uploads: Upload[] = [];
+let sending = Promise.resolve();
+const watchers = new Set<() => void>();
+const showUploads = (next = [...uploads]) => { uploads = next; watchers.forEach(fn => fn()); };
+const watchUploads = (fn: () => void) => { watchers.add(fn); return () => { watchers.delete(fn); }; };
+
+async function send(row: Upload) {
+  try {
+    row.saved ??= (await uploadFile(row.file, row.file.name, (done, total) => { row.sent = done / total; showUploads(); })).id;
+    for (let last = false; ; last = true) {
+      // Read the current list: it may have changed during a long upload.
+      const { files } = await api<Asset>(`/api/t/assets/${row.asset}`);
+      if (files.includes(row.saved)) { invalidate('/api/t/assets'); break; }
+      try { await db.patch('assets', row.asset, { files: [...files, row.saved] }, { base: { files } }); break; }
+      catch (e) { if (last) throw e; }
+    }
+    invalidate('/api/t/files');
+    showUploads(uploads.filter(u => u !== row));
+  } catch (e) { row.error = (e as Error).message; showUploads(); }
+}
+function queue(rows: Upload[]) {
+  showUploads([...uploads.filter(u => !rows.includes(u)), ...rows]);
+  for (const row of rows) sending = sending.then(() => send(row));
+}
 
 export function LibraryTabs({ active }: { active: string }) {
   return <div className="tabs asset-tabs">
@@ -82,6 +109,7 @@ function AssetDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { data: a } = useQuery<Asset>(`/api/t/assets/${id}`);
   const [v, setV] = useDraft('assets', a);
   const fileIn = useRef<HTMLInputElement>(null);
+  const rows = useSyncExternalStore(watchUploads, () => uploads).filter(u => u.asset === id);
   const { data: shots } = useQuery<Shot[]>(a?.kind === 'sound' ? q('shots') : null);
   const { data: projects } = useQuery<Project[]>(a?.kind === 'sound' ? q('projects') : null);
   if (!a || !v) return <MusePotLoader />;
@@ -94,10 +122,18 @@ function AssetDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <input className="plain h2" placeholder={t('名称')} value={v.title} onChange={(e) => setV({ title: e.target.value })} autoFocus={!a.title} />
       <AutoText className="textarea" minRows={5} placeholder={t('描述、设定、使用说明…')} value={v.body} onChange={(e) => setV({ body: e.target.value })} />
       <input className="plain muted" placeholder={t('# 标签（空格分隔）')} defaultValue={v.tags.join(' ')} onChange={(e) => setV({ tags: e.target.value.split(/\s+/).filter(Boolean) })} />
-      <div>
+      <div style={{ minWidth: 0 }}>
         <div className="between"><span className="label">{t('文件')}</span><button className="btn line asset-add-file" onClick={() => fileIn.current?.click()}><Icon name="plus" size={16} />{t('添加')}</button></div>
-        <div className="stack" style={{ gap: 8 }}>{a.files.map((f) => <AssetFile key={f} id={f} onRemove={() => db.patch('assets', id, { files: a.files.filter((x) => x !== f) })} />)}</div>
-        <input ref={fileIn} hidden type="file" multiple accept="image/*,audio/*,video/*" onChange={async (e) => { const ids: string[] = []; for (const f of Array.from(e.target.files ?? [])) { const r = await run(uploadFile(f, f.name)); if (r) ids.push(r.id); } e.target.value = ''; invalidate('/api/t/files'); await db.patch('assets', id, { files: [...a.files, ...ids] }); }} />
+        <div className="stack" style={{ gap: 8, minWidth: 0 }}>{a.files.map((f) => <AssetFile key={f} id={f} onRemove={() => db.patch('assets', id, { files: a.files.filter((x) => x !== f) })} />)}
+          {rows.map((u, i) => <div key={i} className="asset-upload">
+            <div className="row"><span className="ellipsis grow">{u.file.name}</span>
+              <span className="muted" role="status">{u.error ? t('上传失败') : u.sent || u === uploads.find(x => !x.error) ? t('正在上传') + ' ' + Math.floor(u.sent * 100) + '%' : t('等待上传')}</span>
+              {u.error && <><button className="btn line" onClick={() => { u.error = undefined; queue([u]); }}>{t('重试')}</button>
+                <button className="icon-btn" onClick={() => showUploads(uploads.filter(x => x !== u))} aria-label={t('移除')}><Icon name="close" size={16} /></button></>}
+            </div>
+            {u.error ? <span className="muted">{t(u.error)}</span> : <progress max={1} value={u.sent} aria-label={u.file.name} />}
+          </div>)}</div>
+        <input ref={fileIn} hidden type="file" multiple accept="image/*,audio/*,video/*" onChange={(e) => { queue(Array.from(e.target.files ?? [], file => ({ asset: id, file, sent: 0 }))); e.target.value = ''; }} />
       </div>
       {a.kind === 'sound' && <div><span className="label">{tn('用于（{n} 个镜头）', usedIn.length)}</span>
         {usedIn.map((s) => { const p = projects?.find((x) => x.id === s.project_id); return <button key={s.id} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav(`/projects/${s.project_id}/script?mode=shots`)}><span className="grow ellipsis">{p?.title} · {s.visual || t('镜头')}</span><span className="muted">{s.sound}</span></button>; })}
@@ -108,14 +144,32 @@ function AssetDetail({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function AssetFile({ id, onRemove }: { id: string; onRemove: () => void }) {
-  const { data: f } = useQuery<FileRow>(`/api/t/files/${id}`);
-  if (!f) return null;
+  const key = `/api/t/files/${id}`;
+  const { data: f, error, loading } = useQuery<FileRow>(key);
+  if (!f) return <div className="asset-wait" role="status">{error && !loading
+    ? <>{t('文件信息读取失败')}<button className="btn line" onClick={() => retryRead(key)}>{t('重试')}</button></> : t('正在加载…')}</div>;
   return (
-    <div className="stack" style={{ gap: 4 }}>
-      {f.mime.startsWith('image') && <Picture src={fileUrl(id)} alt="" style={{ maxWidth: '100%', borderRadius: 'var(--r)' }} />}
-      {f.mime.startsWith('audio') && <Sound controls src={fileUrl(id)} style={{ width: '100%' }} />}
-      {f.mime.startsWith('video') && <Movie controls playsInline src={fileUrl(id)} style={{ width: '100%', borderRadius: 'var(--r)' }} />}
-      <div className="row"><span className="muted ellipsis grow">{f.name}</span><DownloadButton url={fileUrl(id)} name={f.name} /><button className="icon-btn" onClick={onRemove} aria-label={t('移除')}><Icon name="close" size={16} /></button></div>
+    <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+      {/^(image|audio|video)/.test(f.mime) && <AssetMedia url={fileUrl(id)} type={f.mime.split('/')[0]} />}
+      <div className="row" style={{ minWidth: 0 }}><span className="muted ellipsis grow">{f.name}</span><DownloadButton url={fileUrl(id)} name={f.name} /><button className="icon-btn" onClick={onRemove} aria-label={t('移除')}><Icon name="close" size={16} /></button></div>
     </div>
   );
+}
+
+function AssetMedia({ url, type }: { url: string; type: string }) {
+  const original = useMedia(url);
+  const preview = useVideoPreview(type === 'video' ? url : undefined);
+  const progress = useMediaProgress(url), interrupted = useInterruptedMedia(url);
+  const [broken, setBroken] = useState(false);
+  const src = preview || original;
+  const failed = broken || original === 'data:,';
+  const style = { width: '100%', borderRadius: 'var(--r)' };
+  return <>
+    {src && !failed && (type === 'image' ? <img src={src} alt="" style={{ maxWidth: '100%', borderRadius: 'var(--r)' }} onError={() => setBroken(true)} />
+      : type === 'audio' ? <audio controls src={src} style={{ width: '100%' }} onError={() => setBroken(true)} />
+      : <video controls playsInline src={src} style={style} onError={() => preview ? stopPreview(url) : setBroken(true)} />)}
+    {(failed || !original) && <div className={'asset-wait' + (src || type === 'audio' ? '' : ' tall')} role="status">
+      {failed ? t('文件无法显示，可尝试下载') : interrupted ? t('正在恢复连接…') : t('正在加载…') + (progress === null ? '' : ' ' + Math.floor(progress * 100) + '%')}
+    </div>}
+  </>;
 }

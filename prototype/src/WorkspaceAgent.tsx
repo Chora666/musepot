@@ -90,6 +90,9 @@ function changes({plan:p,labels,skipped,order}:Preview){
   if(p.kind==='cards')return p.cards.map(n=>[
     ...n.inputs.map(id=>labels[id]),t(({text:'文本',image:'图片',video:'视频',edit:'剪辑'})[n.type])+' · '+n.title
   ].join(' → ')+'\n'+n.text);
+  if(p.kind==='attach')return [p.nodeId
+    ?t('将「{name}」加入已有节点',{name:labels[p.fileId]})+' · '+labels[p.nodeId]
+    :t('新建节点')+' · '+p.title+' · '+labels[p.fileId]];
   if(p.kind==='roughCut')return [t('新建画布')+' · '+p.title,...names,
     ...(skipped?[t('跳过 {n} 镜（无匹配素材）',{n:skipped})]:[]),
     t(p.template?editLabels[p.template]:'剪辑草稿')+' · '+(p.seconds===null?t('自动'):p.seconds+' s')+'\n'+p.prompt];

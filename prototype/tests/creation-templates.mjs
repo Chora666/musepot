@@ -190,8 +190,8 @@ test('MP-083 / CT7 · local file import, duplicate, preview, export and removal'
   await input.setInputFiles(file);
   await p.getByText('模板编号已存在').waitFor();
   await p.locator('.ct-grid button').last().click();
-  p.once('dialog',d=>d.accept());
   await btn(p,'移除模板').click();
+  await btn(p.getByRole('dialog',{name:'移除模板'}),'移除模板').click();
   await input.waitFor({state:'attached'});
   assert.equal(await p.locator('.ct-grid button').count(),12);
   assert.equal((await shots()).length,before.length);

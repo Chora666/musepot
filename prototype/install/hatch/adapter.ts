@@ -25,10 +25,10 @@ async function localIdentity(ctx:Ctx,ownerReturn:boolean){
   if(!target.slug||!/^mp-[a-f0-9]{64}$/.test(target.build)||typeof ctx.invocationId!=="string"||!ctx.invocationId.trim()||!v||
     v.source!=="local"||v.authenticated!==true||(ownerReturn?v.delegate!=="agent":!!v.delegate)||v.onBehalfOf||v.isOwner!==true||
     !v.userId?.trim()||v.ownerUserId!==v.userId||v.spaceSlug!==target.slug||ctx.slug!==target.slug)return null;
-  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,originBuild?.build??target.build,v.userId,originBuild?.version??"1.0.35"]));
+  const bytes=new TextEncoder().encode(JSON.stringify([ctx.slug,originBuild?.build??target.build,v.userId,originBuild?.version??"1.0.36"]));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const user=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  return {user,version:"1.0.35",target:target.slug,build:target.build,job:"installation"};
+  return {user,version:"1.0.36",target:target.slug,build:target.build,job:"installation"};
 }
 export const response=z.object({result:z.string()});
 export const fail=(status:number)=>({result:JSON.stringify({status,error:"Unavailable"})});
@@ -54,8 +54,8 @@ export const mediaReference=defineAction({
 
 // A helper may have no viewer. This inbox can only fill a previously reserved output.
 export const mediaInbox=(partial:boolean)=>defineAction({
-  description:partial?"Stage the next non-final 4 MiB part of a requested file. Use returnmedia for the last part.":"Return one requested media file to this workspace. Use job, ticket and base64 file. Only for explicit generation failure without output, set failure to the error code and base64 to an empty string.",
-  request:z.object({job:z.string().max(36),ticket:z.string().max(64),base64:z.string().max(5592408),failure:z.enum(["model_overloaded","generation_failed"]).optional(),
+  description:partial?"Stage the next non-final 4 MiB part of a requested file. Use returnmedia for the last part.":"Return one requested media file to this workspace. Use job, ticket and base64 file. Only before any upload, report confirmed generation failure without output or confirmed inability to transfer existing output using failure and empty base64.",
+  request:z.object({job:z.string().max(36),ticket:z.string().max(64),base64:z.string().max(5592408),failure:z.enum(["model_overloaded","quota_exceeded","generation_timeout","generation_failed","return_failed"]).optional(),
     index:z.number().int().optional(),size:z.number().int().optional(),sha:z.string().max(64).optional(),sourceSha:z.string().max(4096).optional()}),
   response,
   async handler(ctx,args){
@@ -229,7 +229,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
     ?sql`id=1 AND scope=${key} AND state='active' AND delivery IS NULL AND expires>${now()}`
     :sql`id=1 AND scope=${key} AND state='ready' AND delivery IS NOT NULL`;
   return defineAction({description:"Private installation status, owner self-check or gated workspace RPC",
-    request:z.object({payload:z.string().max(500000)}),response,
+    request:z.object({payload:z.string().max(1500000)}),response,
     async handler(ctx,args){
       try{
         const scope=await owner(ctx);
@@ -397,13 +397,40 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
         // Only an installed private owner can spend an inference, and only by sending a message.
         const chat=privateBody&&typeof ctx.inference?.complete==="function"
           ?(prompt:string,system:string,images?:{dataBase64:string,mimeType:"image/jpeg",caption:string}[])=>ctx.inference.complete(prompt,{system,...(images?.length?{images}:{}),schema:z.object({
-            text:z.string().min(1),action:z.enum(["none","text","replace","image","video"]),
+            text:z.string().min(1),action:z.enum(["none","text","replace","image","video","attach"]),
             title:z.string(),content:z.string(),aspect:z.enum(["16:9","9:16"]),seconds:z.number()
           })})
           :undefined;
+        const saved:string[]=[];
+        // Uploads need the whole file-store interface, including a way to remove files.
+        const store=privateBody&&(["put","head","getUrl","list","delete"] as const).every(name=>typeof ctx.blobs?.[name]==="function")?ctx.blobs:undefined;
         const result=await dispatch(scope,{
           media,
           chat,
+          ...(store&&{
+            async saveBlob(blobKey:string,bytes:Uint8Array,mime:string){
+              await store.put(blobKey,bytes,{public:false,contentType:mime});
+              const meta=await store.head(blobKey);
+              if(meta?.sizeBytes!==bytes.length||meta.visibility!=="private")throw Error("File not saved");
+              return blobKey;
+            },
+            blobs:async()=>(await store.list("mp-")).filter(item=>/^mp-(file|part|gen)-/.test(item.key))
+              .map(item=>({key:item.key,bytes:item.sizeBytes})),
+            dropBlob:(blobKey:string)=>store.delete(blobKey)
+          }),
+          ...(privateBody&&{
+            async fragments(){
+              const rows=await db.all<Row>(sql`SELECT digest,length(base64) AS size FROM mp_transfer_parts WHERE scope=${key}`);
+              return rows.map(r=>({digest:text(r.digest),bytes:Math.floor(n(r.size)*3/4)}));
+            },
+            // Bound to the records that were checked. A later save keeps everything.
+            async dropFragments(seq:number,digests:string[]){
+              const [a,b=a,c=a,d=a,e=a,f=a,g=a,h=a]=digests;
+              await db.all(sql`DELETE FROM mp_transfer_parts WHERE scope=${key}
+                AND digest IN (${a},${b},${c},${d},${e},${f},${g},${h})
+                AND EXISTS(SELECT 1 FROM mp_installation WHERE ${access} AND seq=${seq}) RETURNING digest`);
+            }
+          }),
           candidates:()=>Object.keys(nativeBindings(ctx,async()=>{throw Error("Read only");})),
           async canSplit(){
             if(!privateBody&&approved?.entryReady!==true)return false;
@@ -420,6 +447,7 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
             const part:Row={stored:digest};
             await expandPart(ctx,key,part);
             if(part.base64!==data)throw Error("Fragment mismatch");
+            saved.push(digest);
             return digest;
           },
           expandPart:part=>expandPart(ctx,key,part),
@@ -430,8 +458,11 @@ export function privateRpc(preview:boolean,allowCheck=false,providers?:(ctx:Ctx)
             return r&&(preview||privateBody||approved?.entryReady===true)?{seq:n(r.seq),body:text(r.body)}:null;
           },
           commit:async(seq,body)=>{
+            // Cleanup may have removed a fragment between its insert and this save.
+            let kept=sql`1=1`;
+            for(const digest of saved)kept=sql`${kept} AND EXISTS(SELECT 1 FROM mp_transfer_parts WHERE scope=${key} AND digest=${digest})`;
             const [r]=await db.all<Row>(sql`UPDATE mp_installation SET seq=seq+1,body=${body}
-              WHERE ${access} AND seq=${seq} RETURNING seq`);
+              WHERE ${access} AND seq=${seq} AND ${kept} RETURNING seq`);
             return r?n(r.seq):null;
           }
         },privateBody?JSON.stringify(query.request):args.payload,ledger,approved);
@@ -498,13 +529,19 @@ async function expandBatch(ctx:Ctx,key:string,parts:Row[]){
   for(const part of parts){
     part.base64=text(data.get(text(part.stored)));
     delete part.stored;
+    part.sha??=await fragmentSha(part.base64 as string);
   }
+}
+async function fragmentSha(base64:string){
+  const digest=await crypto.subtle.digest("SHA-256",Uint8Array.from(atob(base64),c=>c.charCodeAt(0)));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }
 
 async function expandPart(ctx:Ctx,key:string,value:Row){
   const data=await storedData(ctx,key,text(value.stored));
   delete value.stored;
   value.base64=data;
+  value.sha??=await fragmentSha(data);
 }
 async function splitParts(ctx:Ctx,key:string,body:string){
   const rows=JSON.parse(body);
@@ -587,10 +624,24 @@ export async function installer(ctx:Ctx){
     grant.approved===true&&grant.permission===permission&&grant.target===scope.target&&grant.user===key&&
     grant.build===scope.build&&grant.peer!==key&&/^[a-f0-9]{64}$/.test(grant.peer);
   async function expandBody(body:string,grant:TransferGrant){
-    const records=JSON.parse(body);
-    for(const {kind,value} of records)if(kind==="_parts"&&value.stored){
-      if(grant.splitMedia!==true)return null;
-      await expandPart(ctx,key,value);
+    const records:Row[]=[];
+    for(const record of JSON.parse(body)){
+      const {kind,id,value}=record;
+      if(kind==="_media"&&value.parts){
+        // Small files can still travel inline.
+        if(value.parts.length>2&&grant.splitMedia!==true)return null;
+        for(const [index,stored] of value.parts.entries()){
+          const part={id,index,stored};
+          await expandPart(ctx,key,part);
+          records.push({kind:"_parts",id:id+":"+index,value:part});
+        }
+        continue;
+      }
+      if(kind==="_parts"&&value.stored){
+        if(grant.splitMedia!==true)return null;
+        await expandPart(ctx,key,value);
+      }
+      records.push(record);
     }
     return JSON.stringify(records);
   }
@@ -606,7 +657,8 @@ export async function installer(ctx:Ctx){
     return {body:item.body,detached};
   }
   const references=(body:string,digest:string)=>/^[a-f0-9]{64}$/.test(digest)&&JSON.parse(body).some(
-    (r:Row)=>r.kind==="_parts"&&(r.value as Row).stored===digest);
+    (r:Row)=>r.kind==="_parts"&&(r.value as Row).stored===digest||
+      r.kind==="_media"&&((r.value as Row).parts as string[]|undefined)?.includes(digest));
   const readStored=(digest:string)=>storedData(ctx,key,digest);
   async function verifyWorkspace(grant:TransferGrant,raw:string){
     const item=await decodeTransfer(grant,raw);
@@ -632,7 +684,7 @@ export async function installer(ctx:Ctx){
       if(!allowed(grant,"export"))return {status:403};
       const row=(await released(true))?.row;
       if(!row)return {status:409};
-      if(grant.splitMedia===true&&JSON.parse(text(row.body)).some((r:Row)=>r.kind==="files"&&n((r.value as Row).size)>192*1024))
+      if(grant.splitMedia===true&&JSON.parse(text(row.body)).some((r:Row)=>r.kind==="_media"||r.kind==="files"&&n((r.value as Row).size)>192*1024))
         return packWorkspace(scope,grant.peer,n(row.seq),text(row.body),true,readStored);
       const body=await expandBody(text(row.body),grant);
       if(body===null)return {status:413};

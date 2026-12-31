@@ -335,8 +335,8 @@ export function MusePanel() {
       let slots = 12 - draftRefs.length;
       for (const file of files) {
         if (slots <= 0) { toast('每条消息最多添加 12 项参考', 'err'); break; }
-        if (inPrivateSpace() && file.size > (/^(image\/(jpeg|png|webp)|video\/(mp4|webm))$/.test(file.type)?32*1024*1024:192*1024)) {
-          toast(t('JPEG、PNG、WebP、MP4、WebM 最大 32 MiB，其他附件最大 192 KiB。'),'err');
+        if (inPrivateSpace() && file.size > (/^(image\/(jpeg|png|webp)|video\/(mp4|webm))$/.test(file.type)?64*1024*1024:192*1024)) {
+          toast(t('JPEG、PNG、WebP、MP4、WebM 最大 64 MiB，其他附件最大 192 KiB。'),'err');
           continue;
         }
         if (!file.size || file.size > 200 * 1024 * 1024) {
@@ -675,13 +675,16 @@ export function MusePanel() {
                 <strong>{plan.title}</strong>
                 {!m.applied.plan&&<>
                   {plan.kind==='replace'&&<del>{refs.find(r=>r.kind==='node')?.text}</del>}
-                  <div className="muse-tx">{plan.content}</div>
+                  <div className="muse-tx">{plan.kind==='attach'
+                    ?t(plan.nodeId?'将「{name}」加入已有节点':'新建{type}卡并加入「{name}」',{name:plan.fileName??plan.content,type:t(plan.media==='video'?'视频':'图片')})
+                    :plan.content}</div>
                   {!plan.canvasId&&<small>{t(plan.projectId?'在此项目中新建画布':'新建项目和画布')}</small>}
                   {plan.aspect&&<small>{plan.aspect}{plan.seconds?' · '+plan.seconds+' s':''} · {t('预览后再确认生成')}</small>}
                 </>}
                 <button className={m.applied.plan?'btn line':'btn primary'} disabled={!!applying} onClick={()=>void applyPlan(m)}>
                   {applying===m.id&&<span className="spinner"/>}
                   {t(m.applied.plan?'定位卡片':plan.kind==='replace'?'确认修改':plan.kind==='text'?'创建文本卡':
+                    plan.kind==='attach'?(plan.nodeId?'确认加入节点':plan.media==='video'?'新建视频卡并加入':'新建图片卡并加入'):
                     plan.kind==='image'?'建图片卡并预览':'建视频卡并预览')}
                 </button>
               </div>}

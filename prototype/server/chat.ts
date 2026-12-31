@@ -116,8 +116,15 @@ async function snapshot(ref: Pick<ChatRef, 'kind' | 'id'>): Promise<ChatRef> {
   if (ref.kind === 'resource') {
     const a = get('assets', ref.id);
     if (!a || a.deleted_at) throw bad('引用的素材已删除', 409);
+    const assetFiles = a.files.flatMap(fid => {
+      const row = get('files', fid);
+      if (!row || row.deleted_at) return [];
+      const media = row.mime.startsWith('video/') ? 'video' : row.mime.startsWith('image/') ? 'image' : row.mime.startsWith('audio/') ? 'audio' : 'file';
+      return [{ id: row.id, name: row.name, mime: row.mime, media }];
+    });
     const f = a.files[0] ? get('files', a.files[0]) : undefined;
     return { kind: 'resource', id: a.id, version: a.updated_at, at, title: a.title || '素材', type: a.kind ?? 'asset', text: a.body || undefined,
+      ...(assetFiles.length ? { files: assetFiles } : {}),
       ...(f?.mime.startsWith('image/') ? { file: f.id, mime: f.mime } : {}) };
   }
   const n = get('canvas_nodes', ref.id);

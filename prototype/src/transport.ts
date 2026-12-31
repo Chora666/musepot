@@ -7,6 +7,17 @@ let privateSpace = false;
 export const inSpace = () => !!host;
 export const inPrivateSpace = () => privateSpace;
 
+// Files in the space's own store. Its address must stay on this page's origin.
+export function storedUrl(url?:string){
+  if(!url||/[\s\\?#]/.test(url))throw Error('Invalid file address');
+  if(!/^\.\/blobs\/[A-Za-z0-9_-][A-Za-z0-9._~=-]*$/.test(url)){
+    const parsed=new URL(url);
+    if(parsed.origin!==location.origin||parsed.protocol!=='https:'||parsed.username||parsed.password||
+       !parsed.pathname.includes('/blobs/'))throw Error('Invalid file address');
+  }
+  return url;
+}
+
 // Page-local diagnostics. Never keep a request, identifier, response body or exception text.
 const records:string[]=[];
 function record(stage:string,code:string|number,started:number){

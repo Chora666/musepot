@@ -1,12 +1,12 @@
 {
-  "version": "1.0.35",
+  "version": "1.0.36",
   "bootstrap": null,
   "target": "",
   "build": "",
   "effective": false,
   "private": false,
   "frontend": {
-    "digest": "2317ff7c63bbd94ddb14b6d4b2673b1cfa203b451e9aaa499d13e8ac1cb2f2d5",
+    "digest": "3f361f95480f91c7c10f83d60950013ebdf5f93205ff240de84f470eae3d414c",
     "received": false,
     "verified": false,
     "ownerPage": null,
@@ -1174,6 +1174,7 @@
       "name": "素材详情与附件管理",
       "checks": [
         "F9",
+        "L2",
         "desktop/library-detail.png",
         "mobile/library-detail.png",
         "desktop/library-scene.png",
@@ -1770,6 +1771,32 @@
       "name": "可选一次回访",
       "checks": [
         "I5"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-097",
+      "step": "1.2",
+      "name": "私人空间文件存储与用量",
+      "checks": [
+        "S3",
+        "F6",
+        "U1"
+      ],
+      "implementation": "",
+      "readback": "",
+      "blocked": ""
+    },
+    {
+      "id": "MP-098",
+      "step": "3.4",
+      "name": "画布与对话挂载素材库媒体",
+      "checks": [
+        "F9",
+        "T17",
+        "S3"
       ],
       "implementation": "",
       "readback": "",

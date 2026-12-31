@@ -62,6 +62,7 @@ export interface Take extends Base {
 /** 引用快照：发送那一刻的卡或素材，之后原卡再改，Muse 看到的仍是这一版 */
 export interface ChatRef {
   images?: number[];
+  files?: { id: string; name: string; mime: string; media: string }[];
   kind: 'node' | 'resource' | 'upload'; id: string; version: number; at: number;
   attachment?: { size: number; sha256?: string; truncated?: boolean };
   title: string; type: string; canvas_id?: string; text?: string; file?: string; mime?: string; frames?: string[];
@@ -82,7 +83,8 @@ export interface ChatMessage extends Base {
   conversation_id: string; role: 'user' | 'muse'; text: string; refs: ChatRef[];
   status: 'pending' | 'running' | 'done' | 'failed'; stage: string | null; task_id: string | null;
   request_id: string | null; reply_to: string | null; reply: {
-    plan?: {kind:'text'|'replace'|'image'|'video'; title:string; content:string; canvasId:string|null; projectId:string|null; aspect?:string; seconds?:number};
+    plan?: {kind:'text'|'replace'|'image'|'video'|'attach'; title:string; content:string; canvasId:string|null; projectId:string|null; aspect?:string; seconds?:number;
+      media?:'image'|'video'; fileId?:string; fileIndex?:number; fileName?:string; assetId?:string|null; nodeId?:string|null};
     target?:import('./workspaceAgent').Target; preview?:import('./workspaceAgent').Preview; candidates: ChatCandidate[]; proposal?: ChatProposal; edit?: import('./editing').EditProposal; take?: string } | null;
   /** 候选序号 → 上画布后新建的节点 id（appliedNodeId），防止重复采用 */
   applied: Record<string, string>; error: string | null;

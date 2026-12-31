@@ -56,11 +56,11 @@ for(const create of [other,fixture]){
     if(mode==='导回视频'&&!split){
       await dialog.locator('input[type=file]').evaluate(input=>{
         const files=new DataTransfer();
-        files.items.add(new File([new Uint8Array(32*1024*1024+1)],'oversize.mp4',{type:'video/mp4'}));
+        files.items.add(new File([new Uint8Array(64*1024*1024+1)],'oversize.mp4',{type:'video/mp4'}));
         input.files=files.files;
         input.dispatchEvent(new Event('change',{bubbles:true}));
       });
-      assert.match(await dialog.getByRole('alert').innerText(),/32 MiB.*压缩/);
+      assert.match(await dialog.getByRole('alert').innerText(),/64 MiB.*压缩/);
       assert(await btn('保存为候选').isDisabled());
     }
     if(mode==='前片续写'){

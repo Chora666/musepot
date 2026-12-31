@@ -8,7 +8,7 @@
 
 仅用本次附件或从 https://github.com/Chora666/musepot/releases 取得的同版完整安装 ZIP。已有包不要重复下载，不另要求包内 SHA256SUMS。调用构建器前先核对完整包，把同一个 ZIP 交给它。无法传文件时给它同版资产下载地址、字节数和 SHA-256，解压前复核。构建器不得自行从仓库、标签页或 Source code 链接取源码，并须向安装助手回报实际文件名、字节数和 SHA-256，任一不符即停下。
 
-核对完整 ZIP 的提交号注释与 version.json 中的版本，记录实际提交号。只用核对通过的 v1.0.35，按包内 MUSE.md 和 docs/space-install.md 的 Hatch 安装核对原件。在解压根用 Node 24 依次运行 node tools/space-host.mjs verify hatch 和 node tools/space-source.mjs stage STAGE，STAGE 必须是全新目录。只走私人安装，不执行 zero-history、正式同步或交付流程。离线模拟与平台证明分列。缺独立平台证明只阻止正式验收，不替代私人安装所需的身份、隔离及构建核对。
+核对完整 ZIP 的提交号注释与 version.json 中的版本，记录实际提交号。只用核对通过的 v1.0.36，按包内 MUSE.md 和 docs/space-install.md 的 Hatch 安装核对原件。在解压根用 Node 24 依次运行 node tools/space-host.mjs verify hatch 和 node tools/space-source.mjs stage STAGE，STAGE 必须是全新目录。只走私人安装，不执行 zero-history、正式同步或交付流程。离线模拟与平台证明分列。缺独立平台证明只阻止正式验收，不替代私人安装所需的身份、隔离及构建核对。
 
 核实全新空库及沙箱分离，迁移只建 mp_installation、mp_owner_check、mp_transfer_parts 三张空表。只装 hatch 原件，按 docs/space-install.md「自动首装」在空配置副本运行 node tools/space-host.mjs configure-private SPACE_ROOT hatch SLUG，用真实目录及空间标识替换占位符。工程 verify、measure before/after 和 signoff 统一用 private 模式。仅注册 musepot、按票只读原图的 readreference、分片接收 returnpart 与一次性媒体接收动作 returnmedia，不部署 acceptance。项目严格核型、verify 与 measure before 通过后构建一次，再 measure after 和 signoff。在安装记录中保留私有打开路径、完整标签、两库三表行数、安装页和缺项，私存 profile、四份实测清点及原始签收。
 

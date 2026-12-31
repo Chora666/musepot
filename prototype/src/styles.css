@@ -197,11 +197,13 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 
 /* ---------- Split (list + detail) ---------- */
 .split { display: grid; grid-template-columns: 1fr; }
-.detail-pane { display: none; }
-.detail-pane.open { display: block; position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 32px); }
+.split > * { min-width: 0; }
+.detail-pane { display: none; min-width: 0; }
+.detail-pane.open { display: block; position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; overflow-x: hidden; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 32px); }
+.detail-pane > .stack { min-width: 0; }
 @media (min-width: 768px) {
-  .split.has-detail { grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.15fr); gap: 32px; align-items: start; }
-  .detail-pane.open { position: sticky; top: 0; inset: auto; z-index: auto; max-height: calc(100dvh - 40px); padding: 4px 0 40px; background: transparent; }
+  .split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(16px, 2.5vw, 32px); align-items: start; }
+  .detail-pane.open { position: sticky; top: 0; inset: auto; z-index: auto; max-height: calc(100dvh - 40px); padding: 4px 0 40px; background: transparent; overflow-x: hidden; }
   .detail-pane .back { display: none; }
 }
 
@@ -491,6 +493,12 @@ kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--fg3); border: 1px 
 .clip-poster img { width:100%; height:100%; object-fit:contain; display:block; }
 .clip-poster:has(img) .musepot-load-canvas { opacity:.28; }
 .clip-reference { position:absolute; left:8px; bottom:8px; padding:3px 7px; color:var(--media-fg); background:var(--media-scrim); border-radius:var(--r); font-size:12px; }
+.asset-upload { display:grid; gap:6px; min-width:0; min-height:44px; align-content:center; padding:8px 10px; border-radius:var(--r); background:var(--bg2); }
+.asset-upload .row { min-width:0; }
+.asset-upload [role="status"], .asset-upload .btn { flex:none; white-space:nowrap; }
+.asset-upload progress { width:100%; height:6px; accent-color:var(--accent); }
+.asset-wait { display:flex; align-items:center; justify-content:center; gap:12px; min-height:44px; padding:0 12px; border-radius:var(--r); background:var(--bg2); color:var(--fg2); font-size:13px; }
+.asset-wait.tall { aspect-ratio:16/9; }
 .clip-status { position:absolute; inset:auto 0 12% 0; color:var(--media-placeholder-fg); text-align:center; font-size:13px; }
 :is(.v-screen,.v-compare) .clip-poster { position:relative; width:100%; aspect-ratio:16/9; max-height:45dvh; }
 .v-clip .clip-poster img { object-fit:cover; }

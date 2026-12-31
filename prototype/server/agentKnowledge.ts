@@ -25,7 +25,7 @@ export function knowledge(id:string){
 }
 export function plansFor(c:Context){
   const keys=c.projectId?['rename','shots','roughCut']:[];
-  if(c.canvasId)keys.push('cards','connect','disconnect');
+  if(c.canvasId)keys.push('cards','connect','disconnect','attach');
   return keys.map(id=>({id,label:actions[id]}));
 }
 export function planSchema(c:Context,id:string){

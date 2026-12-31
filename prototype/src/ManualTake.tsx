@@ -181,14 +181,14 @@ export function ManualTake({shot,input,versions,close,done,extend}:{
         {copyNote&&<span role="status" className="sub">{t(copyNote)}</span>}
         <b>{t('导回本镜')}</b>
         <span className="sub">{t('仅添加候选。续写请导入新增片段，原片不变，不自动拼接。')}</span>
-        {inSpace()&&<span className="sub">{t('启用分片时最高 32 MiB，否则为 192 KiB。迁移大文件需要两端都启用分片。')}</span>}
+        {inSpace()&&<span className="sub">{t('启用分片时最高 64 MiB，否则为 192 KiB。迁移大文件需要两端都启用分片。')}</span>}
         <input key={mode} aria-label={t('选择导回文件')} type="file" accept={video?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'}
           onChange={e=>{
             const f=e.target.files?.[0];loaded(false);fail('');
             if(f&&(!(video?['video/mp4','video/webm']:['image/jpeg','image/png','image/webp']).includes(f.type)||!f.size)){
               choose(undefined);fail('请核对导回文件类型');return;
             }
-            if(f&&inSpace()&&f.size>32*1024*1024){choose(undefined);fail('文件超过 32 MiB。请保留原件，压缩副本或改选小文件。');return;}
+            if(f&&inSpace()&&f.size>64*1024*1024){choose(undefined);fail('文件超过 64 MiB。请保留原件，压缩副本或改选小文件。');return;}
             choose(f);
           }}/>
         {url&&file&&(video?<video ref={player} src={url} controls playsInline preload="auto" onLoadedData={()=>loaded(true)} onError={invalid}/>:

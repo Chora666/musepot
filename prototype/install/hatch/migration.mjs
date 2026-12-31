@@ -27,6 +27,11 @@ export async function inspectTransfer(body,splitMedia=false,readStored){
       if(Object.hasOwn(value,'stored'))
         check(splitMedia===true&&readStored&&!Object.hasOwn(value,'base64')&&/^[a-f0-9]{64}$/.test(value.stored),422,'Invalid external fragment');
       parts++;
+    }else if(kind==='_media'){
+      check(!value.blobs,409,'Files held by the source space');
+      check(splitMedia===true&&readStored&&id===value.id&&Array.isArray(value.parts)&&
+        value.parts.every(d=>/^[a-f0-9]{64}$/.test(d)),422,'Invalid external fragment');
+      parts+=value.parts.length;
     }else if(kind==='_meta'){
       check(['revision','counter'].includes(id)&&Number.isSafeInteger(value)&&value>=0,422,'Invalid revision');
     }else if(kind==='_trash'){
@@ -35,12 +40,13 @@ export async function inspectTransfer(body,splitMedia=false,readStored){
     rows.set(kind+':'+id,value);
   }
   const tx={async get(kind,id){
-    const part=rows.get(kind+':'+id);
+    const [file,index]=id.split(':'),stored=rows.get('_media:'+file)?.parts[index];
+    const part=rows.get(kind+':'+id)??(stored&&{id:file,index:Number(index),stored});
     return part?.stored?{...part,base64:await readStored(part.stored)}:part;
   }};
   let bytes=0;
   for(const f of files){
-    check(Number.isSafeInteger(f.size)&&f.size>0&&(f.size<=192*1024||(readStored&&splitMedia===true&&f.size<=32*1024*1024&&
+    check(Number.isSafeInteger(f.size)&&f.size>0&&(f.size<=192*1024||(readStored&&splitMedia===true&&f.size<=64*1024*1024&&
       /^(image\/(jpeg|png|webp)|video\/(mp4|webm))$/.test(f.mime))),413,'File outside workspace limits');
     await readBytes(tx,f.id,f.size,f.sha256);
     bytes+=f.size;

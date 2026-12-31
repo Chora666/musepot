@@ -128,6 +128,22 @@ export function Sheet({ open, onClose, children, wide, label }: { open: boolean;
   </dialog>,document.body);
 }
 
+// The space's frame blocks the browser's own confirm box: it answers "no" without showing.
+let openAsk: ((q: { text: string; action: string; done: (yes: boolean) => void } | null) => void) | null = null;
+export const ask = (text: string, action: string) => new Promise<boolean>(done => openAsk ? openAsk({ text, action, done }) : done(false));
+export function AskHost() {
+  const [q, setQ] = useState<Parameters<NonNullable<typeof openAsk>>[0]>(null);
+  openAsk = setQ;
+  const answer = (yes: boolean) => { setQ(null); q?.done(yes); };
+  return <Sheet open={!!q} onClose={() => answer(false)} label={q?.action}>
+    <p>{q?.text}</p>
+    <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
+      <button className="btn" onClick={() => answer(false)}>{t('取消')}</button>
+      <button className="btn danger" onClick={() => answer(true)}>{q?.action}</button>
+    </div>
+  </Sheet>;
+}
+
 // ---------- 菜单（右键 / 更多） ----------
 export type MenuItem = { label: string; icon?: string; fn: () => void; danger?: boolean } | 'sep';
 type MenuState = { x: number; y: number; above?: boolean; items: MenuItem[] };

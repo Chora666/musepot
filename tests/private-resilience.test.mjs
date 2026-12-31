@@ -83,16 +83,16 @@ test('installation reads propagate the same cancellation through the single safe
   const caller=new AbortController();
   const signals=[];
   const invoke=async ({payload},signal)=>{
-    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.35'});
+    assert.deepEqual(JSON.parse(payload),{op:'installation',version:'1.0.36'});
     signals.push(signal);
     if(signals.length===1)throw Error('offline');
     return new Promise((_,fail)=>signal.addEventListener('abort',()=>fail(signal.reason),{once:true}));
   };
-  const pending=readInstallation(invoke,'1.0.35',caller.signal);
+  const pending=readInstallation(invoke,'1.0.36',caller.signal);
   await new Promise(setImmediate);
   caller.abort();
   await assert.rejects(pending,{name:'AbortError'});
-  await assert.rejects(readInstallation(invoke,'1.0.35',caller.signal),{name:'AbortError'});
+  await assert.rejects(readInstallation(invoke,'1.0.36',caller.signal),{name:'AbortError'});
   assert.equal(signals.length,2);
   assert.notEqual(signals[0],signals[1]);
   assert.ok(signals.every(signal=>signal.aborted&&signal.reason===caller.signal.reason));
@@ -104,12 +104,12 @@ test('only installation and private status get one fresh read deadline, with no 
   for(const receipt of [undefined,{build:'mp-'+'1'.repeat(64),hash:'2'.repeat(64)}]){
     const late=Promise.withResolvers(),signals=[];
     const read=async({payload},signal)=>{
-      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.35',...receipt}:
-        {op:'installation',version:'1.0.35'});
+      assert.deepEqual(JSON.parse(payload),receipt?{op:'ownerPrivate',mode:'status',version:'1.0.36',...receipt}:
+        {op:'installation',version:'1.0.36'});
       signals.push(signal);
       return late.promise;
     };
-    await assert.rejects(readInstallation(read,'1.0.35',new AbortController().signal,receipt),{name:'TimeoutError'});
+    await assert.rejects(readInstallation(read,'1.0.36',new AbortController().signal,receipt),{name:'TimeoutError'});
     assert.deepEqual(timers.splice(0),receipt?[8000,16000]:[3000,5000]);
     assert.equal(signals.length,2);
     assert.ok(signals.every(s=>s.aborted));
@@ -125,7 +125,7 @@ test('installation and receipt recovery distinguish transient errors from denial
       if(sdk)throw Object.assign(Error(),{status:String(status)});
       return answer(1,status);
     };
-    const pending=readInstallation(read,'1.0.35',new AbortController().signal);
+    const pending=readInstallation(read,'1.0.36',new AbortController().signal);
     if(status>=500)assert.deepEqual(await pending,answer(2));
     else if(sdk)await assert.rejects(pending);
     else assert.deepEqual(await pending,answer(1,status));
@@ -133,7 +133,7 @@ test('installation and receipt recovery distinguish transient errors from denial
   }
   for(const result of ['{"status":503,"data":{"phase":"awaitingSync"}}','{']){
     let calls=0;
-    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.35',new AbortController().signal);
+    const pending=readInstallation(async()=>{calls++;return {result};},'1.0.36',new AbortController().signal);
     if(result==='{')await assert.rejects(pending,SyntaxError);
     else assert.deepEqual(await pending,{result});
     assert.equal(calls,1);
@@ -250,11 +250,12 @@ test('eight-part preview requires the explicit private bulk capability and verif
 
 test('a verified private preview above 16 MiB reopens with a fresh owner check and no fragment replay',async()=>{
   let denied=false;
-  const {request,calls,url,bytes}=privateVideo(q=>denied&&q.path===url?answer(1,403):undefined,244,true,8);
+  // 311 fragments is a real 30 second original that the former 32 MiB budget never kept.
+  const {request,calls,url,bytes}=privateVideo(q=>denied&&q.path===url?answer(1,403):undefined,311,true,8);
   for(let i=0;i<2;i++)assert.deepEqual(Buffer.from(await (await request(url)).arrayBuffer()),bytes);
   denied=true;
   assert.equal((await request(url)).status,403);
-  assert.equal(calls.filter(q=>q.op==='get').length,31);
+  assert.equal(calls.filter(q=>q.op==='get').length,39);
   assert.equal(calls.filter(q=>q.path===url).length,3);
 });
 
@@ -1092,6 +1093,89 @@ test('private upload waits for the same workspace and reconciles a persisted pai
   }
 });
 
+test('stored videos upload in larger pieces and resume only the missing addresses',async t=>{
+  const digest=b=>createHash('sha256').update(b).digest('hex');
+  const step=1048576,film=Buffer.concat([1,2,3,4,5].map((n,i)=>Buffer.alloc(i<4?step:99,n)));
+  const pieces=Array.from({length:5},(_,i)=>film.subarray(i*step,(i+1)*step));
+  const puts=[];
+  let revision=0,address=i=>'./blobs/mp-file-'+i;
+  const invoke=async ({payload})=>{
+    const q=JSON.parse(payload),reply=data=>({result:JSON.stringify({status:200,revision,data})});
+    if(q.op==='begin')return reply({id:'film',received:puts.map(p=>p.index),piece:step});
+    if(q.op==='put'){
+      assert.equal(q.next,undefined);
+      assert.equal(q.sha,digest(Buffer.from(q.base64,'base64')));
+      puts.push(q);
+      if(puts.length===2)throw Error('reply lost');
+      return reply({id:q.id,index:q.index,sha:q.sha});
+    }
+    if(q.op==='commit'){revision++;return reply({id:'film'});}
+    if(q.path.startsWith('/api/files/film'))return {result:JSON.stringify({status:200,revision,file:{id:'film',group:4,bulk:true,maxGroup:8,
+      size:film.length,sha:digest(film),mime:'video/mp4',piece:step,parts:pieces.map((b,i)=>({url:address(i),bytes:b.length,sha:digest(b)}))}})};
+    assert.equal(q.path,'/api/status');
+    return reply({});
+  };
+  const connect=()=>createTransport(invoke,bytes=>Buffer.from(bytes).toString('base64'),true);
+  const sender=connect();
+  await sender('/api/t/projects',{}).catch(()=>{});
+  await sender('/api/status');
+  const sent=await sender('/api/files?name=film.mp4',{method:'POST',body:film,headers:{'content-type':'video/mp4'}});
+  assert.equal(sent.status,200);
+  assert.deepEqual(puts.map(p=>p.index),[0,1,2,3,4]);
+  let calls=[],answer;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.deepEqual([options.redirect,options.cache,options.mode],['error','no-store',undefined]);
+    const i=Number(url.split('-').at(-1));
+    calls.push(i);
+    return await answer?.(i)??new Response(pieces[i]);
+  });
+  // The page that sent the file already holds the checked original.
+  assert.deepEqual(Buffer.from(await (await sender('/api/files/film')).arrayBuffer()),film);
+  assert.deepEqual(calls,[]);
+  const request=connect();
+  await request('/api/status');
+  const open=()=>request('/api/files/film');
+  // One piece stays unavailable. The next open asks for that piece alone.
+  answer=async i=>{if(i===3){await new Promise(done=>setTimeout(done,50));throw new TypeError('network');}};
+  await assert.rejects(open(),{name:'ConnectionInterrupted'});
+  await new Promise(setImmediate);
+  assert.equal(calls.filter(i=>i===3).length,2);
+  const missing=[0,1,2,3,4].filter(i=>i===3||!calls.includes(i));
+  calls=[];
+  answer=undefined;
+  assert.deepEqual(Buffer.from(await (await open()).arrayBuffer()),film);
+  assert.deepEqual(calls.sort(),missing);
+  calls=[];
+  await open();
+  assert.deepEqual(calls,[]);
+  for(const [reply,times] of [[()=>new Response('',{status:403}),1],[i=>new Response(i?pieces[i]:Buffer.alloc(step,9)),1]]){
+    calls=[];
+    answer=reply;
+    await assert.rejects(request('/api/files/film?v=1'),error=>error.name!=='ConnectionInterrupted');
+    assert.equal(calls.filter(i=>i===0).length,times);
+  }
+  // A player starts from the first piece, so nothing else shares the link until it lands.
+  let release,fed=[];
+  calls=[];
+  answer=i=>i?undefined:new Promise(done=>release=()=>done(new Response(pieces[0])));
+  const playing=connect()('/api/files/film',{previewSignal:new AbortController().signal,onPreview:(_,offset)=>fed.push(offset/step)});
+  for(let i=0;i<50&&!release;i++)await new Promise(setImmediate);
+  await new Promise(done=>setTimeout(done,20));
+  assert.deepEqual(calls,[0]);
+  release();
+  assert.deepEqual(Buffer.from(await (await playing).arrayBuffer()),film);
+  assert.deepEqual(calls.sort(),[0,1,2,3,4]);
+  assert.deepEqual(fed,[0,1,2,3,4]);
+  // Never leave the page's own address, whatever the records say.
+  for(const bad of ['https://example.com/blobs/a','./blobs/a?x=1','./other/a','//example.com/blobs/a']){
+    calls=[];
+    address=()=>bad;
+    globalThis.location??=new URL('https://local.test/');
+    await assert.rejects(request('/api/files/film?v=2'));
+    assert.deepEqual(calls,[]);
+  }
+});
+
 test('manual video poster stays bound to its file and older copies may reuse an exact digest only',async()=>{
   const {canvasMedia}=await tsImport('../prototype/shared/canvasInputs.ts',import.meta.url);
   const card={id:'copy',type:'video',fileHash:'a'.repeat(64),data:{file:'video',refs:[
@@ -1108,4 +1192,165 @@ test('manual video poster stays bound to its file and older copies may reuse an 
   source.fileMissing=false;
   source.fileHash='b'.repeat(64);
   assert.equal(read().poster,undefined);
+});
+
+// One workspace revision shared by this page and anyone else who writes to it.
+function shared(rows={},intercept=()=>{}){
+  const space={revision:5,rows,calls:[]};
+  space.invoke=async ({payload})=>{
+    const q=JSON.parse(payload),id=q.path?.split('/')[4];
+    space.calls.push([q.method,q.path]);
+    const hook=await intercept(q,space);
+    if(hook)return hook;
+    if(q.method!=='GET'){
+      if(q.expected!==space.revision)return {result:JSON.stringify({status:409,error:'Workspace changed'})};
+      const {__base:base={},...patch}=q.body;
+      if(Object.keys(base).some(k=>rows[id][k]!==base[k]))return {result:JSON.stringify({status:409,error:'Field changed'})};
+      Object.assign(rows[id],patch);
+      space.revision++;
+    }
+    const reply={result:JSON.stringify({status:200,revision:space.revision,data:id?rows[id]:{}})};
+    if(q.lost)throw new TypeError('network');
+    return reply;
+  };
+  return space;
+}
+function stage(t){
+  for(const [key,value] of Object.entries({window:new EventTarget(),document:new EventTarget(),navigator:{onLine:true}})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
+  }
+}
+const patch=(request,body,id='a')=>request('/api/t/assets/'+id,{method:'PATCH',body:JSON.stringify(body)});
+
+test('a private page follows a newer workspace only after its drafts are settled',async t=>{
+  stage(t);
+  for(const safe of [true,false]){
+    const space=shared({a:{title:'old'}}),states=[];
+    const request=createTransport(space.invoke,()=>'',true);
+    const stop=request.watch((state,moved)=>states.push([state,!!moved]),async read=>{
+      assert.deepEqual(await read('/api/t/assets/a'),{title:'theirs'});
+      return safe;
+    });
+    await request('/api/t/projects');
+    Object.assign(space.rows.a,{title:'theirs'});
+    space.revision+=3;
+    const reply=await request('/api/t/assets/a');
+    assert.equal(reply.status,safe?200:409);
+    assert.deepEqual(states,[['ready',false],safe?['ready',true]:['changed',false]]);
+    if(safe)assert.equal((await patch(request,{title:'mine'})).status,200);
+    else await assert.rejects(patch(request,{title:'mine'}),{name:'ConnectionInterrupted'});
+    assert.equal(space.rows.a.title,safe?'mine':'theirs');
+    stop();
+  }
+});
+
+test('a refused draft is sent once more after following, never over a changed field or without its base',async t=>{
+  stage(t);
+  for(const [body,status,title] of [
+    [{title:'mine',__base:{title:'old'}},200,'mine'],
+    [{title:'mine',__base:{title:'older'}},409,'old'],
+    [{title:'mine'},409,'old']]){
+    const space=shared({a:{title:'old'}});
+    const request=createTransport(space.invoke,()=>'',true);
+    const stop=request.watch(()=>{},async()=>true);
+    await request('/api/t/projects');
+    space.revision++;
+    assert.equal((await patch(request,body)).status,status);
+    assert.equal(space.rows.a.title,title);
+    assert.equal(space.calls.filter(([method])=>method==='PATCH').length,body.__base?2:1);
+    stop();
+  }
+});
+
+test('an own save whose receipt was lost is recognised right away and never sent again',async t=>{
+  stage(t);
+  let lose=true;
+  const space=shared({a:{title:'old'}},(q,space)=>{
+    if(q.method==='PATCH'&&lose){
+      lose=false;
+      Object.assign(space.rows.a,q.body);
+      space.revision++;
+      throw new TypeError('network');
+    }
+  });
+  const states=[],settled=Promise.withResolvers();
+  const request=createTransport(space.invoke,()=>'',true);
+  const stop=request.watch((state,moved)=>{states.push(state);if(moved)settled.resolve();},
+    async read=>(await read('/api/t/assets/a')).title==='mine');
+  await request('/api/t/projects');
+  await assert.rejects(patch(request,{title:'mine'}),{name:'SaveUnconfirmed'});
+  await settled.promise;
+  assert.deepEqual(states,['ready','ready']);
+  assert.equal((await request('/api/t/assets/a')).status,200);
+  assert.equal(space.calls.filter(([method])=>method==='PATCH').length,1);
+  stop();
+});
+
+test('a private read overlapping an own save is read again instead of failing',async t=>{
+  stage(t);
+  for(const order of ['read-first','save-first']){
+    const gate=Promise.withResolvers(),held=Promise.withResolvers();
+    let reads=0;
+    const space=shared({a:{title:'old'}},async(q,space)=>{
+      if(q.path==='/api/t/files'&&!reads++){
+        const revision=order==='read-first'?space.revision:space.revision+1;
+        held.resolve();
+        if(order==='read-first')await gate.promise;
+        return {result:JSON.stringify({status:200,revision,data:[]})};
+      }
+      if(q.method==='PATCH'&&order==='save-first')await new Promise(done=>setTimeout(done,20));
+    });
+    const request=createTransport(space.invoke,()=>'',true);
+    const stop=request.watch(()=>{},async()=>assert.fail('nothing foreign happened'));
+    await request('/api/t/projects');
+    const saving=order==='save-first'?patch(request,{title:'mine'}):undefined;
+    if(saving)await new Promise(setImmediate);
+    const reading=request('/api/t/files');
+    await held.promise;
+    if(!saving)await patch(request,{title:'mine'});
+    gate.resolve();
+    assert.equal((await reading).status,200);
+    await saving;
+    assert.equal(space.calls.filter(([method])=>method==='PATCH').length,1);
+    stop();
+  }
+});
+
+test('local drafts settle only when saved, or when their original values are untouched',async t=>{
+  stage(t);
+  const prefix='musepot:pending:assets:';
+  const cases={
+    landed:[{base:{title:'old'},patch:{title:'new'},unconfirmed:true},{title:'new'},true,undefined],
+    typed:[{base:{title:'old'},patch:{title:'newer'},sent:{title:'new'},unconfirmed:true},{title:'new'},true,{title:'newer'}],
+    untouched:[{base:{title:'old'},patch:{title:'new'}},{title:'old',body:'theirs'},true,{title:'new'}],
+    never:[{base:{title:'old'},patch:{title:'new'},unconfirmed:true},{title:'old'},false,{title:'new'}],
+    partial:[{base:{title:'old',body:''},patch:{title:'new',body:'b'},unconfirmed:true},{title:'new',body:'theirs'},false,{title:'new',body:'b'}],
+    conflict:[{base:{title:'old'},patch:{title:'new'}},{title:'theirs'},false,{title:'new'}],
+    deleted:[{base:{title:'old'},patch:{title:'new'}},undefined,false,{title:'new'}],
+  };
+  window.setTimeout=()=>0;
+  window.matchMedia=()=>({matches:false,addEventListener(){}});
+  window.location={hash:''};
+  document.documentElement={dataset:{},style:{}};
+  const stored={};
+  Object.defineProperties(stored,{getItem:{value:key=>stored[key]??null},setItem:{value:(key,value)=>{stored[key]=value;}},
+    removeItem:{value:key=>{delete stored[key];}}});
+  for(const [key,value] of Object.entries({localStorage:stored,location:window.location})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
+  }
+  t.mock.method(globalThis,'setTimeout',()=>0);
+  for(const [id,[draft,row,safe,left]] of Object.entries(cases)){
+    for(const key of Object.keys(stored))delete stored[key];
+    stored[prefix+id]=JSON.stringify({table:'assets',id,...draft});
+    // Every import starts a page of its own from the stored draft.
+    const {settleDrafts,pendingFields}=await tsImport('../prototype/src/drafts.tsx',{parentURL:import.meta.url,
+      tsconfig:new URL('../prototype/tsconfig.json',import.meta.url).pathname});
+    assert.ok(pendingFields('assets',id),id);
+    assert.equal(await settleDrafts(async path=>{assert.equal(path,'/api/t/assets/'+id);return row;}),safe,id);
+    assert.deepEqual(pendingFields('assets',id),left,id);
+  }
 });

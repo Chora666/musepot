@@ -64,9 +64,12 @@ for(const engine of [chromium,webkit]){
   const sampleResult=sample&&readFileSync(sample);
   const cardVideo=process.env.MP_CARD_VIDEO;
   const manualBytes=cardVideo&&readFileSync(cardVideo);
-  const dropAt=manualBytes?.length>26*131072?26:2;
+  // Default blobs cannot be listed or removed, so the page saves fragments as before.
+  const fileStore=process.env.MP_FILE_STORE==='1',step=fileStore?1048576:131072;
+  const dropAt=manualBytes?.length>26*step?26:2;
   const manual={id:'',indices:[],commit:0,reads:0,probes:0};
   const agentTest=!!process.env.MP_AGENT_TEST;
+  const adopted=fileStore&&!!sample&&!referenceImage;
   const recoverStaged=!!process.env.MP_AGENT_RECOVER;
   const resume=process.env.MP_RESUME_TEST==='1';
   if(resume)assert(native&&agentTest&&sampleResult&&!recoverStaged);
@@ -131,7 +134,8 @@ for(const engine of [chromium,webkit]){
   const f=fixture(join(out,engine.name()+'.sqlite'),native?{
     ...(agentTest?{agent}:{}),
     blobs:{...(agentTest?{put:async(key,bytes,options)=>{agentBlob={key,sizeBytes:bytes.length,contentType:options.contentType,visibility:'private'};
-      stagedParts.set(key,{meta:agentBlob,bytes:Buffer.from(bytes)});}}:{}),getUrl:async key=>'./blobs/'+key,
+      stagedParts.set(key,{meta:agentBlob,bytes:Buffer.from(bytes)});}}:{}),
+      ...(fileStore?{list:async()=>[...stagedParts.values()].map(p=>p.meta),delete:async key=>stagedParts.delete(key)}:{}),getUrl:async key=>'./blobs/'+key,
       head:async key=>stagedParts.has(key)?stagedParts.get(key).meta:key===storedKey?{key,sizeBytes:original.length,contentType:mime,visibility:'private'}:null},
     tool:{generate_media:async (prompt,{key})=>{
       generated++;
@@ -161,6 +165,7 @@ for(const engine of [chromium,webkit]){
     const errors=[],calls=[];
     page.setDefaultTimeout(7500);
     page.on('pageerror',err=>errors.push(err.message));
+    page.on('dialog',dialog=>{errors.push('Native dialog: '+dialog.message());void dialog.dismiss();});
     await browserContext.route('**/*',route=>{
       // WebKit also routes the local object URLs used by the video player.
       if(route.request().url().startsWith('blob:https://127.0.0.1:5188/'))return route.continue();
@@ -669,7 +674,15 @@ for(const engine of [chromium,webkit]){
             assert.equal(agentReads,1);
             assert.equal(ref.bytes,original.length);
             await page.getByText(/最近任务：/).first().waitFor();
-            if(process.env.MP_AGENT_BUSY){
+            const failure=process.env.MP_AGENT_FAILURE||(process.env.MP_AGENT_BUSY?'model_overloaded':null);
+            if(failure){
+              const [label,detail,shot]={
+                model_overloaded:['模型繁忙','Muse 模型繁忙，本次未生成文件。建议稍后再试。','agent-busy'],
+                quota_exceeded:['额度不足','Muse 提示生成额度不足。请查看账号用量和重置时间。','agent-quota'],
+                generation_timeout:['生成超时','Muse 已因超时停止生成，本次未生成文件。','agent-timeout'],
+                return_failed:['回传失败','工作台未收到完整文件。请先向 Muse 核对原件，勿重复生成。','agent-return-failed'],
+                oversize:['回传失败','原件 64.1 MiB，超过 64 MiB 上限，未回传。请让 Muse 保留原件，勿重复生成。','agent-oversize']
+              }[failure];
               const card=page.getByRole('group',{name:'视频 1',exact:true});
               const motion=card.locator('.musepot-progress');
               await button('智能体执行中').waitFor();
@@ -680,7 +693,7 @@ for(const engine of [chromium,webkit]){
               const capture=async name=>{
                 for(const width of [1280,375]){
                   await page.setViewportSize({width,height:width===375?812:800});
-                  if(name==='agent-busy')assert(await alert.evaluate(el=>{
+                  if(name===shot)assert(await alert.evaluate(el=>{
                     const r=el.getBoundingClientRect();
                     const panel=el.closest('.node-composer').getBoundingClientRect();
                     return r.top>=Math.max(panel.top,0)&&r.bottom<=Math.min(panel.bottom,innerHeight)&&!el.closest('.gen-fields');
@@ -691,16 +704,25 @@ for(const engine of [chromium,webkit]){
               };
               await capture('agent-running');
               const args=JSON.parse(agentMessage.split('\n').at(-3)).args;
-              const response=await f.act('returnmedia',{...args,base64:'',sourceSha:ref.sha256,failure:'model_overloaded'},null);
+              const response=await f.act('returnmedia',{...args,base64:'',sourceSha:ref.sha256,
+                ...(failure==='oversize'?{failure:'return_failed',size:67108865}:{failure})},null);
               assert.equal(JSON.parse(response.result).status,201);
               await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-              await card.getByText('视频生成服务繁忙').waitFor({timeout:10000});
+              await card.getByText(label,{exact:true}).waitFor({timeout:10000});
               assert.equal(await motion.count(),0);
-              const alert=page.getByText('Muse 视频生成服务繁忙，本次生成失败。',{exact:true});
-              await alert.waitFor();
-              await capture('agent-busy');
+              const alert=page.getByText(detail,{exact:true});
+              await alert.waitFor({timeout:10000});
+              await capture(shot);
+              if(failure==='return_failed'||failure==='oversize'){
+                await page.locator('.run-generation').filter({hasText:'核对生成结果'}).click();
+                await page.locator('.return-state').getByText(detail).waitFor();
+                await button('核对状态').click();
+                await page.locator('.v-dialog footer button:enabled').filter({hasText:'关闭'}).click();
+                assert.equal(agentReads,1);
+                assert.equal(JSON.parse(row().body).filter(r=>r.kind==='_agent').length,1);
+              }
               await reopenBoard();
-              await page.getByText('视频生成服务繁忙',{exact:true}).waitFor();
+              await card.getByText(label,{exact:true}).waitFor({timeout:10000});
               assert.equal(agentReads,1);
               assert.equal(JSON.parse(row().body).filter(r=>r.kind==='takes').length,1);
               assert.equal(stagedParts.size,0);
@@ -714,7 +736,7 @@ for(const engine of [chromium,webkit]){
               await reopenBoard();
               await copy.waitFor();
               assert.equal(agentReads,1);
-              console.log({busy:true,agentReads,reopened:true,duplicate:true});
+              console.log({failure,agentReads,reopened:true,duplicate:true});
               if(cardVideo){
                 const bytes=manualBytes;
                 assert(bytes.length>262144);
@@ -732,7 +754,7 @@ for(const engine of [chromium,webkit]){
                 const frame=clip.refs.find(r=>r.file===manual.id).poster;
                 assert.equal(rows.find(r=>r.kind==='files'&&r.id===frame).value.mime,'image/jpeg');
                 assert.equal(rows.find(r=>r.kind==='files'&&r.id===manual.id).value.sha256,sha(bytes));
-                assert.deepEqual(manual.indices,Array.from({length:Math.ceil(bytes.length/131072)},(_,i)=>i));
+                assert.deepEqual(manual.indices,Array.from({length:Math.ceil(bytes.length/step)},(_,i)=>i));
                 assert.equal(manual.commit,1);
                 assert.equal(manual.reads,0);
                 assert.equal(agentReads,1);
@@ -742,6 +764,28 @@ for(const engine of [chromium,webkit]){
                 await copy.locator('a.card-download').click();
                 assert(readFileSync(await (await download).path()).equals(bytes));
                 console.log({download:bytes.length});
+                if(fileStore){
+                  // Held uploads leave only after their one card is permanently removed.
+                  const held=()=>[...stagedParts.keys()].filter(key=>key.startsWith('mp-file-'+manual.id)).length;
+                  assert.equal(held(),Math.ceil(bytes.length/step));
+                  const title=await copy.getAttribute('aria-label');
+                  await copy.click();
+                  await page.keyboard.press('Delete');
+                  await copy.waitFor({state:'detached'});
+                  await page.reload();
+                  await page.locator('#mp-space').waitFor();
+                  await page.getByText('数据管理',{exact:true}).click();
+                  await button('回收站').click();
+                  const item=page.locator('.list-item').filter({hasText:title});
+                  await item.waitFor();
+                  assert.equal(held(),Math.ceil(bytes.length/step));
+                  await item.getByRole('button',{name:'永久删除'}).click();
+                  await page.getByRole('dialog',{name:'永久删除'}).getByRole('button',{name:'永久删除'}).click();
+                  await item.waitFor({state:'detached'});
+                  assert.equal(held(),0);
+                  console.log({manualFreed:bytes.length});
+                  await reopenBoard();
+                }
                 if(dropAt===2){
                   const batch=page.locator('input[multiple][accept="image/*,video/*"]');
                   await batch.setInputFiles([{name:'batch.mp4',mimeType:'video/mp4',buffer:bytes},
@@ -823,7 +867,7 @@ for(const engine of [chromium,webkit]){
                 assert.equal(JSON.parse(row().body).filter(r=>r.kind==='takes').length,1);
                 await button('核对并导回暂存文件').click();
               }
-              if(resume&&chunks.length>1){
+              if(resume&&chunks.length>1&&!adopted){
                 const progress=page.locator('.musepot-progress-meta');
                 const count=Math.ceil(sampleResult.length/131072);
                 await progress.filter({hasText:new RegExp('正在保存候选[1-9]\\d* / '+count)}).waitFor({timeout:25000});
@@ -849,13 +893,61 @@ for(const engine of [chromium,webkit]){
               assert(!finished.some(r=>r.kind==='_agent'));
               if(resume){
                 assert.equal(transfer.render,1);
-                assert.equal(transfer.begin,2);
-                assert.deepEqual(transfer.parts,Array.from({length:Math.ceil(sampleResult.length/131072)},(_,i)=>i));
-                assert.equal(transfer.commit,1);
+                // Only the cover is uploaded when the returned pieces stay in place.
+                assert.equal(transfer.begin,adopted?0:2);
+                assert.deepEqual(transfer.parts,Array.from({length:adopted?0:Math.ceil(sampleResult.length/131072)},(_,i)=>i));
+                assert.equal(transfer.commit,adopted?0:1);
                 assert.equal(transfer.attach,1);
                 assert.equal(finished.filter(r=>r.kind==='files').length,referenceImage?2:3);
                 if(connection)assert.equal(probes,2,'one failed and one successful status read before resume');
                 console.log({resume,polls,parts:transfer.parts.length,commit:transfer.commit,attach:transfer.attach,...(connection?{probes}:{})});
+              }
+              if(adopted){
+                const {blobs}=finished.find(r=>r.kind==='_media'&&r.id===take.file).value;
+                assert.deepEqual(blobs.map(b=>b.sha),chunks.map(sha));
+                assert.equal(finished.filter(r=>r.kind==='_parts').length,0);
+                assert(row().body.length<40000);
+                const fragments=()=>f.db.prepare('select count(*) n from mp_transfer_parts').get().n;
+                const card=page.getByRole('group',{name:'视频 1',exact:true});
+                await reopenBoard();
+                await page.locator('.output-thumb').last().click({force:true});
+                await page.waitForFunction(()=>document.querySelector('.v-screen video')?.videoWidth>0,null,{timeout:60000});
+                await page.waitForTimeout(500);
+                await page.screenshot({path:join(out,'stored-video-1280.png')});
+                await page.keyboard.press('Escape');
+                const kept=fragments();
+                await card.click();
+                await page.keyboard.press('Delete');
+                await card.waitFor({state:'detached'});
+                await page.reload();
+                await page.locator('#mp-space').waitFor();
+                await page.getByText('数据管理',{exact:true}).click();
+                await button('回收站').click();
+                const usage=page.locator('.trash-usage');
+                await usage.getByText(/^文件 [\d.]+ MB · 文字与索引已用 \d+%$/).waitFor();
+                for(const width of [1280,375]){
+                  await page.setViewportSize({width,height:width===375?812:800});
+                  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+                  await page.screenshot({animations:'disabled',path:join(out,'trash-'+width+'.png')});
+                }
+                await page.setViewportSize({width:1280,height:800});
+                // The space's frame never shows the browser's own confirm box.
+                const purge=page.locator('.list-item').getByRole('button',{name:'永久删除'}),sure=page.getByRole('dialog',{name:'永久删除'});
+                await purge.click();
+                await page.screenshot({animations:'disabled',path:join(out,'purge-1280.png')});
+                await sure.getByRole('button',{name:'取消'}).click();
+                await sure.waitFor({state:'detached'});
+                assert.equal(stagedParts.size,chunks.length);
+                await purge.click();
+                await sure.getByRole('button',{name:'永久删除'}).click();
+                await page.getByText('回收站为空').waitFor();
+                assert.equal(stagedParts.size,0);
+                assert(fragments()<kept);
+                const left=JSON.parse(row().body);
+                assert(!left.some(r=>r.id===take.file||r.id===take.poster||r.id===take.id));
+                assert(left.some(r=>r.kind==='files'&&r.value.sha256===hash),'仍在使用的参考图不能删除');
+                const index=finished.filter(r=>[take.file,take.poster,take.id].includes(r.id)).reduce((sum,r)=>sum+JSON.stringify(r).length+1,0);
+                console.log({adopted:chunks.length,index,records:row().body.length,freed:true});
               }
               if(process.env.MP_AGENT_PREVIEW){
                 previewFile=take.file;

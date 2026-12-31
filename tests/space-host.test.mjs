@@ -146,7 +146,9 @@ test('MP-084 private first open and read-only reentry on a configured Hatch buil
       head:async key=>files.get(key)?.meta??null,
       getUrl:async key=>'./blobs/'+key,
       put:async(key,data,{contentType})=>files.set(key,{data:Buffer.from(data),
-        meta:{key,sizeBytes:data.length,contentType,visibility:'private'}})
+        meta:{key,sizeBytes:data.length,contentType,visibility:'private'}}),
+      // The narrow page keeps the older host, which cannot list or remove files.
+      ...(engine===chromium&&{list:async()=>[...files.values()].map(f=>f.meta),delete:async key=>files.delete(key)})
     };
     let complete=false,ownerCtx;
     const tool={generate_media:async(prompt,{key})=>{
@@ -498,7 +500,7 @@ test('official host refuses unverified activation, binds the ledger, and support
     const s=db.prepare(text);s.setReadBigInts(true);return s.all(...values);
   }})};
   const call=async(q,v=viewer)=>JSON.parse((await Actions.musepot.handler({...ctx,viewer:v},{payload:JSON.stringify(q)})).result);
-  const read={op:'installation',version:'1.0.35'};
+  const read={op:'installation',version:'1.0.36'};
   const create={op:'request',method:'POST',path:'/api/projects/quick-create',expected:0,body:{title:'虚构'}};
   for(const v of [null,{...viewer,authenticated:false},{...viewer,source:'cloudflare'},{...viewer,delegate:true},
     {...viewer,spaceSlug:'other'},{...viewer,onBehalfOf:'other'},{...viewer,userId:'peer'}])
@@ -619,6 +621,131 @@ test('official host refuses unverified activation, binds the ledger, and support
         assert.equal((await rpc({...group,count:4})).status,200);
         assert.equal((await rpc(group)).status,500);
       }finally{db.exec('ROLLBACK TO private_parts; RELEASE private_parts');}
+    });
+    await t.test('files stay outside the records, and permanent deletion frees only unused bytes',async()=>{
+      db.exec('SAVEPOINT held_files');
+      const saved=new Map();
+      ctx.blobs={
+        put:async(key,bytes,{contentType})=>saved.set(key,{bytes:Buffer.from(bytes),meta:{key,sizeBytes:bytes.length,contentType,visibility:'private'}}),
+        head:async key=>saved.get(key)?.meta??null,getUrl:async key=>'./blobs/'+key,
+        list:async prefix=>[...saved.values()].map(v=>v.meta).filter(m=>m.key.startsWith(prefix)),
+        delete:async key=>{saved.delete(key);}
+      };
+      try{
+        db.exec(core.transferPartsDDL);
+        const digest=data=>createHash('sha256').update(data).digest('hex');
+        const body=()=>JSON.parse(db.prepare('SELECT body FROM mp_installation').get().body);
+        const of=kind=>body().filter(r=>r.kind===kind);
+        const fragments=()=>db.prepare('SELECT count(*) n FROM mp_transfer_parts').get().n;
+        const rev=()=>of('_meta').find(r=>r.id==='revision')?.value??0;
+        const write=(path,data,method='POST')=>rpc({op:'request',method,path,body:data,expected:rev()});
+        const add=async(table,data)=>{const r=await write('/api/t/'+table,data);assert.equal(r.status,200,JSON.stringify(r));return r.data.id;};
+        const upload=async(bytes,mime,name)=>{
+          const file={path:'/api/files?name='+name,size:bytes.length,mime,sha:digest(bytes)};
+          const {id,piece=131072}=(await rpc({op:'begin',...file})).data;
+          for(let i=0;i*piece<bytes.length;i++){
+            const part=bytes.subarray(i*piece,(i+1)*piece),put={op:'put',id,index:i,sha:digest(part),base64:part.toString('base64')};
+            assert(JSON.stringify({...personal,mode:'rpc',request:put}).length<1500000);
+            const reply=await rpc(put);
+            assert.equal(reply.status,200,JSON.stringify(reply));
+            if(!i){
+              assert.equal((await rpc(put)).status,200);
+              assert.deepEqual((await rpc({op:'begin',...file})).data.received,[0]);
+              assert.equal((await rpc({...put,base64:Buffer.alloc(part.length,9).toString('base64')})).status,422);
+            }
+          }
+          assert.equal((await rpc({op:'commit',method:'POST',id,...file,expected:rev()})).status,200);
+          return id;
+        };
+        // A 20 MB film: 20 pieces, no database fragments and a small index.
+        const film=Buffer.concat(Array.from({length:20},(_,i)=>Buffer.alloc(i<19?1048576:777,i+1)));
+        const before=JSON.stringify(body()).length;
+        const video=await upload(film,'video/mp4','film.mp4');
+        assert(JSON.stringify(body()).length-before<4000);
+        assert.equal(fragments(),0);
+        assert.equal(saved.size,20);
+        const opened=(await rpc(req('/api/files/'+video))).file;
+        assert.equal(opened.blobs,undefined);
+        assert.deepEqual(Buffer.concat(opened.parts.map(p=>saved.get(p.url.slice(8)).bytes)),film);
+        assert.equal((await rpc({op:'get',id:video,index:0,count:1})).status,404);
+        assert.equal((await rpc(req('/api/files/'+video),{...viewer,isOwner:false})).status,403);
+        // Pictures and small files share one record each.
+        const still=readFileSync('prototype/tests/media/1.jpg'),big=Buffer.concat([still,Buffer.alloc(300000,7)]);
+        const image=await upload(big,'image/jpeg','still.jpg'),small=await upload(still,'image/jpeg','cover.jpg');
+        assert.equal(of('_parts').length,0);
+        assert.equal(of('_media').length,3);
+        const read=async(id,size)=>Buffer.concat((await rpc({op:'get',id,index:0,count:Math.ceil(size/131072)})).data
+          .map(p=>{const b=Buffer.from(p.base64,'base64');assert.equal(p.sha,digest(b));return b;}));
+        assert.deepEqual(await read(image,big.length),big);
+        assert.deepEqual(await read(small,still.length),still);
+        for(const id of [video,image])assert.equal((await write('/api/library/reference',{file:id})).status,200);
+        const usage=(await rpc(req('/api/storage'))).data;
+        assert.equal(usage.unused,0);
+        assert(usage.files>film.length+big.length&&usage.records<usage.limit/20);
+        // The library still names the first two. Only the cover belongs to this project.
+        const project=await add('projects',{title:'雨夜'}),canvas=await add('canvases',{project_id:project});
+        const node=await add('canvas_nodes',{canvas_id:canvas,type:'video',x:0,y:0,data:{file:video}});
+        const other=await add('canvas_nodes',{canvas_id:canvas,type:'image',x:0,y:0,data:{file:small}});
+        await add('canvas_edges',{canvas_id:canvas,from_id:other,to_id:node});
+        const extra=await upload(film.subarray(0,2000000),'video/mp4','extra.mp4');
+        const patch=body();
+        patch.push({kind:'takes',id:'take',value:{id:'take',node_id:node,file:extra,poster:small,status:'done',spec:{refs:[]},deleted_at:null}});
+        patch.push({kind:'gen_tasks',id:'job',value:{id:'job',node_id:node,canvas_id:canvas,status:'running',created_at:Date.now(),updated_at:1,deleted_at:null}});
+        db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(patch));
+        const purge=(table,id)=>write('/api/trash/purge',{table,id});
+        assert.equal((await purge('canvas_nodes',other)).status,404);
+        assert.equal((await write('/api/t/canvas_nodes/'+other,undefined,'DELETE')).status,200);
+        assert.equal((await write('/api/t/projects/'+project,undefined,'DELETE')).status,200);
+        assert.equal((await purge('projects',project)).status,409);
+        const stopped=body();
+        stopped.find(r=>r.id==='job').value.status='failed';
+        db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(stopped));
+        assert.equal(saved.size,22);
+        // An interrupted sweep never restores the records and is finished later.
+        const drop=ctx.blobs.delete;
+        ctx.blobs.delete=async()=>{throw Error('offline');};
+        const erased=await purge('projects',project);
+        assert.deepEqual([erased.status,erased.data],[200,{ok:true,files:2}]);
+        ctx.blobs.delete=drop;
+        assert.equal(saved.size,22);
+        assert((await rpc(req('/api/storage'))).data.unused>1900000);
+        const cleaned=await write('/api/storage/clean',{});
+        assert.deepEqual([cleaned.status,cleaned.data.unused],[200,0]);
+        assert.equal(saved.size,20);
+        assert.deepEqual(of('files').map(r=>r.id).sort(),[video,image].sort());
+        for(const kind of ['projects','canvases','canvas_nodes','canvas_edges','takes','gen_tasks','_trash'])assert.equal(of(kind).length,0,kind);
+        assert.deepEqual(await read(image,big.length),big);
+        // Idle uploads expire after a day. A current one is never swept.
+        const begin=async name=>(await rpc({op:'begin',path:'/api/files?name='+name,size:film.length,mime:'video/mp4',sha:digest(Buffer.from(name))})).data.id;
+        const idle=await begin('idle'),active=await begin('active');
+        for(const id of [idle,active])
+          assert.equal((await rpc({op:'put',id,index:0,sha:digest(film.subarray(0,1048576)),base64:film.subarray(0,1048576).toString('base64')})).status,200);
+        const aged=body();
+        aged.find(r=>r.id===idle).value.at-=25*60*60*1000;
+        db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(aged));
+        await begin('next');
+        assert(![...saved.keys()].some(k=>k.includes(idle)));
+        assert([...saved.keys()].some(k=>k.includes(active)));
+        // Cleanup between a fragment insert and its save must fail that save.
+        const chunk=Buffer.alloc(131072,77),race={path:'/api/files?name=race.png',size:chunk.length,mime:'image/png',sha:digest(chunk)};
+        const session=(await rpc({op:'begin',...race})).data.id,put={op:'put',id:session,index:0,sha:race.sha,base64:chunk.toString('base64')};
+        const open=ctx.db;
+        ctx.db=()=>({all:async query=>{
+          if(query.text.includes('SET seq=seq+1'))db.prepare('DELETE FROM mp_transfer_parts WHERE digest=?').run(digest(put.base64));
+          return open().all(query);
+        }});
+        assert.equal((await rpc(put)).status,409);
+        ctx.db=open;
+        assert.equal((await rpc(put)).status,200);
+        // A full workspace refuses new text but can still delete and shrink.
+        const note=await add('ideas',{text:'a'}),full=body();
+        full.find(r=>r.id===note).value.text='a'.repeat(480*1024-JSON.stringify(full).length);
+        db.prepare('UPDATE mp_installation SET body=?').run(JSON.stringify(full));
+        assert.equal((await write('/api/t/ideas',{text:'b'.repeat(500)})).status,413);
+        assert.equal((await write('/api/t/ideas/'+note,undefined,'DELETE')).status,200);
+        assert.equal((await purge('ideas',note)).status,200);
+        assert.equal((await write('/api/t/ideas',{text:'b'.repeat(500)})).status,200);
+      }finally{delete ctx.blobs;db.exec('ROLLBACK TO held_files; RELEASE held_files');}
     });
     const board='a'.repeat(16),image='b'.repeat(16),video='c'.repeat(16),script='d'.repeat(16);
     const seed=[
@@ -749,6 +876,12 @@ test('official host refuses unverified activation, binds the ledger, and support
         { // A busy return is terminal, ticket-bound and has no media.
           db.exec('SAVEPOINT busy_return');
           try{
+            const status=ctx.agent.status;
+            ctx.agent.status=async()=>{throw Error('poll timeout');};
+            assert.equal((await result()).stage,'unavailable');
+            ctx.agent.status=async()=>({taskId,status:'failed'});
+            assert.equal((await result()).stage,'blocked');
+            ctx.agent.status=status;
             const busy={...sent,base64:'',failure:'model_overloaded'};
             assert.equal(await deliver({...busy,ticket:'owner-file'}),403);
             assert.equal(await deliver({...busy,ticket:'0'.repeat(64)}),403);
@@ -756,10 +889,44 @@ test('official host refuses unverified activation, binds the ledger, and support
             assert.equal(await deliver({...busy,index:0}),403);
             assert.equal(await deliver({...busy,base64:data.base64}),403);
             assert.equal(JSON.parse((await Actions.returnpart.handler({...ctx,viewer:undefined},busy)).result).status,403);
-            db.exec('SAVEPOINT other_failure');
-            assert.equal(await deliver({...busy,failure:'generation_failed'}),201);
-            assert.equal((await result()).stage,'generation_failed');
-            db.exec('ROLLBACK TO other_failure; RELEASE other_failure');
+            for(const failure of ['quota_exceeded','generation_timeout','generation_failed','return_failed']){
+              db.exec('SAVEPOINT other_failure');
+              const report={...busy,failure};
+              assert.equal(await deliver(report),201,failure);
+              assert.equal(await deliver(report),403);
+              assert.equal(await deliver(data),403);
+              assert.equal((await result()).stage,failure);
+              const item=(await pending()).data.find(x=>x.id===job.id);
+              if(failure==='return_failed'){
+                assert.equal(item.agent,true);
+                assert.equal(item.failure,undefined);
+                assert.equal((await result()).canRecover,false);
+                const expired=rows();
+                slot(expired).expires=Date.now()-1;
+                replace(expired);
+                assert.equal((await result()).stage,failure);
+                assert.equal((await result()).canRecover,true);
+              }else{
+                assert.equal(item.failure,failure);
+                assert.equal((await pre(target)).data.pending,undefined);
+              }
+              assert.equal(tries,1);
+              assert.equal(stored,undefined);
+              db.exec('ROLLBACK TO other_failure; RELEASE other_failure');
+            }
+            const over={...busy,failure:'return_failed',size:67108865};
+            for(const bad of [{size:67108864},{size:1.5},{failure:'generation_failed'},{sha:'a'.repeat(64)}])
+              assert.equal(await deliver({...over,...bad}),403);
+            db.exec('SAVEPOINT oversize');
+            assert.equal(await deliver(over),201);
+            const oversized=rows();
+            assert.equal((await result()).oversize,67108865);
+            slot(oversized).expires=Date.now()-1;
+            replace(oversized);
+            assert.equal((await result()).stage,'return_failed');
+            assert.equal((await result()).oversize,67108865);
+            assert.equal((await result()).canRecover,false);
+            db.exec('ROLLBACK TO oversize; RELEASE oversize');
             assert.equal(await deliver(busy),201);
             assert.equal(await deliver(busy),403);
             assert.equal(await deliver(data),403);
@@ -790,14 +957,15 @@ test('official host refuses unverified activation, binds the ledger, and support
           }finally{db.exec('ROLLBACK TO busy_return; RELEASE busy_return');}
         }
         const blobs=ctx.blobs,parts=new Map();
-        ctx.blobs={...blobs,head:async k=>parts.get(k)??null,put:async(key,bytes,options)=>{
+        ctx.blobs={...blobs,list:async()=>[...parts.values()],delete:async k=>parts.delete(k),head:async k=>parts.get(k)??null,put:async(key,bytes,options)=>{
           parts.set(key,{key,sizeBytes:bytes.length,visibility:'private',contentType:options.contentType});
         }};
         const hash=data=>createHash('sha256').update(data).digest('hex');
-        const film=Buffer.alloc(31873077,42);
+        const film=Buffer.alloc(40683874,42);
         output.copy(film);
         const size=film.length,sha=hash(film);
-        const slices=Array.from({length:8},(_,i)=>film.subarray(i*4194304,(i+1)*4194304));
+        const slices=Array.from({length:Math.ceil(size/4194304)},(_,i)=>film.subarray(i*4194304,(i+1)*4194304));
+        const last=slices.length-1;
         const hashes=slices.map(hash);
         const agentViewer={...viewer,delegate:'agent'};
         const send=async(args,v)=>JSON.parse((await Actions.returnpart.handler({...ctx,viewer:v},args)).result).status;
@@ -820,6 +988,15 @@ test('official host refuses unverified activation, binds the ledger, and support
             slot(pinned).expires=Date.now()-1;
             replace(pinned);
             assert.equal((await rpc({...permit,body:{...permit.body,sha:'a'.repeat(64)}})).status,403);
+            db.exec('SAVEPOINT manifest_limit');
+            const unpinned=rows();
+            delete slot(unpinned).recovery;
+            slot(unpinned).build=tag;
+            replace(unpinned);
+            const manifest=bytes=>({...permit,body:{...permit.body,size:bytes,hashes:Array(Math.ceil(bytes/4194304)).fill(sha)}});
+            assert.equal((await rpc(manifest(67108865))).status,422);
+            assert.equal((await rpc(manifest(67108864))).status,200);
+            db.exec('ROLLBACK TO manifest_limit; RELEASE manifest_limit');
             assert.equal((await rpc(permit,agentViewer)).status,403);
             assert.equal((await rpc(permit)).status,200);
           }
@@ -837,25 +1014,74 @@ test('official host refuses unverified activation, binds the ledger, and support
             assert.equal(await send({...args(0),sha:'b'.repeat(64)},agentViewer),403);
             assert.equal(await send({...args(0),base64:Buffer.alloc(4194304,1).toString('base64')},agentViewer),403);
           }
-          for(let index=0;index<7;index++){
+          for(let index=0;index<last;index++){
             const item=args(index);
             assert(JSON.stringify(item).length<12*1024*1024);
             assert.equal(await send(item,owner?agentViewer:undefined),201);
             assert.equal(await send(item),403);
-            if(!owner&&index===0)assert.equal(await deliver({...sent,base64:'',failure:'model_overloaded'}),403);
+            if(!owner&&index===0){
+              for(const failure of ['model_overloaded','quota_exceeded','generation_timeout','return_failed'])
+                assert.equal(await deliver({...sent,base64:'',failure}),403);
+              const status=ctx.agent.status;
+              ctx.agent.status=async()=>({taskId,status:'failed'});
+              assert.equal((await result()).stage,'return_failed');
+              ctx.agent.status=async()=>({taskId,status:'completed',returnContractStatus:'satisfied'});
+              assert.equal((await result()).stage,'waiting');
+              ctx.agent.status=status;
+              db.exec('SAVEPOINT interrupted');
+              const expired=rows();
+              slot(expired).expires=Date.now()-1;
+              replace(expired);
+              const interrupted=await result();
+              assert.equal(interrupted.stage,'return_failed');
+              assert.equal(interrupted.received,1);
+              assert.equal(interrupted.canRecover,true);
+              db.exec('ROLLBACK TO interrupted; RELEASE interrupted');
+            }
             assert.equal((await result()).received,index+1);
           }
-          assert.equal(await send(args(7)),403);
-          assert.equal(await deliver({...args(7),sha:'b'.repeat(64)}),403);
-          assert.equal(JSON.parse((await Actions.returnmedia.handler({...ctx,viewer:owner?agentViewer:undefined},args(7))).result).status,201);
-          assert.equal(await deliver(args(7)),403);
+          assert.equal(await send(args(last)),403);
+          assert.equal(await deliver({...args(last),sha:'b'.repeat(64)}),403);
+          assert.equal(JSON.parse((await Actions.returnmedia.handler({...ctx,viewer:owner?agentViewer:undefined},args(last))).result).status,201);
+          assert.equal(await deliver(args(last)),403);
           completed=true;
           const ready=await result();
           assert.equal(ready.stage,'ready');
           assert.equal(ready.sha,sha);
           assert.equal(ready.bytes,size);
           assert.deepEqual(ready.parts.map(p=>p.sha),hashes);
-          assert.equal(parts.size,8);
+          assert.equal(parts.size,slices.length);
+          assert.equal(ready.adopt,true);
+          db.exec('SAVEPOINT adopt');
+          const size0=JSON.stringify(rows()).length,poster='7'.repeat(16),kept='8'.repeat(16);
+          const seeded=rows();
+          seeded.push({kind:'files',id:poster,value:{id:poster,mime:'image/jpeg',size:9,sha256:'0'.repeat(64),deleted_at:null}});
+          replace(seeded);
+          const attach=body=>rpc(req('/api/takes/attach',{id:job.id,node:target,file:kept,poster,seconds:4,sha,adopt:true,...body},rows().find(r=>r.kind==='_meta'&&r.id==='revision').value));
+          assert.equal((await attach({sha:'0'.repeat(64)})).status,422);
+          assert.equal((await attach({file:poster})).status,422);
+          assert.equal((await attach({file:'../x'})).status,422);
+          const put=ctx.blobs.put;
+          ctx.blobs.put=()=>assert.fail('The returned pieces stay where they are');
+          assert.equal((await attach()).status,200);
+          ctx.blobs.put=put;
+          const media=rows().find(r=>r.kind==='_media'&&r.id===kept).value;
+          assert.equal(media.piece,4194304);
+          assert.deepEqual(media.blobs.map(b=>b.sha),hashes);
+          assert.deepEqual([...parts.keys()].sort(),media.blobs.map(b=>b.key).sort());
+          assert(!rows().some(r=>r.kind==='_agent'||r.kind==='_parts'&&r.id.startsWith(kept)));
+          assert(JSON.stringify(rows()).length-size0<3000);
+          const opened=(await rpc(req('/api/files/'+kept))).file;
+          assert.deepEqual([opened.size,opened.sha,opened.piece,opened.mime],[size,sha,4194304,'video/mp4']);
+          assert.deepEqual(opened.parts.map(p=>[p.bytes,p.sha]),slices.map((b,i)=>[b.length,hashes[i]]));
+          db.exec('ROLLBACK TO adopt; SAVEPOINT adopt');
+          // Without a way to list and remove files the page saves its own copy.
+          const {list}=ctx.blobs;
+          delete ctx.blobs.list;
+          assert.equal((await result()).adopt,false);
+          assert.equal((await attach()).status,422);
+          ctx.blobs.list=list;
+          db.exec('ROLLBACK TO adopt; RELEASE adopt');
           parts.clear();
           assert.equal((await result()).stage,'missingBlob');
           completed=false;
@@ -1288,7 +1514,7 @@ test('official host refuses unverified activation, binds the ledger, and support
   const start={op:'begin',path:'/api/files?name=manual.mp4',size:bytes.length,mime:'video/mp4',sha:hashBytes(bytes)};
   assert.equal((await call(start)).status,413);
   db.exec(core.transferPartsDDL);
-  assert.equal((await call({...start,size:33*1024*1024})).status,413);
+  assert.equal((await call({...start,size:64*1024*1024+1})).status,413);
   const upload=(await call(start)).data.id;
   const finish={...start,op:'commit',method:'POST',expected:1,id:upload};
   for(let i=0;i*131072<bytes.length;i++){
@@ -1576,8 +1802,8 @@ test('workspace transfer between separate SQLite files preserves bytes, keeps de
   const packet=await a.exportWorkspace(send);
   const manifest=JSON.parse(packet.raw);
   assert.equal(manifest.format,'musepot-workspace-2');
-  const ids=[...new Set(JSON.parse(manifest.body).filter(r=>r.kind==='_parts'&&r.value.stored).map(r=>r.value.stored))];
-  assert.equal(ids.length,2);
+  const ids=[...new Set(JSON.parse(manifest.body).filter(r=>r.kind==='_media').flatMap(r=>r.value.parts))];
+  assert.equal(ids.length,4);
   const receive={...restore,...e.scope,splitMedia:true,sha256:packet.sha256};
   assert.equal((await e.restoreWorkspace({...receive,splitMedia:false},packet.raw)).status,409);
   assert.equal((await a.exportPart(send,manifest.seq+1,ids[0])).status,409);
